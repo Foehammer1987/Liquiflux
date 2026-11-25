@@ -79,6 +79,8 @@ void main() {
     expect(again.canResume('r'), isFalse);
     again.remove('r');
     expect(again.rules, isEmpty);
+    // put and remove save in the background; let those finish before the folder is deleted.
+    await again.save();
   });
 
   test('a damaged file leaves the channels empty', () async {
