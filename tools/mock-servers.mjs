@@ -375,6 +375,22 @@ http.createServer(async (req, res) => {
     const folks = seerrPeople.filter((x) => x.name.toLowerCase().includes(q)).map((x) => ({ ...x, mediaType: 'person' }));
     return json(res, { page: 1, totalResults: hits.length + folks.length, results: [...hits, ...folks] });
   }
+  // Streaming services for a region (made-up names), as the Samsung build's "Popular on" rows
+  // ask for them: a "... Store" and a rent-or-buy shop (TMDB id 10) that the app leaves out.
+  if (p === '/watchproviders/movies' || p === '/watchproviders/tv') {
+    const tv = p.endsWith('/tv');
+    return json(res, [
+      { id: 901, name: 'Streamly', logoPath: '/s.png', displayPriority: 3 },
+      { id: 902, name: 'Corner Video Store', logoPath: '/c.png', displayPriority: 0 },
+      { id: 10, name: 'Rent-a-Reel', logoPath: '/r.png', displayPriority: 1 },
+      { id: 903, name: 'Brook TV', logoPath: '/b.png', displayPriority: tv ? 2 : 5 },
+      { id: 904, name: 'Lantern+', logoPath: '/l.png', displayPriority: 4 },
+      { id: 905, name: 'Harbor Play', logoPath: '/h.png', displayPriority: 6 },
+      { id: 906, name: 'Orbit', logoPath: '/o.png', displayPriority: 7 },
+      { id: 907, name: 'Kite', logoPath: '/k.png', displayPriority: 8 },
+      { id: 908, name: 'Seventh Service', logoPath: '/x.png', displayPriority: 9 },
+    ]);
+  }
   if (p === '/discover/trending') return json(res, { page: 1, results: [...trendingTitles].reverse().map(withInfo) });
   const disc = p.match(/^\/discover\/(movies|tv)$/);
   if (disc) {

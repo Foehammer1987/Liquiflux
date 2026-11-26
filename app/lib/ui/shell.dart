@@ -1108,7 +1108,7 @@ class _SearchBox extends StatelessWidget {
     try {
       text = await const MethodChannel('liquiflux/tvos').invokeMethod<String>('keyboard', {'text': controller.text, 'placeholder': 'Search movies and shows'});
     } catch (e) {
-      debugPrint('apple tv keyboard: $e');
+      debugPrint('tvos keyboard: $e');
       focus.requestFocus();
       return;
     }
