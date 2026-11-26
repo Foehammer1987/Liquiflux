@@ -185,3 +185,22 @@ grep -l forgejo-runner/apple-build ~/Library/Developer/Xcode/DerivedData/Runner-
 ```
 
 then delete `macbook-apple` in Forgejo under forgeadmin > Settings > Actions > Runners.
+
+If the Mac also made TestFlight builds (`tools/ci/testflight.sh`), take the signing setup off it:
+
+1. If you want to keep the certificates, export each one first: Keychain Access > login > My
+   Certificates, right-click "Apple Distribution: …" (and "3rd Party Mac Developer Installer" /
+   "Mac Installer Distribution: …") > Export, as a password-protected `.p12`. Keep it in a
+   password manager. Without it, make a new certificate on the next Mac and revoke the old one
+   at developer.apple.com.
+2. Delete those certificates and their private keys from the login keychain (Keychain Access,
+   or `security delete-identity -Z <SHA-1>` with the hash from
+   `security find-identity -v -p codesigning`).
+3. `rm -rf ~/.appstoreconnect` (the App Store Connect API key and `testflight.env`). Keep your
+   own copy of the `.p8`: Apple lets you download it only once.
+4. Sign Xcode out of the Apple account: Xcode > Settings > Accounts, select it, −.
+5. Delete the team's provisioning profiles, which are downloaded again on any other Mac:
+   `~/Library/Developer/Xcode/UserData/Provisioning Profiles` and
+   `~/Library/MobileDevice/Provisioning Profiles`.
+6. `rm -rf app/build/testflight` in each checkout (the archives are signed with the team's
+   certificate).
