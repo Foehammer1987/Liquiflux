@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.13
+
+A phone can no longer update itself into the Android TV app.
+
+- **Updater, Android:** before Android's installer sees an update, Liquiflux now also checks that it is the same kind of app as the one installed (the Android TV build or the phone and tablet build). They share one app id and signing key, so Android itself would swap one for the other, and a phone that got the TV APK was stuck in landscape with the TV layout. A mismatched download is refused with a note to install the right APK by hand. The released phone builds (1.1.2, 1.1.11) already ask GitHub for the mobile APK; this backstop also covers older test builds that didn't.
+- Every self-updating build checked: the Android TV APKs (32-bit `armeabi-v7a` for the 2019 Shield, Fire TV sticks and older boxes, `arm64-v8a` for 64-bit Google TV), the phone and tablet APK (64-bit only), and Windows (the installer; a portable copy only links to the release). Mac, iPhone, iPad, Apple TV and the store builds don't update themselves; Samsung and Linux only link to the release page.
+- Version 1.1.13+90 (Samsung packages 1.1.1300, 1.1.1301, 1.1.1302).
+
 ## 1.1.11
 
 Liquiflux on Apple TV, and poster rows on TVs without Request buttons.

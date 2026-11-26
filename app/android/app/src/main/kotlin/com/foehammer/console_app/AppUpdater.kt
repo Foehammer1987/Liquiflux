@@ -114,6 +114,18 @@ class AppUpdater(private val activity: Activity, private val channel: MethodChan
         val installed = pm.getPackageInfo(activity.packageName, sigFlags)
         if (archive.packageName != activity.packageName) return "The download isn't Liquiflux."
         if (versionCode(archive) <= versionCode(installed)) return "The download isn't newer than this Liquiflux."
+        // The TV and the phone/tablet APKs share one app id and key, so Android would happily
+        // swap one for the other: a phone would end up with the TV layout (landscape only).
+        // updater.dart already asks for this build's own APK; this is the backstop.
+        val theirForm = form(apk.path, archive = true)
+        val ourForm = form(activity.packageName, archive = false)
+        if (theirForm != null && ourForm != null && theirForm != ourForm) {
+            return if (ourForm == FORM_MOBILE) {
+                "The download is the Android TV app, not the phone and tablet one, so it wasn't installed. Install the mobile APK by hand from GitHub."
+            } else {
+                "The download is the phone and tablet app, not the Android TV one, so it wasn't installed. Install the TV APK by hand from GitHub."
+            }
+        }
         val theirs = signers(archive)
         val ours = signers(installed)
         // Android checks this again itself; an archive whose certificates can't be read here is left to it.
@@ -121,6 +133,24 @@ class AppUpdater(private val activity: Activity, private val channel: MethodChan
             return "The update is signed with a different key than this Liquiflux, so Android would refuse it. Install it by hand from GitHub."
         }
         return null
+    }
+
+    /**
+     * Which build an APK (or the installed app) is: [FORM_TV] when its manifest names the
+     * leanback (TV) feature, which only the TV manifest does (src/main), else [FORM_MOBILE]
+     * (src/mobile). Works for every Liquiflux ever released, as none of them says otherwise.
+     * Null when the manifest can't be read; the check is then left out.
+     */
+    private fun form(source: String, archive: Boolean): String? = try {
+        val p = if (archive) pm.getPackageArchiveInfo(source, PackageManager.GET_CONFIGURATIONS) else pm.getPackageInfo(source, PackageManager.GET_CONFIGURATIONS)
+        when {
+            p == null -> null
+            p.reqFeatures?.any { it.name == PackageManager.FEATURE_LEANBACK } == true -> FORM_TV
+            else -> FORM_MOBILE
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "form: $e")
+        null
     }
 
     @Suppress("DEPRECATION")
@@ -211,6 +241,8 @@ class AppUpdater(private val activity: Activity, private val channel: MethodChan
     companion object {
         const val CHANNEL = "liquiflux/update"
         private const val TAG = "AppUpdater"
+        private const val FORM_TV = "tv"
+        private const val FORM_MOBILE = "mobile"
         private const val ACTION = "com.foehammer.liquiflux.UPDATE_STATUS"
 
         /** Google Play and the Amazon Appstore, which keep their apps up to date themselves. */

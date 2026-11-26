@@ -55,6 +55,32 @@ void main() {
     expect(parseRelease({..._release(), 'draft': true}, current: '1.0.0', assetName: null), isNull);
   });
 
+  test('from a full release (as v1.1.11 was), each build picks its own file', () {
+    const names = [
+      'Liquiflux-android-mobile-arm64-v8a.apk',
+      'Liquiflux-android-tv-arm64-v8a.apk',
+      'Liquiflux-android-tv-armeabi-v7a.apk',
+      'Liquiflux-Setup-x64.exe',
+      'Liquiflux-windows-x64.zip',
+      'SHA256SUMS.txt',
+    ];
+    final j = {
+      ..._release(),
+      'assets': [for (final n in names) {'name': n, 'size': 5, 'browser_download_url': '$_base/$n'}],
+    };
+    String? pick(String os, Abi abi, {bool mobile = false}) =>
+        parseRelease(j, current: '1.0.0', assetName: assetNameFor(os: os, abi: abi, mobile: mobile))!.asset?.name;
+    // A phone (Galaxy S25 Ultra) must never get a TV APK, which would lock it in landscape.
+    expect(pick('android', Abi.androidArm64, mobile: true), 'Liquiflux-android-mobile-arm64-v8a.apk');
+    expect(pick('android', Abi.androidArm, mobile: true), isNull);
+    // The 2019 Shield (32-bit) and 64-bit Google TV boxes.
+    expect(pick('android', Abi.androidArm), 'Liquiflux-android-tv-armeabi-v7a.apk');
+    expect(pick('android', Abi.androidArm64), 'Liquiflux-android-tv-arm64-v8a.apk');
+    expect(pick('windows', Abi.windowsX64), 'Liquiflux-Setup-x64.exe');
+    expect(pick('linux', Abi.linuxX64), isNull);
+    expect(pick('macos', Abi.macosArm64), isNull);
+  });
+
   test('never takes a file from anywhere but this repository’s release', () {
     for (final url in [
       'https://example.com/Liquiflux-Setup-x64.exe',
