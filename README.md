@@ -245,6 +245,18 @@ in `packages/liquiflux_tvos`. A launch with `LIQUIFLUX_PROBE=on` in its environm
 logs to its `tmp` folder. `TVOS_ENGINE_SKIP_SIGNING=1` skips flutter-tvos's engine signing,
 which a TestFlight upload needs an Apple Distribution certificate for.
 
+### TestFlight
+
+`tools/ci/testflight.sh ios|tvos|macos` builds a Release archive of one Apple target and exports
+it for App Store Connect (`tools/ci/ExportOptions-AppStore.plist`, automatic signing) into
+`app/build/testflight/<target>/`. It uploads only with `--upload`, using an App Store Connect API
+key (`ASC_KEY_ID`, `ASC_ISSUER_ID`, the key in `~/.appstoreconnect/private_keys`). The export
+needs an Apple Distribution certificate on the Mac (macOS also Mac Installer Distribution); the
+script never creates certificates or profiles unless `ALLOW_PROVISIONING_UPDATES=1`. Every
+target takes its build number from `app/pubspec.yaml` (`BUILD_NUMBER` overrides it), and App
+Store Connect wants that number to go up with each upload of the same version. The comments at
+the top of the script cover the rest.
+
 ### Your own mpv or FFmpeg
 
 Liquiflux plays through mpv and FFmpeg, under the GNU LGPL (the Mac and iPhone builds use

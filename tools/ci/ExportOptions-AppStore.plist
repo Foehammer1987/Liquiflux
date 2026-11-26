@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Export options for App Store Connect / TestFlight builds of the Mac, iPhone/iPad and Apple TV
+  apps (tools/ci/testflight.sh). One file for all three: the method and team are the same, and
+  xcodebuild picks the platform's profile and certificates itself (automatic signing).
+
+  destination=export writes the .ipa/.pkg to disk; testflight.sh uploads it separately, and only
+  when asked. manageAppVersionAndBuildNumber=false keeps CFBundleVersion exactly as pubspec.yaml's
+  build number (or testflight.sh's BUILD_NUMBER) set it, instead of letting Xcode bump it.
+-->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>teamID</key>
+	<string>Y2596C9X2C</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>destination</key>
+	<string>export</string>
+	<key>uploadSymbols</key>
+	<true/>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>stripSwiftSymbols</key>
+	<true/>
+</dict>
+</plist>
