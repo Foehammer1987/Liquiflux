@@ -11,9 +11,9 @@
 # Signing is automatic with team Y2596C9X2C (tools/ci/ExportOptions-AppStore.plist). The export
 # needs an "Apple Distribution" certificate (macOS also "Mac Installer Distribution") and App
 # Store provisioning profiles on this Mac. This script never creates them unless
-# ALLOW_PROVISIONING_UPDATES=1 is set, which lets xcodebuild create or download certificates
-# and profiles for the team (an Apple account change). With ASC_KEY_ID and ASC_ISSUER_ID set it
-# does that with the App Store Connect API key instead of the Xcode account.
+# ALLOW_PROVISIONING_UPDATES=1 is set, which lets xcodebuild create or download profiles (and,
+# if none is here, certificates) for the team with the Apple account signed in to Xcode: an
+# Apple account change. ExportOptions pins the local "Apple Distribution" certificate.
 #
 # The Apple TV engine: Apple's ITMS-91065 check needs Flutter.framework signed with an
 # "Apple Distribution" identity before it is embedded. flutter-tvos does that itself during
@@ -28,8 +28,7 @@
 #                                version; every target takes the same pubspec number by default.
 #   BUILD_NAME                   CFBundleShortVersionString instead of pubspec.yaml's x.y.z.
 #   ALLOW_PROVISIONING_UPDATES=1 let xcodebuild create/download certificates and profiles.
-#   ASC_KEY_ID, ASC_ISSUER_ID    App Store Connect API key, for --upload (and for provisioning
-#                                updates). The key itself stays in
+#   ASC_KEY_ID, ASC_ISSUER_ID    App Store Connect API key, for --upload. The key itself stays in
 #                                ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8 (or
 #                                ASC_KEY_PATH); the script only passes its path, never reads it.
 #   TVOS_ALLOW_UNSIGNED_ENGINE=1 build tvOS without an Apple Distribution identity (see above).
@@ -92,16 +91,11 @@ if [ -n "${ASC_KEY_ID:-}" ]; then
   key_path=${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8}
 fi
 
+# Provisioning updates go through the Apple account signed in to Xcode, not the API key: with a
+# key, xcodebuild tries cloud-managed distribution certificates, which a key without the Admin
+# role may not use ("Cloud signing permission error"), even when the certificate is right here.
 xcode_auth=()
-if [ "${ALLOW_PROVISIONING_UPDATES:-0}" = 1 ]; then
-  xcode_auth+=(-allowProvisioningUpdates)
-  if [ -n "$key_path" ]; then
-    [ -n "${ASC_ISSUER_ID:-}" ] || { echo "ASC_ISSUER_ID is needed with ASC_KEY_ID" >&2; exit 2; }
-    [ -f "$key_path" ] || { echo "no API key file at $key_path" >&2; exit 2; }
-    xcode_auth+=(-authenticationKeyPath "$key_path" -authenticationKeyID "$ASC_KEY_ID"
-      -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-  fi
-fi
+[ "${ALLOW_PROVISIONING_UPDATES:-0}" != 1 ] || xcode_auth+=(-allowProvisioningUpdates)
 
 if [ "$upload" = 1 ]; then
   # Check before spending a build on it.
