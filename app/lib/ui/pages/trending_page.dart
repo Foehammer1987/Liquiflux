@@ -5,15 +5,16 @@ import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
 
-import '../common.dart';
-
+import '../../app_info.dart';
 import '../../state/app_state.dart';
 import '../../state/scope.dart';
+import '../common.dart';
 import '../home/rows.dart';
 import '../seerr_card.dart';
 
 /// What's popular right now: Netflix's own Top 10, what's popular on each streaming
-/// service, then one row per genre (Trakt's live charts when set up, else TMDB's daily
+/// service (on the Samsung build, the services Seerr lists for the region, under Seerr's
+/// names, and no Netflix chart), then one row per genre (Trakt's live charts when set up, else TMDB's daily
 /// popularity). Titles you have open in the library; the rest can be requested.
 class TrendingPage extends StatefulWidget {
   const TrendingPage({super.key});
@@ -24,6 +25,9 @@ class TrendingPage extends StatefulWidget {
 class _TrendingPageState extends State<TrendingPage> {
   final _genres = <String, List<SeerrResult>>{};
   final _services = <String, List<SeerrResult>>{};
+
+  /// The services Seerr lists for the region (the Samsung build); [_services] is keyed by id.
+  List<SeerrProvider> _providers = const [];
   final _netflix = <String, List<SeerrResult>>{}; // movie / tv
   final _resolved = <String, Future<SeerrResult?>>{};
   final _gate = _Gate(6);
@@ -60,9 +64,10 @@ class _TrendingPageState extends State<TrendingPage> {
       );
     }
 
-    // Netflix's official weekly Top 10, matched to titles by name. Not in the App Store build
-    // (AppState.brandRows), nor the per-service rows below.
-    if (app.brandRows) {
+    // Netflix's official weekly Top 10, matched to titles by name. Not in the App Store or
+    // Samsung builds (AppState.brandRows), nor the per-service rows below. brandRowsInBuild is
+    // a const, so those builds don't even carry this code or the services' names.
+    if (brandRowsInBuild && app.brandRows) {
       unawaited(() async {
         try {
           final tsv = await NetflixTop10.fetch(from: Platform.environment['CONSOLE_NETFLIX_TOP10']);
@@ -81,6 +86,25 @@ class _TrendingPageState extends State<TrendingPage> {
           if (mounted) setState(() => _services[s.name] = mergeByPopularity(r[0], r[1], count: 40));
         }, onError: (Object e) => debugPrint('popular on ${s.name}: $e'));
       }
+    } else if (app.providerRows) {
+      // The Samsung build: the services Seerr lists first where you live, named as Seerr
+      // names them, without the rent-or-buy shops.
+      unawaited(() async {
+        final region = app.settings.region;
+        try {
+          final lists = await Future.wait([seerr.watchProviders('movie', region: region), seerr.watchProviders('tv', region: region)]);
+          final picked = streamingProviders(lists, count: 6);
+          if (!mounted) return;
+          setState(() => _providers = picked);
+          for (final p in picked) {
+            Future.wait([seerr.popularOn('movie', p.id, region: region), seerr.popularOn('tv', p.id, region: region)]).then((r) {
+              if (mounted) setState(() => _services['${p.id}'] = mergeByPopularity(r[0], r[1], count: 40));
+            }, onError: (Object e) => debugPrint('popular on provider ${p.id}: $e'));
+          }
+        } catch (e) {
+          debugPrint('watch providers: $e');
+        }
+      }());
     }
 
     // Genre rows: Trakt when there's a client ID, falling back to TMDB per row.
@@ -167,13 +191,19 @@ class _TrendingPageState extends State<TrendingPage> {
 
     Widget gap() => const SizedBox(height: Space.space8);
     final netflix = [
-      for (final (kind, label) in [('movie', 'Top 10 Movies on Netflix'), ('tv', 'Top 10 Series on Netflix')])
-        if ((_kind == 'all' || _kind == kind) && (_netflix[kind]?.length ?? 0) >= 3) (label, _netflix[kind]!),
+      if (brandRowsInBuild && app.brandRows)
+        for (final (kind, label) in [('movie', 'Top 10 Movies on Netflix'), ('tv', 'Top 10 Series on Netflix')])
+          if ((_kind == 'all' || _kind == kind) && (_netflix[kind]?.length ?? 0) >= 3) (label, _netflix[kind]!),
     ];
     final services = [
-      for (final s in streamingServices)
-        if (_services[s.name] case final items?)
-          if (_filter(items) case final shown when shown.length >= 4) ('Popular on ${s.name}', shown),
+      if (brandRowsInBuild && app.brandRows)
+        for (final s in streamingServices)
+          if (_services[s.name] case final items?)
+            if (_filter(items) case final shown when shown.length >= 4) ('Popular on ${s.name}', shown),
+      if (app.providerRows)
+        for (final p in _providers)
+          if (_services['${p.id}'] case final items?)
+            if (_filter(items) case final shown when shown.length >= 4) ('Popular on ${p.name}', shown),
     ];
     final genres = [
       for (final g in trendingGenres)
@@ -207,7 +237,10 @@ class _TrendingPageState extends State<TrendingPage> {
           ),
         ),
         if (netflix.isNotEmpty || services.isNotEmpty) ...[
-          _heading('On Streaming', 'Netflix Top 10 from Netflix, updated weekly. Streaming availability from JustWatch via TMDB, updated daily (${app.settings.region}).'),
+          _heading(
+            'On Streaming',
+            '${brandRowsInBuild && app.brandRows ? 'Netflix Top 10 from Netflix, updated weekly. ' : ''}Streaming availability from JustWatch via TMDB, updated daily (${app.settings.region}).',
+          ),
           for (final (i, (label, items)) in netflix.indexed) ...[
             if (i > 0) gap(),
             DistinctTints(

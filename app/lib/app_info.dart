@@ -3,7 +3,7 @@ import 'platform.dart' show isApple;
 /// The app's name and version, in one place. The version must match `version:` in
 /// pubspec.yaml (a test checks), which also stamps the Windows .exe.
 const appName = 'Liquiflux';
-const appVersion = '1.1.13';
+const appVersion = '1.1.14';
 
 /// Works with Plex, but isn't Plex's: the line Plex's trademark guidelines ask for (shown in
 /// Settings > Advanced, the README and the store listings).
@@ -36,8 +36,21 @@ final bool selfUpdates = storeBuild.isEmpty && !isApple;
 /// The Samsung and Apple store builds leave all of it out, for the store review.
 const tvNetworksInBuild = storeBuild != 'samsung' && storeBuild != 'apple';
 
-/// Whether Trending has the rows named after streaming services ("Top 10 Movies on Netflix",
-/// "Popular on Prime Video"). The App Store build (LIQUIFLUX_STORE=apple) leaves them out:
-/// Apple doesn't want other companies' brands in an app without their permission
-/// (guideline 4.1(c)/5.2.1). Samsung's build keeps them.
-const brandRowsInBuild = storeBuild != 'apple';
+/// Whether Trending has the rows named after streaming services that are written into the
+/// app ("Top 10 Movies on Netflix", from Netflix's own chart, and "Popular on" a fixed list of
+/// six services). The App Store build (LIQUIFLUX_STORE=apple) leaves them out: Apple doesn't
+/// want other companies' brands in an app without their permission (guideline 4.1(c)/5.2.1).
+/// The Samsung build leaves them out too and asks Seerr which services to show instead
+/// ([seerrProviderRowsInBuild]). A const, so the compiler drops the names and the chart's
+/// code from those builds altogether.
+const brandRowsInBuild = storeBuild != 'apple' && storeBuild != 'samsung';
+
+/// Whether Trending's "Popular on ..." rows come from the streaming services Seerr lists for
+/// the region (`/watchproviders`), named as Seerr names them, instead of the built-in list.
+/// Only the Samsung build; no service's name is written into it.
+const seerrProviderRowsInBuild = storeBuild == 'samsung';
+
+/// Whether Trending and every row of titles from outside the library wait until Seerr is
+/// signed in and answering, not just turned on in Settings. The Samsung build, for the store
+/// review: with Seerr off or unreachable, nothing about outside trending shows.
+const trendingNeedsSeerrInBuild = storeBuild == 'samsung';

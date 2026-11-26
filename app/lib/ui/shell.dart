@@ -1374,8 +1374,9 @@ class _RailState extends State<_Rail> {
       mainAxisSize: MainAxisSize.min,
       children: [
         item('home', LucideIcons.house, 'Home', const HomeDest()),
-        // Trending and Requests come from Seerr: without one set up they'd only say so.
-        if (app.settings.seerrReady) item('trending', LucideIcons.flame, 'Trending', const TrendingDest()),
+        // Trending and Requests come from Seerr: without one set up they'd only say so. On the
+        // Samsung build Trending waits until Seerr is signed in and answering.
+        if (app.trendingShown) item('trending', LucideIcons.flame, 'Trending', const TrendingDest()),
         item('collections', LucideIcons.layers, 'Collections', const CollectionsDest()),
         // Not in the Samsung store build (AppState.tvNetworks).
         if (app.tvNetworks) item('tv-networks', LucideIcons.satelliteDish, 'TV Networks', const TvCollectionsDest()),

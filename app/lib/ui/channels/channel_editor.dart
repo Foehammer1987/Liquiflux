@@ -305,7 +305,7 @@ class _ChannelEditorState extends State<ChannelEditor> {
                         _label('Name'),
                         SizedBox(
                           width: 420,
-                          child: SettingsField(label: 'Channel name', controller: _name, hint: _sources.firstOrNull?.title ?? 'Adult Swim'),
+                          child: SettingsField(label: 'Channel name', controller: _name, hint: _sources.firstOrNull?.title ?? 'Saturday Morning Cartoons'),
                         ),
                         _label('Bumpers between episodes'),
                         if (_bumpers case final b?) _bumperRow(context, b),

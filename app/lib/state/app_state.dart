@@ -29,13 +29,15 @@ enum Conn { unknown, ok, failed, off }
 
 /// App-wide state: settings, the Plex and Seerr clients, and the live request list.
 class AppState extends ChangeNotifier {
-  AppState(this._store, {Updater? updater, Scrobbler? scrobbler, ChannelStore? channels, TvPackStore? tvPack, bool? tvNetworks, bool? brandRows})
+  AppState(this._store, {Updater? updater, Scrobbler? scrobbler, ChannelStore? channels, TvPackStore? tvPack, bool? tvNetworks, bool? brandRows, bool? providerRows, bool? trendingNeedsSeerr})
     : updater = updater ?? Updater(),
       scrobbler = scrobbler ?? Scrobbler(),
       channels = channels ?? ChannelStore(),
       tvPack = tvPack ?? TvPackStore(),
       tvNetworks = tvNetworks ?? (tvNetworksInBuild && !isTizen),
-      brandRows = brandRows ?? brandRowsInBuild;
+      brandRows = brandRowsInBuild && (brandRows ?? true),
+      providerRows = providerRows ?? seerrProviderRowsInBuild,
+      trendingNeedsSeerr = trendingNeedsSeerr ?? trendingNeedsSeerrInBuild;
   final SettingsStore _store;
 
   /// TV networks and programming blocks (TV Collections page, Channels).
@@ -47,8 +49,17 @@ class AppState extends ChangeNotifier {
   final bool tvNetworks;
 
   /// Whether Trending shows the rows named after streaming services (Netflix's Top 10,
-  /// "Popular on ..."). Off in the App Store build (brandRowsInBuild): not fetched or shown.
+  /// "Popular on ..."). Off in the App Store and Samsung builds (brandRowsInBuild): not
+  /// fetched or shown, and never on there whatever a caller asks.
   final bool brandRows;
+
+  /// Whether Trending's "Popular on ..." rows are the services Seerr lists for the region,
+  /// with Seerr's names (the Samsung build, seerrProviderRowsInBuild).
+  final bool providerRows;
+
+  /// Whether Trending and the rows of titles from outside the library wait for Seerr to be
+  /// signed in and answering (the Samsung build, trendingNeedsSeerrInBuild), not just on.
+  final bool trendingNeedsSeerr;
 
   /// Newer Liquiflux releases on GitHub (Settings > Advanced > Updates).
   final Updater updater;
@@ -66,6 +77,14 @@ class AppState extends ChangeNotifier {
   String? plexError;
   String? seerrError;
   String? seerrUser;
+
+  /// Whether the Trending page (its rail and More-sheet item) is offered: once Seerr is set
+  /// up, or on the Samsung build ([trendingNeedsSeerr]) only while it's signed in and answering.
+  bool get trendingShown => trendingNeedsSeerr ? seerrConn == Conn.ok : settings.seerrReady;
+
+  /// Whether rows of titles from outside the library (Seerr's trending and top rated,
+  /// recommendations) may show: on the Samsung build only while Seerr answers.
+  bool get outsideRowsShown => !trendingNeedsSeerr || seerrConn == Conn.ok;
 
   List<RequestRow>? requests;
   Timer? _poll;

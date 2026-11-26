@@ -179,6 +179,24 @@ class SeerrClient {
     }
   }
 
+  /// The streaming services Seerr (TMDB, with JustWatch's data) lists for [region], for
+  /// films ('movie') or series ('tv'), in Seerr's order. Names and logos are Seerr's own;
+  /// none are written into the app. Nothing when Seerr can't say.
+  Future<List<SeerrProvider>> watchProviders(String mediaType, {String region = 'US'}) async {
+    final path = mediaType == 'tv' ? '/watchproviders/tv' : '/watchproviders/movies';
+    final r = RegExp(r'^[A-Za-z]{2}$').hasMatch(region) ? region.toUpperCase() : 'US';
+    try {
+      final j = await _send('GET', '$path?watchRegion=$r');
+      return [
+        for (final (i, p) in _list(j).whereType<Map<String, dynamic>>().indexed)
+          if ((_toInt(p['id']) ?? 0) > 0 && (p['name'] is String) && (p['name'] as String).trim().isNotEmpty)
+            SeerrProvider(id: _toInt(p['id'])!, name: (p['name'] as String).trim(), logoPath: p['logoPath'] is String ? p['logoPath'] as String : null, priority: _toInt(p['displayPriority']) ?? 1000 + i),
+      ];
+    } on ApiException {
+      return const [];
+    }
+  }
+
   /// Turns an outside chart entry into a Seerr title: by TMDB id when the chart has one,
   /// otherwise the best title (and year) match from search.
   Future<SeerrResult?> resolve(ChartTitle t) async {
@@ -238,3 +256,40 @@ class SeerrClient {
 /// Server JSON is untrusted: a field of the wrong type reads as missing.
 List<Object?> _list(Object? v) => v is List ? v : const [];
 int? _toInt(Object? v) => v is num && v.isFinite ? v.toInt() : null;
+
+/// A streaming service as Seerr lists it for a region (`/watchproviders`).
+class SeerrProvider {
+  const SeerrProvider({required this.id, required this.name, this.logoPath, this.priority = 0});
+
+  /// TMDB's watch-provider id, for the discover query.
+  final int id;
+  final String name;
+  final String? logoPath;
+
+  /// TMDB's display priority: lower is more prominent where you live.
+  final int priority;
+
+  @override
+  String toString() => 'SeerrProvider($id, $name)';
+}
+
+/// TMDB ids of the big rent-or-buy shops whose names don't end in "Store". They sell or rent
+/// titles rather than stream them with a subscription, so a "Popular on" row for one would
+/// just be popular titles. Ids only: no names in the app.
+const rentOrBuyProviderIds = {2, 3, 7, 10, 35, 40, 68, 130, 192, 279};
+
+/// The streaming services for Trending's "Popular on ..." rows: the films' and series' lists
+/// from Seerr merged (a service on both keeps its more prominent place), most prominent
+/// first, without rent-or-buy shops ("... Store", [rentOrBuyProviderIds]), at most [count].
+List<SeerrProvider> streamingProviders(List<List<SeerrProvider>> lists, {int count = 6}) {
+  final best = <int, SeerrProvider>{};
+  for (final list in lists) {
+    for (final p in list) {
+      if (rentOrBuyProviderIds.contains(p.id) || p.name.toLowerCase().endsWith(' store')) continue;
+      final had = best[p.id];
+      if (had == null || p.priority < had.priority) best[p.id] = p;
+    }
+  }
+  final out = best.values.toList()..sort((a, b) => a.priority != b.priority ? a.priority.compareTo(b.priority) : a.id.compareTo(b.id));
+  return out.take(count).toList();
+}

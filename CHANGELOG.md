@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.14
+
+On Samsung TVs, Trending and titles from outside your library wait for Seerr.
+
+- **Samsung TVs:** Trending (its sidebar item and page) and Home's rows of titles you don't have (Trending, Not in Your Library; Top 10 Not in Your Library; Because You Watched) show only once Seerr is signed in and answering, not just switched on. With Seerr off or unreachable, Home has only your own library. Top 10 on your server stays.
+- **Samsung TVs:** Trending's "Popular on" rows are the streaming services Seerr lists for your Streaming Region, most prominent first, under the names Seerr gives them; shops that only rent or sell are left out. The Samsung app no longer carries any service's name itself, and has no weekly streaming Top 10 chart. The Streaming Region help names no service.
+- Channels: the example channel name is now "Saturday Morning Cartoons" on every platform.
+- Other platforms are unchanged.
+- For developers: `brandRowsInBuild` is now off for the Samsung build too, so the built-in service list and the chart's code are left out of it; `seerrProviderRowsInBuild` and `trendingNeedsSeerrInBuild` turn on the Seerr-driven rows and the wait. `test/samsung_seerr_gate_test.dart` covers it (CI also runs it with `LIQUIFLUX_STORE=samsung`).
+- Version 1.1.14+91 (Samsung packages 1.1.1400, 1.1.1401, 1.1.1402).
+
 ## 1.1.13
 
 A phone can no longer update itself into the Android TV app.

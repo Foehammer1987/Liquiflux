@@ -106,6 +106,19 @@ Map<String, dynamic> seerrTitle(int id, {String type = 'movie'}) => {
   'voteCount': 5000,
 };
 
+/// Seerr's streaming services for a region (made-up names): a shop ending in "Store", a
+/// rent-or-buy shop by id (10) and two without a name or id, which the app leaves out.
+List<Object> fakeWatchProviders({bool tv = false}) => [
+  {'id': 901, 'name': 'Streamly', 'logoPath': '/s.png', 'displayPriority': 3},
+  {'id': 902, 'name': 'Cine Shop Store', 'logoPath': '/c.png', 'displayPriority': 0},
+  {'id': 10, 'name': 'Rent-a-Reel', 'logoPath': '/r.png', 'displayPriority': 1},
+  {'id': 903, 'name': 'Brook TV', 'logoPath': '/b.png', 'displayPriority': tv ? 2 : 5},
+  if (tv) {'id': 904, 'name': 'Series Only', 'displayPriority': 4},
+  {'id': 0, 'name': 'No Id'},
+  {'id': 905, 'name': ' '},
+  'junk',
+];
+
 http.Response _json(Object body) => http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
 
 http.Response _plex(List<Map<String, dynamic>> items, {List<Map<String, dynamic>>? hubs, List<Map<String, dynamic>>? dirs}) => _json({
@@ -122,6 +135,7 @@ http.Client fakeServers() => MockClient((req) async {
     if (api == '/discover/trending') return _json({'results': [for (var i = 0; i < 20; i++) seerrTitle(5000 + i)]});
     if (api == '/discover/movies') return _json({'results': [for (var i = 0; i < 20; i++) seerrTitle(6000 + i)]});
     if (api == '/discover/tv') return _json({'results': [for (var i = 0; i < 20; i++) seerrTitle(7000 + i, type: 'tv')]});
+    if (api == '/watchproviders/movies' || api == '/watchproviders/tv') return _json(fakeWatchProviders(tv: api.endsWith('/tv')));
     final rec = RegExp(r'^/(movie|tv)/(\d+)/recommendations$').firstMatch(api);
     if (rec != null) return _json({'results': [for (var i = 0; i < 15; i++) seerrTitle(int.parse(rec[2]!) * 100 + i)]});
     final det = RegExp(r'^/(movie|tv)/(\d+)$').firstMatch(api);
@@ -209,12 +223,14 @@ class _NoSecrets implements SecretStore {
 /// everything loaded. Run with CONSOLE_TV=1 for the TV's own behaviour too (focus on arrival,
 /// the rail hidden until Left); without it the shell behaves as on a desktop.
 /// [tvNetworks] false is the Samsung or Apple store build (no TV Networks page or pack sources);
-/// [brandRows] false is the Apple one (no streaming-service rows on Trending).
-Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)? before, bool tvNetworks = true, bool brandRows = true}) async {
+/// [brandRows] false is the Apple one (no streaming-service rows on Trending). [samsung] is
+/// the Samsung store build: no brand rows, "Popular on" rows from Seerr's services, and
+/// Trending and outside rows only while Seerr answers.
+Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)? before, bool tvNetworks = true, bool brandRows = true, bool samsung = false}) async {
   t.view.physicalSize = const Size(1920, 1080);
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
-  final state = AppState(SettingsStore(secrets: _NoSecrets()), channels: ChannelStore(disk: false), tvPack: fakeTvPack(), tvNetworks: tvNetworks, brandRows: brandRows)
+  final state = AppState(SettingsStore(secrets: _NoSecrets()), channels: ChannelStore(disk: false), tvPack: fakeTvPack(), tvNetworks: tvNetworks && !samsung, brandRows: brandRows && !samsung, providerRows: samsung, trendingNeedsSeerr: samsung)
     ..settings = const Settings(clientId: 'c', plexUrl: 'http://plex.test:32400', plexToken: 'tok', seerrUrl: 'http://seerr.test', seerrApiKey: 'key', seerrEnabled: true)
     ..plex = PlexClient(baseUrl: 'http://plex.test:32400', token: 'tok', clientId: 'c', http: JsonHttp(client: fakeServers()))
     ..seerr = SeerrClient(baseUrl: 'http://seerr.test', apiKey: 'key', http: JsonHttp(client: fakeServers()))

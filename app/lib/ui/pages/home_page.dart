@@ -294,6 +294,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadSeerrRows());
     }
     final seerrOk = app.seerrConn == Conn.ok;
+    // The Samsung build shows titles from outside the library only while Seerr answers.
+    final outside = app.outsideRowsShown;
     if (_trailers == null || _trailers!.plex != plex || (_trailers!.seerr == null) == seerrOk) {
       _trailers = Trailers(plex: plex, seerr: seerrOk ? app.seerr : null);
     }
@@ -373,7 +375,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
                         ),
                       ),
                     ],
-                    if (_missing.length >= 5) ...[
+                    if (outside && _missing.length >= 5) ...[
                       SizedBox(height: compact ? Space.space4 : Space.space8),
                       DistinctTints(
                         urls: [for (final t in _missing) t.posterUrl()],
@@ -386,7 +388,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
                       ),
                     ],
                     // Because You Watched… (sits out until Seerr and your history are in).
-                    if (app.settings.seerrEnabled) TasteRows(onHighlight: (item, on) => _hoverFor(item)(on)),
+                    if (app.settings.seerrEnabled && outside) TasteRows(onHighlight: (item, on) => _hoverFor(item)(on)),
                     if (_recent?.isNotEmpty ?? false) ...[
                       SizedBox(height: compact ? Space.space4 : Space.space8),
                       Shelf(
@@ -403,7 +405,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
                         children: [for (final i in m.items) PlexPoster(item: i, onHighlight: _hoverFor(i))],
                       ),
                     ],
-                    if (_trending.isNotEmpty) ...[
+                    if (outside && _trending.isNotEmpty) ...[
                       SizedBox(height: compact ? Space.space4 : Space.space8),
                       Shelf(
                         title: 'Trending, Not in Your Library',

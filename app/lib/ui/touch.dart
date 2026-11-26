@@ -84,7 +84,7 @@ class TouchBar extends StatelessWidget {
   void _more(BuildContext context) {
     final who = app.profile;
     _sheet(context, 'More', [
-      if (app.settings.seerrReady) _SheetItem(LucideIcons.flame, 'Trending', () => go(const TrendingDest()), on: current == 'trending'),
+      if (app.trendingShown) _SheetItem(LucideIcons.flame, 'Trending', () => go(const TrendingDest()), on: current == 'trending'),
       // Not in the Samsung store build (AppState.tvNetworks); kept here for the same rule.
       if (app.tvNetworks) _SheetItem(LucideIcons.satelliteDish, 'TV Networks', () => go(const TvCollectionsDest()), on: current == 'tv-networks'),
       _SheetItem(LucideIcons.sparkles, 'Moods', () => go(const MoodsDest()), on: current == 'moods'),

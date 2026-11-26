@@ -118,7 +118,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
             const EmptyState(
               title: 'No channels yet',
               body:
-                  'Make one from a Plex collection (say, "Adult Swim"), a label, a show or a whole library. For bumpers, keep the clips in Plex as their own show or collection and pick it as the channel’s bumpers.',
+                  'Make one from a Plex collection (say, "Saturday Morning Cartoons"), a label, a show or a whole library. For bumpers, keep the clips in Plex as their own show or collection and pick it as the channel’s bumpers.',
             )
           else
             Wrap(

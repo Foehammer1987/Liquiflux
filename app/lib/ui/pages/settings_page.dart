@@ -686,11 +686,18 @@ class _SettingsPageState extends State<SettingsPage> {
               ConsoleLink(label: 'Make a Trakt app', trailingChevron: true, style: ConsoleText.caption, onTap: () => openExternal('https://trakt.tv/oauth/applications/new')),
             const SizedBox(height: Space.space3),
             // The region is only for the streaming services' rows, which the App Store build
-            // leaves out (with the service's name in this field's help).
-            if (app.brandRows)
+            // leaves out (with the service's name in this field's help). The Samsung build's rows
+            // come from Seerr, and its help names no service.
+            if (app.brandRows || app.providerRows)
             SizedBox(
               width: 220,
-              child: SettingsField(label: 'Streaming Region', controller: _region, mono: true, hint: 'US', help: 'Two-letter country code for the "Popular on Netflix" rows.'),
+              child: SettingsField(
+                label: 'Streaming Region',
+                controller: _region,
+                mono: true,
+                hint: 'US',
+                help: brandRowsInBuild && app.brandRows ? 'Two-letter country code for the "Popular on Netflix" rows.' : 'Two-letter country code for the "Popular on" rows: the streaming services Seerr lists for that country.',
+              ),
             ),
             const SizedBox(height: Space.space3),
             _wrap(

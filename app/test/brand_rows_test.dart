@@ -20,10 +20,12 @@ Future<void> openTrending(WidgetTester t) async {
 }
 
 /// The App Store build (LIQUIFLUX_STORE=apple) has no rows named after streaming services on
-/// Trending: no Netflix Top 10, no "Popular on ...", no "On Streaming" heading. Samsung keeps them.
+/// Trending: no Netflix Top 10, no "Popular on ...", no "On Streaming" heading. Samsung's
+/// build has Seerr's own services instead (samsung_seerr_gate_test.dart).
 void main() {
-  test('only the Apple store build leaves the brand rows out', () {
-    expect(brandRowsInBuild, storeBuild != 'apple');
+  test('the Apple and Samsung store builds leave the brand rows out', () {
+    expect(brandRowsInBuild, storeBuild != 'apple' && storeBuild != 'samsung');
+    expect(seerrProviderRowsInBuild, storeBuild == 'samsung');
   });
 
   testWidgets('with brand rows on, Trending has the streaming services', (t) async {
