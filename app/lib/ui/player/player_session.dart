@@ -7,11 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../app_info.dart';
 import '../../platform.dart';
 import 'decoders.dart';
+import 'keep_awake.dart';
 import '../../services/channels.dart';
 import '../../services/display_match.dart';
 import '../../services/gpu_memory.dart';
@@ -425,19 +425,15 @@ class PlayerSession extends ChangeNotifier {
     }
   }
 
-  bool _screenOn = false;
+  /// No screensaver or TV sleep while a video plays (Samsung lists this as mandatory).
+  /// It may come back a while after a pause.
+  final _awake = KeepAwake();
 
-  /// Samsung TVs: no screensaver while a video plays ("mandatory" in Samsung's checklist).
-  /// It may come back while paused. Elsewhere the video widget or the TV sees to this.
-  void _keepScreenOn(bool on) {
-    if (!isTizen || on == _screenOn) return;
-    _screenOn = on;
-    unawaited(WakelockPlus.toggle(enable: on).catchError((Object e) => debugPrint('screensaver: $e')));
-  }
+  void _keepScreenOn(bool on) => _awake.playing(on);
 
   @override
   void dispose() {
-    _keepScreenOn(false);
+    _awake.release();
     _disposed = true;
     _report?.cancel();
     _probeVideo?.cancel();

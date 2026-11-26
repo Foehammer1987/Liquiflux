@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.15
+
+The TV no longer goes to sleep in the middle of a film.
+
+- **Screen stays on while a video plays, on every device.** The 2019 Shield and other low-memory Android TVs (which draw the picture on a plane behind the app) and the Apple TV (AetherEngine's own view) held no wake lock at all, so the TV's screensaver and sleep timer ran as if nobody was watching. Only Samsung TVs and the players drawn through media_kit's Video widget kept the screen on. The player now holds the lock itself everywhere, through media_kit's own counted lock so a spotlight trailer letting go of its lock can't undo it.
+- **Pausing:** the lock stays for 5 minutes after a pause (so a pause from Watch Together or the sleep timer's fade doesn't drop the TV straight into its screensaver), then the screen may sleep again as usual. Closing the player lets go at once.
+- Not covered: a TV's own "auto power off after N hours without the TV remote" (an eco setting on many LG, Samsung and Sony sets) counts only presses on the TV's remote and can't be held off by any app.
+- Version 1.1.15+92 (Samsung packages 1.1.1500, 1.1.1501, 1.1.1502).
+
 ## 1.1.14
 
 On Samsung TVs, Trending and titles from outside your library wait for Seerr.
