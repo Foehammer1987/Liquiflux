@@ -34,8 +34,23 @@
 #                                ASC_KEY_PATH); the script only passes its path, never reads it.
 #   TVOS_ALLOW_UNSIGNED_ENGINE=1 build tvOS without an Apple Distribution identity (see above).
 #
+# Those settings can also live in ~/.appstoreconnect/testflight.env (TESTFLIGHT_ENV overrides
+# the path), outside the repository: plain VAR=value lines, read before the environment's own
+# values are applied, so a variable set on the command line wins. Only IDs go there, never a key.
+#
 # Nothing is uploaded without --upload.
 set -euo pipefail
+
+env_file=${TESTFLIGHT_ENV:-$HOME/.appstoreconnect/testflight.env}
+if [ -f "$env_file" ]; then
+  while IFS='=' read -r name value; do
+    case $name in
+      ASC_KEY_ID|ASC_ISSUER_ID|ASC_KEY_PATH|BUILD_NUMBER|BUILD_NAME) ;;
+      *) continue ;;
+    esac
+    [ -n "${!name:-}" ] || export "$name=$value"
+  done < "$env_file"
+fi
 
 usage() { echo "usage: tools/ci/testflight.sh ios|tvos|macos [--upload]" >&2; exit 2; }
 target=${1:-}
