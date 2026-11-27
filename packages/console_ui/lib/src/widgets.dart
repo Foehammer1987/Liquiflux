@@ -395,6 +395,7 @@ class ConsoleField extends StatelessWidget {
     this.onSubmitted,
     this.autofocus = false,
     this.lines = 1,
+    this.clearable = false,
   });
   final String label;
   final TextEditingController controller;
@@ -408,6 +409,9 @@ class ConsoleField extends StatelessWidget {
   final bool mono;
   final ValueChanged<String>? onSubmitted;
   final bool autofocus;
+
+  /// An X at the end of the box while it holds text, which empties it (a search box).
+  final bool clearable;
 
   @override
   Widget build(BuildContext context) {
@@ -438,6 +442,8 @@ class ConsoleField extends StatelessWidget {
               isDense: true,
               filled: true,
               fillColor: c.surface200,
+              suffixIcon: clearable ? ClearTextButton(controller: controller, color: c.text300) : null,
+              suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 24),
               hintText: hint,
               hintStyle: style.copyWith(color: c.text300),
               contentPadding: const EdgeInsets.symmetric(horizontal: Space.space3, vertical: 6),
@@ -452,6 +458,42 @@ class ConsoleField extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The X at the end of a search box: shown only while [controller] holds text. A tap empties
+/// the box and closes the keyboard; tapping the box again brings it back.
+class ClearTextButton extends StatelessWidget {
+  const ClearTextButton({super.key, required this.controller, required this.color, this.size = 16});
+  final TextEditingController controller;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      if (controller.text.isEmpty) return const SizedBox.shrink();
+      // Part of the field, like the rest of the box: the tap's own handler closes the keyboard.
+      return TextFieldTapRegion(
+        child: Semantics(
+        button: true,
+        label: 'Clear',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            controller.clear();
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
+          // A finger-sized target around a small icon.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Icon(LucideIcons.circleX, size: size, color: color),
+          ),
+        ),
+        ),
+      );
+    },
+  );
 }
 
 class EmptyState extends StatelessWidget {

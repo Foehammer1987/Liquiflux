@@ -28,9 +28,44 @@ class TouchDensity extends StatelessWidget {
     // poster rows and buttons, laid out for a 10-foot screen first, would cut words off.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: touchMaxTextScale,
-      child: ConsoleDensity(compact: MediaQuery.sizeOf(context).shortestSide < compactWidth, child: child),
+      child: ConsoleDensity(compact: MediaQuery.sizeOf(context).shortestSide < compactWidth, child: KeyboardDismiss(child: child)),
     );
   }
+}
+
+/// Phones and tablets: the on-screen keyboard closes when a finger lands outside the text
+/// field, or drags a page, row or list, as in most iOS and Android apps. Flutter keeps the
+/// keyboard up for both on a touch screen; the keyboard's Done (or Search) key was the only way
+/// out, and a multi-line box (mpv's Extra Options) had none. What was typed stays.
+class KeyboardDismiss extends StatelessWidget {
+  const KeyboardDismiss({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Actions(
+    // Every text field asks for this when a pointer goes down outside it (the field itself,
+    // its selection handles and its copy/paste menu don't count).
+    actions: {EditableTextTapOutsideIntent: _TapOutside()},
+    child: NotificationListener<ScrollStartNotification>(onNotification: _dragged, child: child),
+  );
+
+  static bool _dragged(ScrollStartNotification n) {
+    // A finger's drag, not a scroll the app made (bringing a field into view, a row following
+    // focus), and not a drag inside a multi-line box, which scrolls its own text.
+    if (n.dragDetails == null) return false;
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused == null || !_isTextField(focused)) return false;
+    if (n.context?.findAncestorWidgetOfExactType<EditableText>() != null) return false;
+    focused.unfocus();
+    return false;
+  }
+
+  static bool _isTextField(FocusNode node) => node.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+}
+
+class _TapOutside extends ContextAction<EditableTextTapOutsideIntent> {
+  @override
+  void invoke(EditableTextTapOutsideIntent intent, [BuildContext? context]) => intent.focusNode.unfocus();
 }
 
 /// How far a phone or tablet's larger text setting enlarges the app's text.

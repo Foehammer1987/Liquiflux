@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.17
+
+Closing the on-screen keyboard on phones and tablets, and an X in the search bars.
+
+- **Tap outside to close the keyboard** (iPhone, iPad and the Android phone/tablet build). A tap anywhere outside the text field closes the on-screen keyboard and keeps what was typed. Before, the keyboard's Done or Search key was the only way to close it, and the mpv Extra Options box (several lines, so Return adds a line) had none. Taps on the field itself, and anywhere on the search bar around the text, still move the cursor and leave the keyboard up.
+- **Dragging closes it too:** swiping a page, a row or the search results closes the keyboard, so it no longer sits on top of the results. Scrolling the app does by itself (bringing a field into view) doesn't.
+- **An X in the search bars:** the top search bar, and the search box when picking a channel's sources, show an X at the end once something is typed. Tapping it empties the box and closes the keyboard. Phones, tablets and desktop; TVs keep the remote's Back.
+- TVs and desktop windows otherwise behave as before.
+- For developers: `test/keyboard_dismiss_test.dart` covers the tap, the drag, the multi-line box and the X; `test/touch_polish_test.dart` (run with CONSOLE_TOUCH=1) checks the real search bar on a phone.
+- Version 1.1.17+94 (Samsung packages 1.1.1700, 1.1.1701, 1.1.1702).
+
 ## 1.1.16
 
 Shuffle Play that fits a phone.

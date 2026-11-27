@@ -12,7 +12,7 @@ import '../../platform.dart';
 /// ([onSubmitted]) and its Next key moves on to the next control. Back, or an arrow off a
 /// one-line field, stops editing and keeps what was typed.
 class SettingsField extends StatefulWidget {
-  const SettingsField({super.key, required this.label, required this.controller, this.help, this.hint, this.obscure = false, this.mono = false, this.lines = 1, this.onSubmitted, this.tv});
+  const SettingsField({super.key, required this.label, required this.controller, this.help, this.hint, this.obscure = false, this.mono = false, this.lines = 1, this.onSubmitted, this.clearable = false, this.tv});
   final String label;
   final TextEditingController controller;
   final String? help;
@@ -23,6 +23,10 @@ class SettingsField extends StatefulWidget {
   /// More than 1 makes a multi-line box.
   final int lines;
   final ValueChanged<String>? onSubmitted;
+
+  /// An X that empties the box while it holds text (a search box). Not on a TV, where the
+  /// remote's Back and the keyboard's delete key do it.
+  final bool clearable;
 
   /// The TV behaviour; [isTv] when not given (tests set it).
   final bool? tv;
@@ -134,6 +138,7 @@ class _SettingsFieldState extends State<SettingsField> {
         mono: widget.mono,
         lines: widget.lines,
         onSubmitted: widget.onSubmitted,
+        clearable: widget.clearable,
       );
     }
     final c = context.c;

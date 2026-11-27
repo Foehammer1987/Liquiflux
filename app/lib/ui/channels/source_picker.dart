@@ -140,7 +140,7 @@ class _SourcePickerState extends State<SourcePicker> {
                     },
                   ),
                   const SizedBox(height: Space.space3),
-                  SizedBox(width: 360, child: SettingsField(label: 'Search', controller: _filter, hint: 'Type to narrow the list')),
+                  SizedBox(width: 360, child: SettingsField(label: 'Search', controller: _filter, hint: 'Type to narrow the list', clearable: true)),
                 ],
               ),
             ),

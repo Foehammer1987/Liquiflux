@@ -145,4 +145,42 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }, skip: !isTouch);
+
+  group('the search bar on a phone (1.1.17)', () {
+    Finder field() => find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Search movies and shows');
+    FocusNode node(WidgetTester t) => t.widget<TextField>(field()).focusNode!;
+
+    testWidgets('a tap on the pill around the text keeps the keyboard up; one elsewhere closes it', (t) async {
+      await touchApp(t);
+      await t.tap(field());
+      await t.pump();
+      expect(node(t).hasFocus, isTrue);
+      // The magnifier icon at the pill's start: a near miss for the text.
+      await t.tap(find.descendant(of: find.ancestor(of: field(), matching: find.byType(Row)).first, matching: find.byIcon(LucideIcons.search)));
+      await t.pump();
+      expect(node(t).hasFocus, isTrue);
+      expect(t.testTextInput.isVisible, isTrue);
+      await t.tapAt(const Offset(200, 500));
+      await t.pump();
+      expect(node(t).hasFocus, isFalse);
+      expect(t.testTextInput.isVisible, isFalse);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the X appears once something is typed, clears it and closes the keyboard', (t) async {
+      await touchApp(t);
+      expect(find.byType(ClearTextButton), findsOneWidget);
+      expect(find.byIcon(LucideIcons.circleX), findsNothing);
+      await t.tap(field());
+      await t.pump();
+      t.testTextInput.enterText('akira');
+      await t.pump();
+      await t.tap(find.byIcon(LucideIcons.circleX));
+      await t.pump();
+      expect(t.widget<TextField>(field()).controller!.text, isEmpty);
+      expect(node(t).hasFocus, isFalse);
+      expect(find.byIcon(LucideIcons.circleX), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }, skip: !isTouch);
 }

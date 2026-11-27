@@ -1159,13 +1159,19 @@ class _SearchBox extends StatelessWidget {
                 ),
                 ),
               ),
+              // Not on a TV: the pill is one button there, and the remote's Back clears.
+              if (!isTv) ClearTextButton(controller: controller, color: Colors.white.withValues(alpha: 0.7), size: fill ? 18 : 16),
             ],
           ),
         );
-        if (!fx.glass) return pill;
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(Radii.radiusFull),
-          child: BackdropFilter.grouped(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: pill),
+        // The whole pill counts as the field: a tap on its icon or edge (aiming for the text to
+        // place the cursor) doesn't close the keyboard on a phone (see [KeyboardDismiss]).
+        if (!fx.glass) return TextFieldTapRegion(child: pill);
+        return TextFieldTapRegion(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Radii.radiusFull),
+            child: BackdropFilter.grouped(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: pill),
+          ),
         );
       },
     );
