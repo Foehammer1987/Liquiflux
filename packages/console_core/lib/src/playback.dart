@@ -30,6 +30,34 @@ const streamingQualities = [
 
 StreamQuality qualityFor(int kbps) => streamingQualities.firstWhere((q) => q.kbps == kbps, orElse: () => streamingQualities.first);
 
+/// The highest video bitrate a transcode at Original may use when the source's isn't known.
+const originalTranscodeKbps = 20000;
+
+/// The video bitrate (kbps) a transcode asks for (maxVideoBitrate), never more than the file
+/// itself needs. Plex fills whatever ceiling it's given: at Original's 20 Mbps it turned 3 to
+/// 4 Mbps files into about 7.6 Mbps streams, double the file over the server's upload, so a
+/// remote viewer buffered where the file itself played fine. Plex's own apps do the same.
+///
+/// The ceiling is [quality]'s bitrate (20 Mbps at Original). Below it the source's video
+/// bitrate ([sourceVideoKbps], else the whole file's [sourceKbps]) is the limit, with room
+/// for H.264 needing more bits than HEVC, AV1 or VP9 for the same picture ([sourceCodec]).
+/// [pictureAsIs]: only the sound is converted and the picture is copied, so the limit is
+/// set far above any film's to keep Plex from touching the video.
+int transcodeBitrateKbps({required StreamQuality quality, bool pictureAsIs = false, int? sourceVideoKbps, int? sourceKbps, String? sourceCodec}) {
+  if (quality.isOriginal && pictureAsIs) return 200000;
+  final ceiling = quality.isOriginal ? originalTranscodeKbps : quality.kbps;
+  final source = (sourceVideoKbps ?? 0) > 0 ? sourceVideoKbps! : (sourceKbps ?? 0);
+  if (source <= 0) return ceiling;
+  final efficient = const {'hevc', 'h265', 'av1', 'vp9'}.contains(sourceCodec?.toLowerCase());
+  final needed = (source * (efficient ? 1.5 : 1.0)).round();
+  // A very small file still gets a usable stream.
+  final cap = needed < minTranscodeKbps ? minTranscodeKbps : needed;
+  return cap < ceiling ? cap : ceiling;
+}
+
+/// The lowest bitrate [transcodeBitrateKbps] asks for from a file's own bitrate.
+const minTranscodeKbps = 1500;
+
 /// True for a server on this network: private and loopback addresses, .local names, and
 /// plex.direct names that encode a private address (192-168-1-10.abc.plex.direct).
 bool isLocalAddress(String url) {

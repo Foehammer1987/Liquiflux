@@ -539,8 +539,9 @@ class PlayerSession extends ChangeNotifier {
         playback: _playback,
         offsetSec: from.inSeconds,
         // At Original, a conversion for the sound alone keeps the picture as it is: the
-        // bitrate allowed is far above any film's, so Plex copies the video across.
-        maxBitrateKbps: q.isOriginal ? (_pictureAsIs ? 200000 : 20000) : q.kbps,
+        // bitrate allowed is far above any film's, so Plex copies the video across. Any other
+        // conversion asks for no more than the file itself needs (see transcodeBitrateKbps).
+        maxBitrateKbps: transcodeBitrateKbps(quality: q, pictureAsIs: _pictureAsIs, sourceVideoKbps: _video?.bitrate, sourceKbps: media?.bitrate, sourceCodec: _video?.codec ?? media?.videoCodec),
         resolution: q.resolution,
         mediaIndex: mediaIndex,
         directStream: prefs.allowDirectStream,

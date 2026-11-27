@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.19
+
+Transcodes no larger than the file.
+
+- **A transcode never asks for more than the file needs.** Plex fills whatever bitrate it's allowed: at Original that was 20 Mbps, so a 3 to 4 Mbps film went out at about 7.6 Mbps, double the file over the server's upload, and remote viewers buffered while direct play was fine. Now the limit is the file's own video bitrate, with half again on top for HEVC, AV1 and VP9 sources (H.264 needs more bits for the same picture), and never above the quality picked in Settings or 20 Mbps. Files whose bitrate Plex doesn't know keep the old limits, and a conversion of the sound alone still copies the picture.
+- For developers: `transcodeBitrateKbps` in `packages/console_core/lib/src/playback.dart`, covered by `test/transcode_bitrate_test.dart`.
+- Version 1.1.19+96 (Samsung packages 1.1.1900, 1.1.1901, 1.1.1902).
+
 ## 1.1.18
 
 Direct play by default everywhere, and transcodes that Plex can follow properly.
