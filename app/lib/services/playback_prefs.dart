@@ -16,7 +16,7 @@ enum SkipMode {
 class PlaybackPrefs {
   const PlaybackPrefs({
     this.localQuality = 0,
-    this.remoteQuality = 8000,
+    this.remoteQuality = 0,
     this.allowDirectPlay = true,
     this.allowDirectStream = true,
     this.hwdec = 'auto-safe',
@@ -54,6 +54,7 @@ class PlaybackPrefs {
   });
 
   /// Streaming quality in kbps on this network and away from it; 0 is the original file.
+  /// Both start at Original (direct play), so the file plays as it is wherever it can.
   final int localQuality;
   final int remoteQuality;
 
@@ -251,7 +252,12 @@ class PlaybackPrefs {
     mpvOptions: mpvOptions ?? this.mpvOptions,
   );
 
+  /// The away-from-home quality every install started with before 1.1.18 (1080p 8 Mbps).
+  static const legacyRemoteQuality = 8000;
+
   Map<String, dynamic> toJson() => {
+    // Marks a file saved since Original became the default everywhere (see fromJson).
+    'qualityDefaults': 2,
     'localQuality': localQuality,
     'remoteQuality': remoteQuality,
     'allowDirectPlay': allowDirectPlay,
@@ -302,7 +308,9 @@ class PlaybackPrefs {
     final mpv = v('mpvOptions', d.mpvOptions);
     return PlaybackPrefs(
       localQuality: quality('localQuality', d.localQuality),
-      remoteQuality: quality('remoteQuality', d.remoteQuality),
+      // Before 1.1.18 away from home started at 1080p 8 Mbps, saved with everything else. That
+      // old default becomes Original once (marked by qualityDefaults); a choice made after stays.
+      remoteQuality: j['qualityDefaults'] == null && j['remoteQuality'] == legacyRemoteQuality ? d.remoteQuality : quality('remoteQuality', d.remoteQuality),
       allowDirectPlay: v('allowDirectPlay', d.allowDirectPlay),
       allowDirectStream: v('allowDirectStream', d.allowDirectStream),
       hwdec: v('hwdec', d.hwdec),

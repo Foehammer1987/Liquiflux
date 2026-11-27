@@ -58,6 +58,19 @@ void main() {
     expect(PlaybackPrefs.fromJson({'localQuality': 8000.0}).localQuality, 0);
   });
 
+  test('Original (direct play) is the default on and off the home network', () {
+    const d = PlaybackPrefs();
+    expect(d.localQuality, 0);
+    expect(d.remoteQuality, 0);
+    // A file saved before 1.1.18 holds the old 8 Mbps default: it becomes Original once.
+    expect(PlaybackPrefs.fromJson({'localQuality': 0, 'remoteQuality': 8000}).remoteQuality, 0);
+    // Saved since, 8 Mbps was picked on purpose and stays; other old choices stay too.
+    expect(PlaybackPrefs.fromJson({...d.toJson(), 'remoteQuality': 8000}).remoteQuality, 8000);
+    expect(PlaybackPrefs.fromJson({'remoteQuality': 4000}).remoteQuality, 4000);
+    expect(PlaybackPrefs.fromJson({'localQuality': 8000}).localQuality, 8000);
+    expect(PlaybackPrefs.fromJson(d.copyWith(remoteQuality: 8000).toJson()).remoteQuality, 8000);
+  });
+
   test('advanced mpv options can\'t load scripts or write files', () {
     const p = PlaybackPrefs(
       mpvOptions: '''

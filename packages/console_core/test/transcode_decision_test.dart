@@ -62,6 +62,47 @@ void main() {
     });
   });
 
+  group('session and location', () {
+    PlexClient plex() => PlexClient(baseUrl: 'https://plex.example:32400', token: 'tok', clientId: 'c');
+
+    test('the transcode names the play, says lan even away from home, and gives the buffer size', () {
+      final q = Uri.parse(plex().transcodeUrl(movie(), session: 't1', playback: 'p1', remote: true)).queryParameters;
+      expect(q['session'], 't1');
+      expect(q['X-Plex-Session-Identifier'], 'p1');
+      expect(q['location'], 'lan');
+      expect(q['mediaBufferSize'], '${PlexClient.mediaBufferKb}');
+      expect(q['autoAdjustQuality'], '0');
+      expect(q['hasMDE'], '1');
+    });
+
+    test('without a play name the transcode session stands in', () {
+      expect(Uri.parse(plex().transcodeUrl(movie(), session: 't2')).queryParameters['X-Plex-Session-Identifier'], 't2');
+    });
+
+    test('progress reports carry the play name; a paused transcode is pinged', () async {
+      final seen = <http.Request>[];
+      final p = PlexClient(
+        baseUrl: 'https://plex.example:32400',
+        token: 'tok',
+        clientId: 'c',
+        http: JsonHttp(
+          client: MockClient((req) async {
+            seen.add(req);
+            return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+          }),
+        ),
+      );
+      await p.timeline(movie(), state: 'paused', timeMs: 5000, playback: 'p1');
+      await p.pingTranscode('t1');
+      await p.timeline(movie(), state: 'playing', timeMs: 6000);
+      expect(seen[0].url.path, '/:/timeline');
+      expect(seen[0].url.queryParameters['X-Plex-Session-Identifier'], 'p1');
+      expect(seen[1].url.path, '/video/:/transcode/universal/ping');
+      expect(seen[1].url.queryParameters['session'], 't1');
+      expect(seen[2].url.queryParameters.containsKey('X-Plex-Session-Identifier'), isFalse);
+    });
+  });
+
   group('client profile', () {
     PlexClient on(String platform) => PlexClient(baseUrl: 'https://plex.example:32400', token: 'tok', clientId: 'c', platform: platform);
 

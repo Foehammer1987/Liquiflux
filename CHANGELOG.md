@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.18
+
+Direct play by default everywhere, and transcodes that Plex can follow properly.
+
+- **Original (direct play) is the default on and off the home network.** Before, away from home started at 1080p 8 Mbps, so every remote viewer had their server converting the film even when the file would have played as it is. Installs still on that old default move to Original once; anyone who picks a quality in Settings > Video > Quality keeps it.
+- **Transcodes name the play** (X-Plex-Session-Identifier) on the stream and on every progress report, so the server ties the two together, as it does for Plex's own apps. The request also tells the server how much the player buffers ahead (mediaBufferSize), turns off its automatic quality changes, and a paused transcode is pinged so the server keeps it.
+- **Transcodes no longer say "wan" away from home.** The quality picked in Settings already caps the stream; "wan" made the server stack its own remote limits on top. Plezy asks the same way.
+- For developers: `packages/console_core/test/transcode_decision_test.dart` (session and location) and `app/test/playback_prefs_test.dart` cover the request and the one-time default change.
+- Version 1.1.18+95 (Samsung packages 1.1.1800, 1.1.1801, 1.1.1802).
+
 ## 1.1.17
 
 Closing the on-screen keyboard on phones and tablets, and an X in the search bars.

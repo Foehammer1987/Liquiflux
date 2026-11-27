@@ -290,11 +290,24 @@ class PlexClient {
   /// listed, the server chose it over AAC).
   static const hlsProfileExtra = 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=eac3,ac3,aac&replace=true)';
 
+  /// How much the player buffers ahead, in KB, told to the server with each transcode as
+  /// Plex's own apps do (mediaBufferSize), so its throttling leaves the player enough room.
+  static const mediaBufferKb = 102400;
+
   /// HLS through the universal transcoder, for clients that can't direct play or want a lower
   /// quality. The chosen subtitle is burned in, since HLS sidecar text is patchy across servers.
+  ///
+  /// [session] names this transcode (a reopen after a seek gets a new one); [playback] names
+  /// the whole play, and goes with [timeline] too (X-Plex-Session-Identifier), so the server
+  /// ties the progress reports to the stream it's converting.
+  ///
+  /// The request always says location=lan, as Plezy does: the quality picked in Settings
+  /// already caps the stream, and "wan" made the server add its own remote limits on top.
+  /// [remote] is kept for callers; it no longer changes the request.
   String transcodeUrl(
     PlexItem item, {
     required String session,
+    String? playback,
     int offsetSec = 0,
     int maxBitrateKbps = 20000,
     String? resolution,
@@ -305,6 +318,7 @@ class PlexClient {
     int? subtitleStreamId,
     int subtitleSize = 100,
   }) => _uri('/video/:/transcode/universal/start.m3u8', {
+    'hasMDE': 1,
     'path': '/library/metadata/${item.ratingKey}',
     'mediaIndex': mediaIndex,
     'partIndex': 0,
@@ -313,9 +327,12 @@ class PlexClient {
     'directPlay': 0,
     'directStream': directStream ? 1 : 0,
     'directStreamAudio': directStream ? 1 : 0,
-    'location': remote ? 'wan' : 'lan',
+    'location': 'lan',
+    'autoAdjustQuality': 0,
+    'mediaBufferSize': mediaBufferKb,
     'offset': offsetSec,
     'session': session,
+    'X-Plex-Session-Identifier': playback ?? session,
     'videoQuality': 100,
     'maxVideoBitrate': maxBitrateKbps,
     'videoResolution': resolution,
@@ -350,12 +367,28 @@ class PlexClient {
     } catch (_) {}
   }
 
+  /// Keeps a paused transcode alive: timeline reports alone haven't always stopped the server
+  /// from ending an idle conversion, so Plex's own apps send this with each paused report.
+  Future<void> pingTranscode(String session) async {
+    try {
+      await _send('GET', _uri('/video/:/transcode/universal/ping', {'session': session}));
+    } catch (_) {}
+  }
+
   /// Reports playback position so Plex keeps watch progress and "Continue Watching" current.
-  Future<void> timeline(PlexItem item, {required String state, required int timeMs}) async {
+  /// [playback] is the play's X-Plex-Session-Identifier (see [transcodeUrl]).
+  Future<void> timeline(PlexItem item, {required String state, required int timeMs, String? playback}) async {
     try {
       await _send(
         'GET',
-        _uri('/:/timeline', {'ratingKey': item.ratingKey, 'key': '/library/metadata/${item.ratingKey}', 'state': state, 'time': timeMs, 'duration': item.duration ?? 0}),
+        _uri('/:/timeline', {
+          'ratingKey': item.ratingKey,
+          'key': '/library/metadata/${item.ratingKey}',
+          'state': state,
+          'time': timeMs,
+          'duration': item.duration ?? 0,
+          'X-Plex-Session-Identifier': ?playback,
+        }),
       );
     } catch (_) {
       /* best effort */

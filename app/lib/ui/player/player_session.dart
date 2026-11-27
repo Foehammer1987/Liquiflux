@@ -173,6 +173,10 @@ class PlayerSession extends ChangeNotifier {
   bool _directFailed = false;
   String? _session;
 
+  /// Names this whole play for the server (X-Plex-Session-Identifier): every transcode it
+  /// opens and every progress report carry it, so Plex ties them together.
+  final String _playback = PlexClient.newSessionId();
+
   /// Where a transcode stream starts in the title; mpv's clock counts from here.
   Duration offset = Duration.zero;
 
@@ -469,7 +473,7 @@ class PlayerSession extends ChangeNotifier {
     _stopped = true;
     final scrobbled = _scrobbleStop(watched: _watched);
     await Future.wait([
-      if (report) plex.timeline(item, state: 'stopped', timeMs: ms),
+      if (report) plex.timeline(item, state: 'stopped', timeMs: ms, playback: _playback),
       if (s != null) plex.stopTranscode(s),
       // Trakt's stop (and AniList) gets a moment while the window closes; it carries on after.
       if (scrobbled != null) scrobbled.timeout(const Duration(seconds: 3), onTimeout: () {}),
@@ -532,6 +536,7 @@ class PlayerSession extends ChangeNotifier {
       final start = plex.transcodeUrl(
         item,
         session: _session!,
+        playback: _playback,
         offsetSec: from.inSeconds,
         // At Original, a conversion for the sound alone keeps the picture as it is: the
         // bitrate allowed is far above any film's, so Plex copies the video across.
@@ -734,7 +739,10 @@ class PlayerSession extends ChangeNotifier {
   void _sendTimeline(String state) {
     if (bumper) return;
     final ms = position.inMilliseconds;
-    if (ms > 0 && !_finished && !_stopped) unawaited(plex.timeline(item, state: state, timeMs: ms));
+    if (ms > 0 && !_finished && !_stopped) unawaited(plex.timeline(item, state: state, timeMs: ms, playback: _playback));
+    // A paused transcode is pinged too, as Plex's own apps do, so the server keeps it.
+    final s = _session;
+    if (state == 'paused' && s != null && !_stopped) unawaited(plex.pingTranscode(s));
   }
 
   /// How far in, in percent, for Trakt.
