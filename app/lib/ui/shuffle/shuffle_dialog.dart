@@ -170,67 +170,210 @@ class _ShuffleState extends State<_Shuffle> {
           return ArtTint(
             url: plex?.imageUrl(_pick?.thumb, width: 240, height: 360),
             fallback: c.primary,
-            builder: (context, tint) => Material(
-              type: MaterialType.transparency,
-              child: Container(
-                width: 860,
-                height: 540,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color: const Color(0xFF07080B),
-                  border: Border.all(color: tint.withValues(alpha: 0.45)),
-                  boxShadow: [BoxShadow(color: tint.withValues(alpha: 0.3), blurRadius: 80, spreadRadius: -10)],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // The pick's backdrop, softly blurred behind everything.
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 700),
-                      child: art == null
-                          ? const SizedBox.expand()
-                          : ImageFiltered(
-                              key: ValueKey(art),
-                              imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                              child: Opacity(
-                                opacity: 0.45,
-                                child: ArtImage(art, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
+            builder: (context, tint) {
+              final fit = ShuffleFit.of(context);
+              return Material(
+                type: MaterialType.transparency,
+                child: Container(
+                  width: fit.size.width,
+                  height: fit.size.height,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    color: const Color(0xFF07080B),
+                    border: Border.all(color: tint.withValues(alpha: 0.45)),
+                    boxShadow: [BoxShadow(color: tint.withValues(alpha: 0.3), blurRadius: 80, spreadRadius: -10)],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // The pick's backdrop, softly blurred behind everything.
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 700),
+                        child: art == null
+                            ? const SizedBox.expand()
+                            : ImageFiltered(
+                                key: ValueKey(art),
+                                imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                                child: Opacity(
+                                  opacity: 0.45,
+                                  child: ArtImage(art, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
+                                ),
                               ),
-                            ),
-                    ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(center: const Alignment(-0.6, -0.2), radius: 1.3, colors: [tint.withValues(alpha: 0.25), const Color(0xCC07080B)]),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(Space.space8),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _Reel(poster: poster, spinning: _spinning, tint: tint, landed: _pick != null),
-                          const SizedBox(width: Space.space8),
-                          Expanded(child: _side(context, tint)),
-                        ],
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(center: const Alignment(-0.6, -0.2), radius: 1.3, colors: [tint.withValues(alpha: 0.25), const Color(0xCC07080B)]),
+                        ),
                       ),
-                    ),
-                    Positioned(
-                      right: Space.space3,
-                      top: Space.space3,
-                      child: ConsoleButton(label: 'Close', icon: LucideIcons.x, iconOnly: true, kind: ButtonKind.tertiary, onPressed: () => Navigator.of(context).pop()),
-                    ),
-                  ],
+                      if (fit.stacked)
+                        _stacked(context, tint, poster, fit)
+                      else
+                        Padding(
+                          padding: EdgeInsets.all(fit.pad),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _Reel(poster: poster, spinning: _spinning, tint: tint, landed: _pick != null, height: fit.reel),
+                              SizedBox(width: fit.pad),
+                              Expanded(
+                                child: fit.scroll
+                                    // Too short for everything (a phone on its side): the
+                                    // details and filters scroll beside the poster.
+                                    ? SingleChildScrollView(child: _side(context, tint, compact: true))
+                                    : _side(context, tint),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Positioned(
+                        right: Space.space3,
+                        top: Space.space3,
+                        child: ConsoleButton(label: 'Close', icon: LucideIcons.x, iconOnly: true, kind: ButtonKind.tertiary, onPressed: () => Navigator.of(context).pop()),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           );
         },
       ),
     );
   }
 
-  Widget _side(BuildContext context, Color tint) {
+  /// A phone held upright: the poster on top, then the pick, its buttons and the filters,
+  /// all the screen's width and scrolling, instead of a strip beside a 300 px poster.
+  Widget _stacked(BuildContext context, Color tint, String? poster, ShuffleFit fit) {
+    final c = context.c;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(fit.pad, fit.pad, fit.pad, fit.pad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            // Clear of the Close button at the top right.
+            padding: const EdgeInsets.only(right: 44),
+            child: _header(context, tint),
+          ),
+          const SizedBox(height: Space.space4),
+          Center(
+            child: _Reel(poster: poster, spinning: _spinning, tint: tint, landed: _pick != null, height: fit.reel),
+          ),
+          const SizedBox(height: Space.space5),
+          _pickInfo(context, tint, titleSize: 26),
+          const SizedBox(height: Space.space4),
+          ConsoleButton(label: 'Play', icon: LucideIcons.play, kind: ButtonKind.primary, size: ButtonSize.lg, expand: true, onPressed: _pick == null || _spinning ? null : _play),
+          const SizedBox(height: Space.space2),
+          LayoutBuilder(
+            builder: (context, box) {
+              final again = ConsoleButton(label: 'Shuffle Again', icon: LucideIcons.shuffle, expand: true, onPressed: _loading || _spinning ? null : _shuffle);
+              final details = ConsoleButton(label: 'Details', icon: LucideIcons.info, kind: ButtonKind.tertiary, expand: true, onPressed: _pick == null || _spinning ? null : _details);
+              // Side by side unless larger text would cut their labels off.
+              if (box.maxWidth < MediaQuery.textScalerOf(context).scale(280)) {
+                return Column(children: [again, const SizedBox(height: Space.space2), details]);
+              }
+              return Row(
+                children: [
+                  Expanded(child: again),
+                  const SizedBox(width: Space.space2),
+                  Expanded(child: details),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: Space.space6),
+          Divider(height: 1, color: c.text300.withValues(alpha: 0.2)),
+          const SizedBox(height: Space.space4),
+          ..._filters(context, tint, narrow: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, Color tint) {
+    final c = context.c;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Space.space3,
+      runSpacing: Space.space1,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.shuffle, size: 18, color: tint),
+            const SizedBox(width: Space.space2),
+            Flexible(child: Text('Shuffle Play', maxLines: 1, overflow: TextOverflow.ellipsis, style: ConsoleText.titleLg.copyWith(color: c.text100))),
+          ],
+        ),
+        if (!_loading) Text('$_matches to pick from', style: ConsoleText.small.copyWith(color: c.text300)),
+      ],
+    );
+  }
+
+  Widget _label(BuildContext context, String t) => Padding(
+    padding: const EdgeInsets.only(bottom: Space.space1),
+    child: Text(
+      t.toUpperCase(),
+      style: ConsoleText.caption.copyWith(color: context.c.text300, letterSpacing: 1.4, fontWeight: FontWeight.w600),
+    ),
+  );
+
+  /// Pick from, How long, genre and Only unwatched. [narrow]: the genre list takes the
+  /// width and the switch goes on its own line, its words wrapping.
+  List<Widget> _filters(BuildContext context, Color tint, {bool narrow = false}) {
+    final c = context.c;
+    final unwatched = [
+      ConsoleSwitch(
+        value: _filter.unwatched,
+        onChanged: (v) => _set(_filter.copyWith(unwatched: v)),
+        color: tint,
+        semanticLabel: 'Only unwatched',
+      ),
+      const SizedBox(width: Space.space2),
+      Flexible(child: Text('Only things I haven’t finished', style: ConsoleText.body.copyWith(color: c.text200))),
+    ];
+    final genre = LayoutBuilder(
+      builder: (context, box) => ConsoleDropdown<String>(
+        width: narrow ? box.maxWidth : 200,
+        options: [('', 'Any genre'), for (final g in _genres) (g, g)],
+        value: _filter.genre ?? '',
+        onChanged: (v) => _set(_filter.copyWith(genre: () => v.isEmpty ? null : v)),
+      ),
+    );
+    return [
+      _label(context, 'Pick from'),
+      ConsoleSegmented<String>(
+        options: const [('any', 'Anything'), ('movie', 'Movies'), ('show', 'Shows')],
+        value: _filter.kind,
+        onChanged: (v) => _set(_filter.copyWith(kind: v)),
+      ),
+      const SizedBox(height: Space.space3),
+      _label(context, 'How long have you got'),
+      ConsoleSegmented<int>(
+        options: const [(0, 'Any length'), (30, 'Under 30m'), (60, 'Under 1h'), (90, 'Under 90m'), (120, 'Under 2h')],
+        value: _filter.maxMinutes ?? 0,
+        onChanged: (v) => _set(_filter.copyWith(maxMinutes: () => v == 0 ? null : v)),
+      ),
+      const SizedBox(height: Space.space3),
+      if (narrow) ...[
+        _label(context, 'Genre'),
+        genre,
+        const SizedBox(height: Space.space3),
+        Row(children: unwatched),
+      ] else
+        Row(
+          children: [
+            SizedBox(width: 200, child: genre),
+            const SizedBox(width: Space.space4),
+            ...unwatched,
+          ],
+        ),
+    ];
+  }
+
+  /// The pick's title, facts and overview (or why there's none).
+  Widget _pickInfo(BuildContext context, Color tint, {double titleSize = 34}) {
     final c = context.c;
     final p = _pick;
     final mins = p?.duration == null ? null : (p!.duration! / 60000).round();
@@ -243,123 +386,144 @@ class _ShuffleState extends State<_Shuffle> {
             if (scoreOf(p) > 0) '★ ${scoreOf(p).toStringAsFixed(1)}',
             ...p.genres.take(2),
           ];
-    Widget label(String t) => Padding(
-      padding: const EdgeInsets.only(bottom: Space.space1),
-      child: Text(
-        t.toUpperCase(),
-        style: ConsoleText.caption.copyWith(color: c.text300, letterSpacing: 1.4, fontWeight: FontWeight.w600),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a),
+          child: child,
+        ),
       ),
+      child: _loading
+          ? const LoadingNote(label: 'Reading your library')
+          : p == null
+          ? (_spinning
+                ? SizedBox(height: titleSize < 34 ? 96 : 120)
+                : Text(
+                    _failed ? 'Couldn’t read your Plex library. Check the connection and try again.' : 'Nothing matches. Try a longer time or another genre.',
+                    key: const ValueKey('none'),
+                    style: ConsoleText.body.copyWith(color: c.text200),
+                  ))
+          : Column(
+              key: ValueKey(p.ratingKey),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  p.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ConsoleText.display.copyWith(fontSize: titleSize, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white),
+                ),
+                const SizedBox(height: Space.space2),
+                Text(
+                  facts.join('  ·  '),
+                  style: ConsoleText.small.copyWith(color: tint, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: Space.space2),
+                Text(
+                  p.summary ?? '',
+                  maxLines: titleSize < 34 ? 5 : 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: ConsoleText.body.copyWith(color: c.text200, height: 1.5),
+                ),
+              ],
+            ),
     );
+  }
+
+  /// Beside the poster: header, filters, then the pick and its buttons at the bottom.
+  /// [compact]: in a scroll view (a phone on its side), the pick and buttons first.
+  Widget _side(BuildContext context, Color tint, {bool compact = false}) {
+    final p = _pick;
+    final buttons = Wrap(
+      spacing: Space.space3,
+      runSpacing: Space.space2,
+      children: [
+        ConsoleButton(label: 'Play', icon: LucideIcons.play, kind: ButtonKind.primary, size: compact ? ButtonSize.md : ButtonSize.lg, onPressed: p == null || _spinning ? null : _play),
+        ConsoleButton(label: 'Shuffle Again', icon: LucideIcons.shuffle, size: compact ? ButtonSize.md : ButtonSize.lg, onPressed: _loading || _spinning ? null : _shuffle),
+        ConsoleButton(label: 'Details', icon: LucideIcons.info, kind: ButtonKind.tertiary, size: compact ? ButtonSize.md : ButtonSize.lg, onPressed: p == null || _spinning ? null : _details),
+      ],
+    );
+    final header = Padding(padding: const EdgeInsets.only(right: 40), child: _header(context, tint));
+    if (compact) {
+      // Short screen: the pick and its buttons first, the filters below them.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          const SizedBox(height: Space.space3),
+          _pickInfo(context, tint, titleSize: 26),
+          const SizedBox(height: Space.space4),
+          buttons,
+          const SizedBox(height: Space.space6),
+          ..._filters(context, tint),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Icon(LucideIcons.shuffle, size: 18, color: tint),
-            const SizedBox(width: Space.space2),
-            Text('Shuffle Play', style: ConsoleText.titleLg.copyWith(color: c.text100)),
-            const SizedBox(width: Space.space3),
-            if (!_loading) Text('$_matches to pick from', style: ConsoleText.small.copyWith(color: c.text300)),
-          ],
-        ),
+        header,
         const SizedBox(height: Space.space4),
-        label('Pick from'),
-        ConsoleSegmented<String>(
-          options: const [('any', 'Anything'), ('movie', 'Movies'), ('show', 'Shows')],
-          value: _filter.kind,
-          onChanged: (v) => _set(_filter.copyWith(kind: v)),
-        ),
-        const SizedBox(height: Space.space3),
-        label('How long have you got'),
-        ConsoleSegmented<int>(
-          options: const [(0, 'Any length'), (30, 'Under 30m'), (60, 'Under 1h'), (90, 'Under 90m'), (120, 'Under 2h')],
-          value: _filter.maxMinutes ?? 0,
-          onChanged: (v) => _set(_filter.copyWith(maxMinutes: () => v == 0 ? null : v)),
-        ),
-        const SizedBox(height: Space.space3),
-        Row(
-          children: [
-            ConsoleDropdown<String>(
-              width: 200,
-              options: [('', 'Any genre'), for (final g in _genres) (g, g)],
-              value: _filter.genre ?? '',
-              onChanged: (v) => _set(_filter.copyWith(genre: () => v.isEmpty ? null : v)),
-            ),
-            const SizedBox(width: Space.space4),
-            ConsoleSwitch(
-              value: _filter.unwatched,
-              onChanged: (v) => _set(_filter.copyWith(unwatched: v)),
-              color: tint,
-              semanticLabel: 'Only unwatched',
-            ),
-            const SizedBox(width: Space.space2),
-            Text('Only things I haven’t finished', style: ConsoleText.body.copyWith(color: c.text200)),
-          ],
-        ),
+        ..._filters(context, tint),
         const Spacer(),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          transitionBuilder: (child, a) => FadeTransition(
-            opacity: a,
-            child: SlideTransition(
-              position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a),
-              child: child,
-            ),
-          ),
-          child: _loading
-              ? const LoadingNote(label: 'Reading your library')
-              : p == null
-              ? (_spinning
-                    ? const SizedBox(height: 120)
-                    : Text(
-                        _failed ? 'Couldn’t read your Plex library. Check the connection and try again.' : 'Nothing matches. Try a longer time or another genre.',
-                        key: const ValueKey('none'),
-                        style: ConsoleText.body.copyWith(color: c.text200),
-                      ))
-              : Column(
-                  key: ValueKey(p.ratingKey),
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      p.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: ConsoleText.display.copyWith(fontSize: 34, height: 1.1, fontWeight: FontWeight.w800, color: Colors.white),
-                    ),
-                    const SizedBox(height: Space.space2),
-                    Text(
-                      facts.join('  ·  '),
-                      style: ConsoleText.small.copyWith(color: tint, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: Space.space2),
-                    Text(
-                      p.summary ?? '',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: ConsoleText.body.copyWith(color: c.text200, height: 1.5),
-                    ),
-                  ],
-                ),
-        ),
+        _pickInfo(context, tint),
         const SizedBox(height: Space.space5),
-        Row(
-          children: [
-            ConsoleButton(label: 'Play', icon: LucideIcons.play, kind: ButtonKind.primary, size: ButtonSize.lg, onPressed: p == null || _spinning ? null : _play),
-            const SizedBox(width: Space.space3),
-            ConsoleButton(label: 'Shuffle Again', icon: LucideIcons.shuffle, size: ButtonSize.lg, onPressed: _loading || _spinning ? null : _shuffle),
-            const SizedBox(width: Space.space3),
-            ConsoleButton(label: 'Details', icon: LucideIcons.info, kind: ButtonKind.tertiary, size: ButtonSize.lg, onPressed: p == null || _spinning ? null : _details),
-          ],
-        ),
+        buttons,
       ],
     );
   }
 }
 
+/// How big Shuffle is and how it's laid out, from the screen it's on: the 860 x 540 card
+/// where it fits; on a phone held upright ([stacked]) the whole screen, poster on top; and
+/// where it's too short (a phone on its side) a smaller poster with the side scrolling.
+class ShuffleFit {
+  const ShuffleFit({required this.size, required this.stacked, required this.reel, required this.pad, required this.scroll});
+  final Size size;
+  final bool stacked;
+
+  /// The poster's height (its width is two thirds of it).
+  final double reel;
+  final double pad;
+
+  /// The side beside the poster scrolls.
+  final bool scroll;
+
+  /// Below this width the poster goes on top.
+  static const stackWidth = 640.0;
+
+  static ShuffleFit of(BuildContext context) => forScreen(MediaQuery.sizeOf(context), MediaQuery.paddingOf(context));
+
+  static ShuffleFit forScreen(Size screen, EdgeInsets safe) {
+    const margin = Space.space3;
+    final w = max(0.0, screen.width - safe.horizontal - 2 * margin);
+    final h = max(0.0, screen.height - safe.vertical - 2 * margin);
+    if (w < stackWidth) {
+      // About half the screen's height for the poster, so the pick shows below it.
+      final reel = min(360.0, min(h * 0.42, (w - 2 * Space.space5) * 1.5)).clamp(120.0, 450.0);
+      return ShuffleFit(size: Size(w, h), stacked: true, reel: reel, pad: Space.space5, scroll: true);
+    }
+    // A TV's 960 x 540 (and anything that holds the card) keeps the card as it was; a
+    // screen shorter or narrower than it (a phone on its side, a tablet upright) gets the
+    // scrolling side.
+    final roomy = screen.height - safe.vertical >= 540;
+    final size = Size(min(860.0, max(w, min(860.0, screen.width - safe.horizontal))), roomy ? 540.0 : h);
+    final pad = roomy ? Space.space8 : Space.space5;
+    return ShuffleFit(size: size, stacked: false, reel: min(450.0, size.height - 2 * pad), pad: pad, scroll: !roomy || size.width < 860);
+  }
+}
+
 /// The spinning poster: flicks through titles, then settles on the pick with a bounce.
 class _Reel extends StatelessWidget {
-  const _Reel({required this.poster, required this.spinning, required this.tint, required this.landed});
+  const _Reel({required this.poster, required this.spinning, required this.tint, required this.landed, this.height = 450});
   final String? poster;
+
+  /// Its width is two thirds of this.
+  final double height;
   final bool spinning;
   final bool landed;
   final Color tint;
@@ -371,8 +535,8 @@ class _Reel extends StatelessWidget {
     curve: Curves.easeOutBack,
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      width: 300,
-      height: 450,
+      width: height * 2 / 3,
+      height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(Radii.radiusLg),
         border: Border.all(color: tint.withValues(alpha: landed ? 0.8 : 0.3), width: 1.5),
@@ -396,7 +560,7 @@ class _Reel extends StatelessWidget {
                 key: const ValueKey('empty'),
                 child: Icon(LucideIcons.shuffle, size: 48, color: tint.withValues(alpha: 0.5)),
               )
-            : ArtImage(poster!, key: ValueKey(poster), fit: BoxFit.cover, width: 300, height: 450, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
+            : ArtImage(poster!, key: ValueKey(poster), fit: BoxFit.cover, width: height * 2 / 3, height: height, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
       ),
     ),
   );

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.16
+
+Shuffle Play that fits a phone.
+
+- **Shuffle Play on a phone held upright** (iPhone and the Android phone build): the poster now sits on top, with the pick's title, year, length, rating, genres and overview below it at full width, then Play, Shuffle Again and Details, then the filters (Pick from, How long have you got, genre, Only things I haven't finished). The whole card scrolls. Before, Shuffle was a fixed 860 x 540 card: on an iPhone everything but the poster was squeezed into a strip beside it, and on Android the details and buttons were cut off.
+- **A phone on its side, or a tablet upright:** a poster that fits the height, with the pick and its buttons first beside it and the filters below them, scrolling.
+- TVs (960 x 540 and up) and desktop windows keep the card as it was.
+- For developers: `test/shuffle_phone_test.dart` (layout tests run with CONSOLE_TOUCH=1) checks an iPhone, the smallest iPhone with the largest text, a small Android phone, a phone on its side and a tablet, and that TVs keep the 860 x 540 card.
+- Version 1.1.16+93.
+
 ## 1.1.15
 
 The TV no longer goes to sleep in the middle of a film.
