@@ -118,7 +118,7 @@ test('create_issue turns label and milestone names into ids', async () => {
 });
 
 test('commit_patch refuses protected branches', async () => {
-  const f = fake({ 'POST /api/v1/repos/me/app/diffpatch': { commit: { sha: 'f00' } } });
+  const f = fake({ 'POST /api/v1/repos/me/app/diffpatch': { commit: { sha: 'f00' } }, 'GET /api/v1/repos/me/app/branches/main': { commit: { id: 'abc123' } } });
   const server = makeServer(loadSettings(base, () => ''), f.fetchImpl);
   for (const args of [{ base_branch: 'main' }, { base_branch: 'main', new_branch: 'release/1.2' }, { base_branch: 'x', new_branch: 'MAIN' }]) {
     const r = await callTool(server, 'commit_patch', { repo: 'me/app', message: 'm', patch: 'diff', ...args });
@@ -127,7 +127,7 @@ test('commit_patch refuses protected branches', async () => {
   assert.equal(f.calls.length, 0);
   const ok = await callTool(server, 'commit_patch', { repo: 'me/app', base_branch: 'main', new_branch: 'fix/thing', message: 'm', patch: 'diff --git' });
   assert.ok(!ok.isError, ok.text);
-  assert.deepEqual(f.calls[0].body, { branch: 'main', new_branch: 'fix/thing', content: 'diff --git', message: 'm' });
+  assert.deepEqual(f.calls[1].body, { branch: 'main', new_branch: 'fix/thing', sha: 'abc123', content: 'diff --git', message: 'm' });
 });
 
 test('merge_pull needs the reviewed head and green checks', async () => {

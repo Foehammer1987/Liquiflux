@@ -348,7 +348,10 @@ export function makeTools(api) {
     const target = a.new_branch || a.base_branch;
     if (matchBranch(settings.protectedBranches, target)) throw new ToolError(`"${target}" is a protected branch here. Commit to a new branch and open a pull request.`);
     const author = a.author_name && a.author_email ? { name: a.author_name, email: a.author_email } : undefined;
-    const r = await call('POST', `${repoPath(a.repo)}/diffpatch`, { body: { branch: a.base_branch, new_branch: a.new_branch, content: a.patch, message: a.message, author, committer: author } });
+    // Forgejo checks this request like a file update, which makes "sha" required, though a patch
+    // has no single file to name. The branch's head commit satisfies the check.
+    const head = await call('GET', `${repoPath(a.repo)}/branches/${a.base_branch.split('/').map(encodeURIComponent).join('/')}`);
+    const r = await call('POST', `${repoPath(a.repo)}/diffpatch`, { body: { branch: a.base_branch, new_branch: a.new_branch, sha: head?.commit?.id, content: a.patch, message: a.message, author, committer: author } });
     return { branch: target, sha: r?.commit?.sha, url: r?.commit?.html_url };
   }, { write: true });
   if (settings.allowTags) {
