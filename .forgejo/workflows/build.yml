@@ -46,6 +46,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Forgejo MCP server tests
+        run: node --test tools/forgejo-mcp/server.test.mjs
       # Only the pub packages: Flutter is in the image. (A new key prefix, so the old bundles
       # with /opt/flutter in them are never restored over the image's copy.)
       - uses: actions/cache@v4
