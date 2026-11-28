@@ -65,6 +65,13 @@ jobs:
         run: dart tools/apple_sync.dart --check
       - name: House rules (nothing private in the tree, links only through openExternal)
         run: dart tools/house_rules.dart
+      - name: Code report (unused code, largest functions; a list to read, never a failure)
+        run: (cd packages/console_core && dart pub get) && (cd packages/console_ui && flutter pub get) && (cd app && flutter pub get) && tools/code_report.sh code-report.txt
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: code-report
+          path: code-report.txt
+          if-no-files-found: ignore
       - name: console_core analyze and tests
         working-directory: packages/console_core
         run: dart pub get && dart analyze --fatal-infos && dart test

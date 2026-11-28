@@ -6,6 +6,7 @@ build/
 .idea/
 node_modules/
 dist/
+code-report.txt
 tools/collection-pack/.cache/
 
 # Made by media_kit_video's podspec when the Mac or iOS build runs (mpv headers).

@@ -27,6 +27,10 @@ sets building the same way: a change to how the app is built goes into both file
   their `analysis_options.yaml` (any finding fails), and runs `dart tools/house_rules.dart`:
   no LAN address or one-PC path may be added (the same patterns the GitHub promotion refuses,
   caught at pull-request time), and links open only through `openExternal`.
+- The same job prints a code report (`tools/code_report.sh`, kept as the `code-report`
+  artifact): unused files and code, parameters that never get null, and the largest and most
+  tangled functions, from `dart_code_linter` (pinned in the script). It is a cleanup list and
+  never fails the job.
 - `tizen.yml`: on pull requests that touch the app, pushes to `main` and Run workflow. Three
   TPKs, one per Tizen version group (see `TIZEN.md`).
 - `release.yml`: on a pushed tag `v<version>` (it must match `version:` in `app/pubspec.yaml`).
