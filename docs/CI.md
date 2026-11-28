@@ -20,6 +20,14 @@ sets building the same way: a change to how the app is built goes into both file
   `armeabi-v7a` (32-bit TVs such as the Shield) and `arm64-v8a`, named
   `Liquiflux-<version>-android-tv-<abi>.apk`, with a `SHA256SUMS.txt`. Download them from the
   run's page (Artifacts).
+- `build.yml` ends its test job with the golden screenshots (`tools/goldens.sh`): whole screens
+  drawn at phone, tablet, TV and desktop sizes from the test data and compared with the
+  pictures in `app/test/golden/goldens/`. When a screen changed, the job fails and the run's
+  `golden-failures` artifact has a before, after and difference picture for each. If the change
+  is meant, redraw with `tools/goldens.sh --update` on Linux with the pinned Flutter (a cloud
+  session, or the `goldens.yml` workflow below) and commit the pictures.
+- `goldens.yml`: Run workflow only. Redraws the golden screenshots in the CI image and offers
+  them as the `goldens` artifact, to unpack over `app/test/golden/goldens/` and commit.
 - `build.yml` also has a `windows` job: the Windows zip and installer
   (`Liquiflux-<version>-windows-x64.zip`, `Liquiflux-<version>-Setup-x64.exe`), built on a
   Windows runner (see below).

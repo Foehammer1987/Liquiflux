@@ -92,6 +92,15 @@ jobs:
       - name: App tests as the Samsung store build (Trending waits for Seerr, no service names)
         working-directory: app
         run: CONSOLE_TV=1 flutter test --dart-define=LIQUIFLUX_STORE=samsung test/samsung_seerr_gate_test.dart test/tv_networks_off_test.dart
+      - name: Golden screenshots (phone, tablet, TV and desktop layouts)
+        run: tools/goldens.sh
+      - name: Keep the pictures of screens that changed
+        if: failure()
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: app/test/golden/failures/
+          if-no-files-found: ignore
 
   android:
     needs: test

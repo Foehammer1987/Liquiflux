@@ -23,6 +23,12 @@ import '../player/player_dock.dart';
 /// then rows. Pointing at any title in a row previews it in the spotlight.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  /// Where Home's picks (spotlights, Top 10, moods) get their dice. Screenshot tests swap in
+  /// a seeded one so the same titles come up every run.
+  @visibleForTesting
+  static Random Function() random = Random.new;
+
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -63,7 +69,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     if (!on) _loadRows();
   });
   ModalRoute<dynamic>? _rootRoute;
-  final _rng = Random();
+  final _rng = HomePage.random();
 
   /// On a desktop the player has its own layer (see [PlayerDock]), so it doesn't cover Home
   /// as a page would: no trailers while it's open, even when it's in its corner.

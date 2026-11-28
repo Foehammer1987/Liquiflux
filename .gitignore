@@ -13,3 +13,6 @@ tools/collection-pack/.cache/
 packages/media_kit_video/common/darwin/.cache/
 packages/media_kit_video/macos/Headers/
 packages/media_kit_video/ios/Headers/
+
+# Written when a golden screenshot test fails (tools/goldens.sh).
+app/test/golden/failures/
