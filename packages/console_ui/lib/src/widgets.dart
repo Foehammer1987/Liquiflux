@@ -496,6 +496,82 @@ class ClearTextButton extends StatelessWidget {
   );
 }
 
+/// A tickable choice: a box and its label, for picking several things at once (genres in
+/// Shuffle). It fills the width it's given. Works with a tap, a mouse, Enter or a remote's select button like any control.
+class ConsoleCheckTile extends StatelessWidget {
+  const ConsoleCheckTile({super.key, required this.label, required this.value, required this.onChanged, this.trailing, this.color, this.autofocus = false});
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  /// Dimmed text at the end (a count).
+  final String? trailing;
+
+  /// The ticked box's fill (defaults to primary).
+  final Color? color;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final on = color ?? c.primaryFill;
+    return Semantics(
+      checked: value,
+      child: Focusable(
+        autofocus: autofocus,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onChanged(!value);
+        },
+        semanticLabel: label,
+        builder: (context, hover, focus) => withFocusRing(
+          context,
+          focused: focus,
+          radius: Radii.radiusMd,
+          child: AnimatedContainer(
+            duration: _fast,
+            constraints: const BoxConstraints(minHeight: Sizes.controlMd),
+            padding: const EdgeInsets.symmetric(horizontal: Space.space3, vertical: Space.space1),
+            decoration: BoxDecoration(
+              color: value ? on.withValues(alpha: 0.16) : (hover ? c.surface200 : Colors.transparent),
+              borderRadius: BorderRadius.circular(Radii.radiusMd),
+              border: Border.all(color: value ? on.withValues(alpha: 0.6) : c.border200),
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: _fast,
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: value ? on : Colors.transparent,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: value ? on : c.border300, width: 1.5),
+                  ),
+                  child: value ? const Icon(LucideIcons.check, size: 13, color: Colors.white) : null,
+                ),
+                const SizedBox(width: Space.space2),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ConsoleText.body.copyWith(color: value ? c.text100 : c.text200, fontWeight: value ? FontWeight.w600 : FontWeight.w400),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: Space.space2),
+                  Text(trailing!, style: ConsoleText.caption.copyWith(color: c.text300)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.title, this.body, this.action});
   final String title;
@@ -627,11 +703,18 @@ class ConsoleSwitch extends StatelessWidget {
 
 /// A compact select: shows the current choice and opens a menu of [options].
 class ConsoleDropdown<T> extends StatelessWidget {
-  const ConsoleDropdown({super.key, required this.options, required this.value, required this.onChanged, this.width = 220});
+  const ConsoleDropdown({super.key, required this.options, required this.value, required this.onChanged, this.width = 220, this.prefix, this.highlighted = false, this.focusNode});
   final List<(T, String)> options;
   final T value;
   final ValueChanged<T> onChanged;
   final double width;
+
+  /// What the choice is about, shown dimmed before it ("Genre" in "Genre  Action").
+  final String? prefix;
+
+  /// Drawn in the accent colour: something other than the default is picked (a filter on).
+  final bool highlighted;
+  final FocusNode? focusNode;
 
   /// As [ConsoleSegmented.labels], [ConsoleSegmented.selected] and [ConsoleSegmented.pick].
   List<String> get labels => [for (final o in options) o.$2];
@@ -682,7 +765,8 @@ class ConsoleDropdown<T> extends StatelessWidget {
     return Builder(
       builder: (context) => Focusable(
         onTap: () => _open(context),
-        semanticLabel: label,
+        focusNode: focusNode,
+        semanticLabel: prefix == null ? label : '$prefix: $label',
         builder: (context, hover, focus) => withFocusRing(
           context,
           focused: focus,
@@ -693,13 +777,22 @@ class ConsoleDropdown<T> extends StatelessWidget {
             height: Sizes.controlMd,
             padding: const EdgeInsets.symmetric(horizontal: Space.space3),
             decoration: BoxDecoration(
-              color: c.surface050.withValues(alpha: 0.6),
+              color: highlighted ? c.primaryTint : c.surface050.withValues(alpha: 0.6),
               borderRadius: BorderRadius.circular(Radii.radiusMd),
-              border: Border.all(color: hover ? c.border300 : c.border200),
+              border: Border.all(color: highlighted ? c.primary : (hover ? c.border300 : c.border200)),
             ),
             child: Row(
               children: [
+                if (prefix != null) ...[
+                  // Both give way (cut short) before anything spills out, with larger text.
+                  Flexible(
+                    flex: 2,
+                    child: Text(prefix!, maxLines: 1, overflow: TextOverflow.ellipsis, style: ConsoleText.small.copyWith(color: c.text300)),
+                  ),
+                  const SizedBox(width: Space.space2),
+                ],
                 Expanded(
+                  flex: 3,
                   child: Text(
                     label,
                     maxLines: 1,

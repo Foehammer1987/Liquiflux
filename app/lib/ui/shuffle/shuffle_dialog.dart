@@ -88,7 +88,7 @@ class _ShuffleState extends State<_Shuffle> {
       if (!mounted) return;
       setState(() {
         _pool = pool;
-        _genres = (count.keys.toList()..sort((a, b) => count[b]!.compareTo(count[a]!))).take(14).toList()..sort();
+        _genres = (count.keys.toList()..sort((a, b) => count[b]!.compareTo(count[a]!))).take(30).toList()..sort();
         _loading = false;
       });
       await _shuffle();
@@ -285,7 +285,7 @@ class _ShuffleState extends State<_Shuffle> {
           const SizedBox(height: Space.space6),
           Divider(height: 1, color: c.text300.withValues(alpha: 0.2)),
           const SizedBox(height: Space.space4),
-          ..._filters(context, tint, narrow: true),
+          ..._filters(context, tint, narrow: true, inline: true),
         ],
       ),
     );
@@ -321,7 +321,9 @@ class _ShuffleState extends State<_Shuffle> {
 
   /// Pick from, How long, genre and Only unwatched. [narrow]: the genre list takes the
   /// width and the switch goes on its own line, its words wrapping.
-  List<Widget> _filters(BuildContext context, Color tint, {bool narrow = false}) {
+  /// [inline]: the layout scrolls (a phone), so the genre checkboxes sit right here, last;
+  /// otherwise a Genres button opens them over the fixed card (a TV's 960 x 540 has no room).
+  List<Widget> _filters(BuildContext context, Color tint, {bool narrow = false, bool inline = false}) {
     final c = context.c;
     final unwatched = [
       ConsoleSwitch(
@@ -333,13 +335,12 @@ class _ShuffleState extends State<_Shuffle> {
       const SizedBox(width: Space.space2),
       Flexible(child: Text('Only things I haven’t finished', style: ConsoleText.body.copyWith(color: c.text200))),
     ];
-    final genre = LayoutBuilder(
-      builder: (context, box) => ConsoleDropdown<String>(
-        width: narrow ? box.maxWidth : 200,
-        options: [('', 'Any genre'), for (final g in _genres) (g, g)],
-        value: _filter.genre ?? '',
-        onChanged: (v) => _set(_filter.copyWith(genre: () => v.isEmpty ? null : v)),
-      ),
+    final genre = ConsoleButton(
+      label: _genreSummary,
+      icon: LucideIcons.listChecks,
+      expand: narrow,
+      kind: _filter.genres.isEmpty ? ButtonKind.secondary : ButtonKind.primary,
+      onPressed: _loading || _genres.isEmpty ? null : _pickGenres,
     );
     return [
       _label(context, 'Pick from'),
@@ -356,20 +357,83 @@ class _ShuffleState extends State<_Shuffle> {
         onChanged: (v) => _set(_filter.copyWith(maxMinutes: () => v == 0 ? null : v)),
       ),
       const SizedBox(height: Space.space3),
-      if (narrow) ...[
-        _label(context, 'Genre'),
-        genre,
-        const SizedBox(height: Space.space3),
+      if (inline) ...[
         Row(children: unwatched),
+        const SizedBox(height: Space.space4),
+        Row(
+          children: [
+            Expanded(child: _label(context, _filter.genres.isEmpty ? 'Genres (tick any)' : 'Genres (${_filter.genres.length} ticked)')),
+            if (_filter.genres.isNotEmpty) ConsoleButton(label: 'Clear', kind: ButtonKind.tertiary, size: ButtonSize.sm, onPressed: () => _set(_filter.copyWith(genres: const {}))),
+          ],
+        ),
+        const SizedBox(height: Space.space1),
+        if (_loading)
+          const SizedBox.shrink()
+        else
+          _GenreGrid(
+            names: _genreNames,
+            counts: _genreCounts(),
+            ticked: _filter.genres,
+            color: tint,
+            onChanged: (g, on) => _set(_filter.copyWith(genres: on ? {..._filter.genres, g} : ({..._filter.genres}..remove(g)))),
+          ),
       ] else
         Row(
           children: [
-            SizedBox(width: 200, child: genre),
+            Flexible(child: genre),
             const SizedBox(width: Space.space4),
             ...unwatched,
           ],
         ),
     ];
+  }
+
+  /// Ticked ones stay listed even when Movies or Shows leaves them with nothing.
+  List<String> get _genreNames => {..._genres, ..._filter.genres}.toList()..sort();
+
+  /// How many titles each genre has among what the other filters allow.
+  Map<String, int> _genreCounts() {
+    final count = <String, int>{};
+    for (final i in _pool) {
+      if (!_filter.acceptsAnyGenre(i)) continue;
+      for (final g in i.genres) {
+        count.update(g, (v) => v + 1, ifAbsent: () => 1);
+      }
+    }
+    return count;
+  }
+
+  /// "Genres: Any", "Genres: Comedy", "Genres: Comedy, Horror" or "Genres: Comedy +2".
+  String get _genreSummary {
+    final g = _filter.genres.toList()..sort();
+    return 'Genres: ${switch (g.length) {
+      0 => 'Any',
+      1 => g.single,
+      2 => '${g[0]}, ${g[1]}',
+      _ => '${g[0]} +${g.length - 1}',
+    }}';
+  }
+
+  /// The genre checkboxes, over the card: tick any number, and Shuffle picks from titles in
+  /// any of them once it closes.
+  Future<void> _pickGenres() async {
+    final ticked = {..._filter.genres};
+    final names = _genreNames;
+    final count = _genreCounts();
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close genres',
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: const Duration(milliseconds: 180),
+      transitionBuilder: (context, a, _, child) => FadeTransition(opacity: a, child: child),
+      pageBuilder: (context, _, _) => Theme(
+        data: ConsoleTheme.dark(glass: widget.app.settings.glass),
+        child: Center(child: _GenrePicker(names: names, counts: count, ticked: ticked)),
+      ),
+    );
+    if (!mounted) return;
+    if (ticked.length != _filter.genres.length || !ticked.containsAll(_filter.genres)) _set(_filter.copyWith(genres: ticked));
   }
 
   /// The pick's title, facts and overview (or why there's none).
@@ -402,7 +466,7 @@ class _ShuffleState extends State<_Shuffle> {
           ? (_spinning
                 ? SizedBox(height: titleSize < 34 ? 96 : 120)
                 : Text(
-                    _failed ? 'Couldn’t read your Plex library. Check the connection and try again.' : 'Nothing matches. Try a longer time or another genre.',
+                    _failed ? 'Couldn’t read your Plex library. Check the connection and try again.' : 'Nothing matches. Try a longer time or more genres.',
                     key: const ValueKey('none'),
                     style: ConsoleText.body.copyWith(color: c.text200),
                   ))
@@ -459,7 +523,7 @@ class _ShuffleState extends State<_Shuffle> {
           const SizedBox(height: Space.space4),
           buttons,
           const SizedBox(height: Space.space6),
-          ..._filters(context, tint),
+          ..._filters(context, tint, inline: true),
         ],
       );
     }
@@ -515,6 +579,114 @@ class ShuffleFit {
     final pad = roomy ? Space.space8 : Space.space5;
     return ShuffleFit(size: size, stacked: false, reel: min(450.0, size.height - 2 * pad), pad: pad, scroll: !roomy || size.width < 860);
   }
+}
+
+/// Shuffle's genre checkboxes. [ticked] is changed in place as boxes are ticked.
+class _GenrePicker extends StatefulWidget {
+  const _GenrePicker({required this.names, required this.counts, required this.ticked});
+  final List<String> names;
+  final Map<String, int> counts;
+  final Set<String> ticked;
+  @override
+  State<_GenrePicker> createState() => _GenrePickerState();
+}
+
+class _GenrePickerState extends State<_GenrePicker> {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final screen = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    final w = min(640.0, screen.width - safe.horizontal - 2 * Space.space3);
+    final h = min(500.0, screen.height - safe.vertical - 2 * Space.space3);
+    final n = widget.ticked.length;
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        width: w,
+        constraints: BoxConstraints(maxHeight: h),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0C0E12),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: c.border200),
+          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 40)],
+        ),
+        padding: const EdgeInsets.all(Space.space5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Genres', style: ConsoleText.titleLg.copyWith(color: c.text100)),
+            const SizedBox(height: Space.space1),
+            Text(
+              n == 0 ? 'Tick as many as you like. Shuffle picks from titles in any of them.' : '$n ticked. Shuffle picks from titles in any of them.',
+              style: ConsoleText.small.copyWith(color: c.text300),
+            ),
+            const SizedBox(height: Space.space4),
+            Flexible(
+              child: SingleChildScrollView(
+                child: _GenreGrid(
+                  names: widget.names,
+                  counts: widget.counts,
+                  ticked: widget.ticked,
+                  autofocus: true,
+                  onChanged: (g, on) => setState(() => on ? widget.ticked.add(g) : widget.ticked.remove(g)),
+                ),
+              ),
+            ),
+            const SizedBox(height: Space.space4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                ConsoleButton(label: 'Clear', kind: ButtonKind.tertiary, onPressed: n == 0 ? null : () => setState(widget.ticked.clear)),
+                const SizedBox(width: Space.space2),
+                ConsoleButton(label: 'Done', icon: LucideIcons.check, kind: ButtonKind.primary, onPressed: () => Navigator.of(context).pop()),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Genre checkboxes with each one's count: two across on a phone, three where there's room.
+class _GenreGrid extends StatelessWidget {
+  const _GenreGrid({required this.names, required this.counts, required this.ticked, required this.onChanged, this.color, this.autofocus = false});
+  final List<String> names;
+  final Map<String, int> counts;
+  final Set<String> ticked;
+  final void Function(String genre, bool on) onChanged;
+  final Color? color;
+
+  /// The first box takes focus (the pop-up on a TV).
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final cols = box.maxWidth < 420 ? 2 : 3;
+      final tile = ((box.maxWidth - Space.space2 * (cols - 1)) / cols).floorToDouble();
+      return Wrap(
+        spacing: Space.space2,
+        runSpacing: Space.space2,
+        children: [
+          for (final (i, g) in names.indexed)
+            SizedBox(
+              width: tile,
+              child: ConsoleCheckTile(
+                label: g,
+                trailing: '${counts[g] ?? 0}',
+                value: ticked.contains(g),
+                color: color,
+                autofocus: autofocus && i == 0,
+                onChanged: (v) => onChanged(g, v),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// The spinning poster: flicks through titles, then settles on the pick with a bounce.

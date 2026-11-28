@@ -125,6 +125,9 @@ http.Response _plex(List<Map<String, dynamic>> items, {List<Map<String, dynamic>
   'MediaContainer': {'size': items.length, 'totalSize': items.length, 'Metadata': items, 'Hub': ?hubs, 'Directory': ?dirs},
 });
 
+/// The genre filter's keys, as a Plex server lists them for the movie library.
+const _genreKeys = {'Action': '11', 'Comedy': '12', 'Drama': '13', 'Thriller': '14'};
+
 http.Client fakeServers() => MockClient((req) async {
   final u = req.url;
   final p = u.path;
@@ -163,7 +166,22 @@ http.Client fakeServers() => MockClient((req) async {
   }
   if (p == '/library/onDeck') return _plex([for (var i = 1; i <= 8; i++) episode(200 + i, 1, 1)]);
   if (p == '/library/recentlyAdded') return _plex([for (var i = 100; i < 130; i++) movie(i)]);
-  if (p == '/library/sections/1/all') return _plex([for (var i = 1; i <= 80; i++) movie(i)]);
+  if (p == '/library/sections/1/all') {
+    // The library filters: a genre by its key, a decade, unwatched.
+    final genre = _genreKeys.entries.where((e) => e.value == u.queryParameters['genre']).firstOrNull?.key;
+    final decade = int.tryParse(u.queryParameters['decade'] ?? '');
+    final unwatched = u.queryParameters['unwatched'];
+    return _plex([
+      for (var i = 1; i <= 80; i++)
+        if (genre == null || (movie(i)['Genre'] as List).any((g) => (g as Map)['tag'] == genre))
+          if (decade == null || (movie(i)['year'] as int) ~/ 10 * 10 == decade)
+            if (unwatched == null || (unwatched == '1') == (i > 6)) movie(i),
+    ]);
+  }
+  if (p == '/library/sections/1/genre') return _plex(const [], dirs: [for (final e in _genreKeys.entries) {'key': e.value, 'title': e.key}]);
+  if (p == '/library/sections/1/decade') return _plex(const [], dirs: [for (final d in const [2010, 2000, 1990]) {'key': '$d', 'title': '${d}s'}]);
+  if (p == '/library/sections/1/contentRating') return _plex(const [], dirs: [{'key': 'PG-13', 'title': 'PG-13'}]);
+  if (p == '/library/sections/1/resolution') return _plex(const [], dirs: [{'key': '1080', 'title': '1080p'}]);
   if (p == '/library/sections/2/all') return _plex([for (var i = 201; i <= 230; i++) show(i)]);
   if (p == '/hubs/search') {
     return _plex(const [], hubs: [

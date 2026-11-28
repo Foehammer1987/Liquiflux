@@ -47,21 +47,21 @@ void main() {
     });
   });
 
-  testWidgets('Down from the sort buttons on Movies goes to the first poster', skip: !isTv, (t) async {
+  testWidgets('Down from the sort and filter dropdowns on Movies goes to the first poster', skip: !isTv, (t) async {
     await tvApp(t);
     ShellNav.of(t.element(find.byType(HomePage))).go(const LibraryDest('1'));
     for (var i = 0; i < 20; i++) {
       await t.pump(const Duration(milliseconds: 200));
     }
-    // Onto the sort buttons: the last one is furthest right.
-    Focus.of(t.element(find.text('Rating'))).requestFocus();
+    // Onto the dropdowns: Status is the last, furthest right.
+    Focus.of(t.element(find.text('Status'))).requestFocus();
     await t.pump();
-    expect(focused(), contains('Rating'));
+    expect(focused(), contains('Status'));
     await press(t, LogicalKeyboardKey.arrowDown);
     expect(focused(), startsWith('Film 1 '));
-    // And Up goes back to the button it came from.
+    // And Up goes back to the dropdown it came from.
     await press(t, LogicalKeyboardKey.arrowUp);
-    expect(focused(), contains('Rating'));
+    expect(focused(), contains('Status'));
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });

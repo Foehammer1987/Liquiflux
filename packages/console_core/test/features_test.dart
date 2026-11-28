@@ -83,13 +83,19 @@ void main() {
   group('shuffle', () {
     final pool = [
       movie('1', 'Short', minutes: 85, genres: ['Comedy']),
-      movie('2', 'Long', minutes: 170),
+      movie('2', 'Long', minutes: 170, genres: ['Horror', 'Thriller']),
       movie('3', 'Seen', minutes: 80, viewCount: 1),
     ];
     test('respects length, watched and genre', () {
       expect(shuffleCandidates(pool, const ShuffleFilter(maxMinutes: 90)).map((i) => i.title), ['Short']);
       expect(shuffleCandidates(pool, const ShuffleFilter(maxMinutes: 90, unwatched: false)).length, 2);
-      expect(shuffleCandidates(pool, const ShuffleFilter(genre: 'Comedy')).single.title, 'Short');
+      expect(shuffleCandidates(pool, const ShuffleFilter(genres: {'Comedy'})).single.title, 'Short');
+    });
+    test('ticked genres: a title in any of them counts', () {
+      expect(shuffleCandidates(pool, const ShuffleFilter(genres: {'Comedy', 'Thriller'})).map((i) => i.title), ['Short', 'Long']);
+      expect(shuffleCandidates(pool, const ShuffleFilter(genres: {'Western'})), isEmpty);
+      expect(shuffleCandidates(pool, const ShuffleFilter()).length, 2);
+      expect(pool.where(const ShuffleFilter(genres: {'Western'}).acceptsAnyGenre).length, 2);
       expect(pickShuffle(pool, const ShuffleFilter(kind: 'show')), isNull);
     });
     test('avoids the last pick while it can', () {
@@ -97,6 +103,22 @@ void main() {
       for (var k = 0; k < 20; k++) {
         expect(pickShuffle(pool, const ShuffleFilter(), random: rng, avoid: {'1'})!.ratingKey, '2');
       }
+    });
+  });
+
+  group('library filters', () {
+    test('ask the server for each pick, shows by unwatched episodes', () {
+      const f = LibraryFilter();
+      expect(f.active, isFalse);
+      final g = f.withValue('genre', '42').withValue('decade', '1990').copyWith(watched: WatchFilter.unwatched);
+      expect(g.active, isTrue);
+      expect(g.query(shows: false), {'genre': '42', 'decade': '1990', 'contentRating': null, 'resolution': null, 'unwatched': 1});
+      expect(g.query(shows: true)['unwatchedLeaves'], 1);
+      expect(g.copyWith(watched: WatchFilter.watched).query(shows: false)['unwatched'], 0);
+      expect(g.cleared, const LibraryFilter());
+      expect(g.copyWith(sort: 'addedAt:desc').cleared.sort, 'addedAt:desc');
+      expect(g.valueOf('genre'), '42');
+      expect(g.withValue('genre', null).valueOf('genre'), isNull);
     });
   });
 }

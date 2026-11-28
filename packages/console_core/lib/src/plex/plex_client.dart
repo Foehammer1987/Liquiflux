@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../http_json.dart';
+import '../library_filter.dart';
 import '../match.dart';
 import '../security.dart';
 import 'plex_models.dart';
@@ -126,10 +127,26 @@ class PlexClient {
 
   /// [guids] adds each title's TMDB/IMDb ids (used to tell what you already own); [timeout]
   /// gives a whole-library listing longer than the usual request.
-  Future<({List<PlexItem> items, int total})> sectionItems(String key, {int start = 0, int size = 120, String sort = 'titleSort', bool guids = false, Duration? timeout}) async {
-    final c = await _get('/library/sections/$key/all', {'sort': sort, 'X-Plex-Container-Start': start, 'X-Plex-Container-Size': size, if (guids) 'includeGuids': 1}, timeout);
+  /// [filters] narrows it on the server (see [LibraryFilter.query]).
+  Future<({List<PlexItem> items, int total})> sectionItems(String key, {int start = 0, int size = 120, String sort = 'titleSort', bool guids = false, Duration? timeout, Map<String, Object?> filters = const {}}) async {
+    final c = await _get('/library/sections/$key/all', {...filters, 'sort': sort, 'X-Plex-Container-Start': start, 'X-Plex-Container-Size': size, if (guids) 'includeGuids': 1}, timeout);
     final items = _items(c);
     return (items: items, total: _toInt(c['totalSize']) ?? _toInt(c['size']) ?? items.length);
+  }
+
+  /// The values a library can be filtered by for [field] (genre, decade, contentRating,
+  /// resolution: see [LibraryFilter.fields]), as the server lists them. Empty when the
+  /// library has none or the server doesn't offer that filter for it.
+  Future<List<FilterValue>> sectionFilterValues(String sectionKey, String field) async {
+    try {
+      final c = await _get('/library/sections/$sectionKey/$field');
+      return [
+        for (final d in _list(c['Directory']).whereType<Map<String, dynamic>>())
+          if ('${d['key'] ?? ''}' case final k when k.isNotEmpty && '${d['title'] ?? ''}'.isNotEmpty) (key: k, title: '${d['title']}'),
+      ];
+    } on ApiException {
+      return const [];
+    }
   }
 
   /// A library's collections (type "collection"), e.g. Plex's automatic franchise ones.

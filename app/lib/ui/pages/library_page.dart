@@ -14,10 +14,21 @@ class LibraryPage extends StatefulWidget {
   State<LibraryPage> createState() => _LibraryPageState();
 }
 
+/// Each library's sort and filters, kept while the app runs so going back to it finds them
+/// as you left them.
+final _remembered = <String, LibraryFilter>{};
+
 class _LibraryPageState extends State<LibraryPage> {
   static const _page = 120;
-  static const _sorts = [('titleSort', 'Title'), ('addedAt:desc', 'Recently Added'), ('originallyAvailableAt:desc', 'Release Date'), ('audienceRating:desc', 'Rating')];
-  String _sort = 'titleSort';
+
+  /// The dropdowns' names, by [LibraryFilter.fields].
+  static const _names = {'genre': 'Genre', 'decade': 'Decade', 'contentRating': 'Age Rating', 'resolution': 'Quality'};
+
+  late LibraryFilter _filter = _remembered[widget.sectionKey] ?? const LibraryFilter();
+
+  /// What the server lists for each filter in this library. A filter with nothing to pick
+  /// (no 4K files, a server that doesn't list one) gets no dropdown.
+  final _values = <String, List<FilterValue>>{};
 
   /// Around the first poster, for Down from the sort buttons to land there.
   final _firstCell = FocusNode(debugLabel: 'first poster', canRequestFocus: false, skipTraversal: true);
@@ -28,8 +39,8 @@ class _LibraryPageState extends State<LibraryPage> {
     super.dispose();
   }
 
-  /// Down from the sort buttons goes to the first poster. They sit at the right end of the
-  /// header, so the nearest poster below them was the last one in the row (seen on a Fire TV).
+  /// Down from the sort and filter dropdowns goes to the first poster: the nearest poster
+  /// below one of them could be anywhere in the row (seen on a Fire TV).
   KeyEventResult _sortKey(FocusNode _, KeyEvent e) {
     if (e is KeyUpEvent || e.logicalKey != LogicalKeyboardKey.arrowDown) return KeyEventResult.ignored;
     final first = _firstCell.descendants.where((n) => n.canRequestFocus && !n.skipTraversal).firstOrNull;
@@ -62,9 +73,31 @@ class _LibraryPageState extends State<LibraryPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _load(reset: true);
+      if (!mounted) return;
+      _load(reset: true);
+      _loadValues();
     });
   }
+
+  Future<void> _loadValues() async {
+    final plex = AppScope.read(context).plex;
+    if (plex == null) return;
+    await Future.wait([
+      for (final f in LibraryFilter.fields)
+        plex.sectionFilterValues(widget.sectionKey, f).then((v) {
+          if (mounted) setState(() => _values[f] = v);
+        }, onError: (Object e) => debugPrint('library filter $f: ${errorText(e)}')),
+    ]);
+  }
+
+  void _setFilter(LibraryFilter f) {
+    if (f == _filter) return;
+    setState(() => _filter = f);
+    _remembered[widget.sectionKey] = f;
+    _load(reset: true);
+  }
+
+  bool get _shows => AppScope.read(context).sections.where((s) => s.key == widget.sectionKey).firstOrNull?.type == 'show';
 
   Future<void> _load({bool reset = false}) async {
     final plex = AppScope.read(context).plex;
@@ -80,7 +113,7 @@ class _LibraryPageState extends State<LibraryPage> {
       }
     });
     try {
-      final r = await plex.sectionItems(widget.sectionKey, start: _items.length, size: _page, sort: _sort);
+      final r = await plex.sectionItems(widget.sectionKey, start: _items.length, size: _page, sort: _filter.sort, filters: _filter.query(shows: _shows));
       if (!mounted || gen != _gen) return;
       setState(() {
         _items.addAll(r.items);
@@ -93,6 +126,60 @@ class _LibraryPageState extends State<LibraryPage> {
     }
   }
 
+  static const _sorts = [('titleSort', 'Title'), ('addedAt:desc', 'Recently Added'), ('originallyAvailableAt:desc', 'Release Date'), ('audienceRating:desc', 'Rating'), ('lastViewedAt:desc', 'Recently Watched')];
+
+  /// Sort, then a dropdown for each filter this library has, then Watched, then Clear.
+  Widget _bar(BuildContext context, {required bool shows, required bool compact}) {
+    final w = compact ? 160.0 : 172.0;
+    final drops = <Widget>[
+      ConsoleDropdown<String>(
+        width: compact ? 196 : 210,
+        prefix: 'Sort',
+        options: [..._sorts, if (shows) ('episode.addedAt:desc', 'New Episodes')],
+        value: _filter.sort,
+        onChanged: (v) => _setFilter(_filter.copyWith(sort: v)),
+      ),
+      for (final f in LibraryFilter.fields)
+        if (_values[f] case final values? when values.isNotEmpty)
+          ConsoleDropdown<String>(
+            width: w,
+            prefix: _names[f],
+            highlighted: _filter.valueOf(f) != null,
+            options: [('', 'Any'), for (final v in values) (v.key, f == 'resolution' ? _quality(v) : v.title)],
+            // A remembered choice the server no longer lists reads as Any.
+            value: values.any((v) => v.key == _filter.valueOf(f)) ? _filter.valueOf(f)! : '',
+            onChanged: (v) => _setFilter(_filter.withValue(f, v.isEmpty ? null : v)),
+          ),
+      ConsoleDropdown<WatchFilter>(
+        width: w,
+        prefix: 'Status',
+        highlighted: _filter.watched != WatchFilter.all,
+        options: [(WatchFilter.all, 'Any'), (WatchFilter.unwatched, shows ? 'Not finished' : 'Unwatched'), (WatchFilter.watched, shows ? 'Finished' : 'Watched')],
+        value: _filter.watched,
+        onChanged: (v) => _setFilter(_filter.copyWith(watched: v)),
+      ),
+      if (_filter.active) ConsoleButton(label: 'Clear', icon: LucideIcons.x, kind: ButtonKind.tertiary, onPressed: () => _setFilter(_filter.cleared)),
+    ];
+    if (compact) {
+      return Row(
+        children: [
+          for (final (i, d) in drops.indexed) ...[if (i > 0) const SizedBox(width: Space.space2), d],
+        ],
+      );
+    }
+    return Wrap(spacing: Space.space2, runSpacing: Space.space2, crossAxisAlignment: WrapCrossAlignment.center, children: drops);
+  }
+
+  /// Plex lists resolutions as 4k, 1080, 720, 480 and sd.
+  static String _quality(FilterValue v) => switch (v.key.toLowerCase()) {
+    '4k' => '4K',
+    '1080' => '1080p',
+    '720' => '720p',
+    '480' => '480p',
+    'sd' => 'SD',
+    _ => v.title,
+  };
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -100,18 +187,12 @@ class _LibraryPageState extends State<LibraryPage> {
     final noun = section?.type == 'show' ? (_total == 1 ? 'Show' : 'Shows') : (_total == 1 ? 'Title' : 'Titles');
     const pad = Space.space3;
     final compact = ConsoleDensity.compactOf(context);
-    final sorts = Focus(
+    final shows = section?.type == 'show';
+    final bar = Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _sortKey,
-      child: ConsoleSegmented<String>(
-        options: _sorts,
-        value: _sort,
-        onChanged: (v) {
-          setState(() => _sort = v);
-          _load(reset: true);
-        },
-      ),
+      child: _bar(context, shows: shows, compact: compact),
     );
     return NotificationListener<ScrollNotification>(
       // The next page loads as you near the bottom.
@@ -126,13 +207,12 @@ class _LibraryPageState extends State<LibraryPage> {
             sliver: SliverToBoxAdapter(
               child: ConsolePanel(
                 title: section?.title ?? 'Library',
-                meta: _total > 0 ? muted(context, '$_total $noun') : null,
-                // A phone has no room beside the title: the sort choices go on a line of their own.
-                trailing: compact ? null : sorts,
+                meta: _total > 0 || (_filter.active && !_loading) ? muted(context, '$_total $noun') : null,
                 padding: EdgeInsets.zero,
+                // A phone swipes along one line of dropdowns; wider screens wrap them.
                 child: compact
-                    ? SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(Space.space4, Space.space2, Space.space4, Space.space4), child: sorts)
-                    : const SizedBox(height: Space.space4),
+                    ? SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(Space.space4, Space.space3, Space.space4, Space.space4), child: bar)
+                    : Padding(padding: const EdgeInsets.fromLTRB(Space.space4, Space.space3, Space.space4, Space.space4), child: bar),
               ),
             ),
           ),
@@ -145,6 +225,17 @@ class _LibraryPageState extends State<LibraryPage> {
             const SliverPadding(
               padding: EdgeInsets.all(pad),
               sliver: SliverToBoxAdapter(child: LoadingNote()),
+            )
+          else if (_items.isEmpty && _filter.active)
+            SliverPadding(
+              padding: const EdgeInsets.all(pad),
+              sliver: SliverToBoxAdapter(
+                child: EmptyState(
+                  title: 'Nothing matches these filters',
+                  body: 'Try fewer filters, or clear them to see everything.',
+                  action: ConsoleButton(label: 'Clear Filters', icon: LucideIcons.x, onPressed: () => _setFilter(_filter.cleared)),
+                ),
+              ),
             )
           else ...[
             // Only the posters on screen are built and loaded.

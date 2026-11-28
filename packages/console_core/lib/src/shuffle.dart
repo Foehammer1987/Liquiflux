@@ -5,7 +5,7 @@ import 'spotlight.dart';
 
 /// What Shuffle Play may pick.
 class ShuffleFilter {
-  const ShuffleFilter({this.kind = 'any', this.maxMinutes, this.unwatched = true, this.genre});
+  const ShuffleFilter({this.kind = 'any', this.maxMinutes, this.unwatched = true, this.genres = const {}});
 
   /// any, movie or show.
   final String kind;
@@ -15,15 +15,20 @@ class ShuffleFilter {
 
   /// Only titles you haven't finished.
   final bool unwatched;
-  final String? genre;
 
-  ShuffleFilter copyWith({String? kind, int? Function()? maxMinutes, bool? unwatched, String? Function()? genre}) =>
-      ShuffleFilter(kind: kind ?? this.kind, maxMinutes: maxMinutes != null ? maxMinutes() : this.maxMinutes, unwatched: unwatched ?? this.unwatched, genre: genre != null ? genre() : this.genre);
+  /// Titles in any of these genres (ticked in Shuffle); empty for any genre.
+  final Set<String> genres;
+
+  ShuffleFilter copyWith({String? kind, int? Function()? maxMinutes, bool? unwatched, Set<String>? genres}) =>
+      ShuffleFilter(kind: kind ?? this.kind, maxMinutes: maxMinutes != null ? maxMinutes() : this.maxMinutes, unwatched: unwatched ?? this.unwatched, genres: genres ?? this.genres);
+
+  /// Everything but the genres, so the genre list can count what each would add.
+  bool acceptsAnyGenre(PlexItem i) => copyWith(genres: const {}).accepts(i);
 
   bool accepts(PlexItem i) {
     if (i.type != 'movie' && i.type != 'show') return false;
     if (kind != 'any' && i.type != kind) return false;
-    if (genre != null && !i.genres.contains(genre)) return false;
+    if (genres.isNotEmpty && !i.genres.any(genres.contains)) return false;
     final mins = i.duration == null ? null : i.duration! / 60000;
     if (maxMinutes != null && (mins == null || mins > maxMinutes!)) return false;
     if (unwatched) {

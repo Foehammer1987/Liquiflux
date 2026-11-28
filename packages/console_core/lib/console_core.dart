@@ -22,6 +22,7 @@ export 'src/display_match.dart';
 export 'src/franchise.dart';
 export 'src/taste.dart';
 export 'src/shuffle.dart';
+export 'src/library_filter.dart';
 export 'src/channels.dart';
 export 'src/tv_collections.dart';
 export 'src/security.dart';
