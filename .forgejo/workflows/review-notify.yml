@@ -1,0 +1,71 @@
+# Tells the Claude review thread that a pull request was opened or got new commits, so the review
+# starts within seconds instead of waiting for a timed check. Forgejo itself can't be reached from
+# outside the LAN, but the runner can call out, so this job makes one small web call and is done.
+#
+# It needs two secrets (the repository's Settings > Actions > Secrets). Both come from the
+# scheduled task's page on claude.ai (Edit > Trigger > API):
+#   CLAUDE_REVIEW_FIRE_URL   the task's "fire" address
+#   CLAUDE_REVIEW_TOKEN      its token; it can only fire that one task, and can be revoked there
+# Without them the job does nothing and passes. Only the pull request's number, title, branches,
+# commit and author are sent; no code and no other secret. A failed call never fails the build.
+name: review-notify
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      note:
+        description: Text to send (for testing the route)
+        required: false
+        default: manual test
+
+jobs:
+  notify:
+    runs-on: docker
+    container:
+      image: liquiflux-flutter-ci:1
+    steps:
+      - name: Tell the review thread
+        env:
+          FIRE_URL: ${{ secrets.CLAUDE_REVIEW_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.CLAUDE_REVIEW_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          NOTE: ${{ inputs.note }}
+        run: |
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "CLAUDE_REVIEW_FIRE_URL / CLAUDE_REVIEW_TOKEN are not set; nothing to do."
+            exit 0
+          fi
+          node -e '
+            const e = process.env;
+            const text = e.EVENT === "pull_request"
+              ? JSON.stringify({ event: "pull_request", action: e.ACTION, repo: e.REPO,
+                  number: Number(e.PR_NUMBER), title: e.PR_TITLE, head: e.PR_HEAD, base: e.PR_BASE,
+                  sha: e.PR_SHA, author: e.PR_AUTHOR, draft: e.PR_DRAFT === "true" })
+              : JSON.stringify({ event: "manual", repo: e.REPO, note: e.NOTE });
+            process.stdout.write(JSON.stringify({ text }));
+          ' > "$RUNNER_TEMP/fire.json"
+          code=$(curl -sS -o "$RUNNER_TEMP/fire.out" -w '%{http_code}' --max-time 30 \
+            -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/fire.json") || code=000
+          echo "Review thread answered HTTP $code"
+          case "$code" in
+            2*) ;;
+            *) echo "::warning::The review thread was not told (HTTP $code)."
+               head -c 600 "$RUNNER_TEMP/fire.out" 2>/dev/null || true ;;
+          esac
+          exit 0
