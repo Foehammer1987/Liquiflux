@@ -496,6 +496,53 @@ class ClearTextButton extends StatelessWidget {
   );
 }
 
+/// A choice from a [ConsoleDropdown] menu (null from the box row: close, change nothing).
+class _Pick<T> {
+  const _Pick(this.value);
+  final T value;
+}
+
+/// One row of a [ConsoleDropdown] menu: a [Focusable], so a remote's select picks it and the
+/// current choice can take focus when the menu opens.
+class _MenuRow<T> extends PopupMenuEntry<_Pick<T>> {
+  const _MenuRow({required this.pick, required this.height, required this.builder, this.autofocus = false, this.semanticLabel});
+  final _Pick<T>? pick;
+  @override
+  final double height;
+  final Widget Function(BuildContext context, bool focused) builder;
+  final bool autofocus;
+  final String? semanticLabel;
+
+  @override
+  bool represents(_Pick<T>? value) => false;
+
+  @override
+  State<_MenuRow<T>> createState() => _MenuRowState<T>();
+}
+
+class _MenuRowState<T> extends State<_MenuRow<T>> {
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Focusable(
+      autofocus: widget.autofocus,
+      semanticLabel: widget.semanticLabel,
+      onTap: () => Navigator.of(context).pop(widget.pick),
+      builder: (context, hover, focus) => Container(
+        height: widget.height,
+        margin: const EdgeInsets.symmetric(horizontal: Space.space1),
+        padding: const EdgeInsets.symmetric(horizontal: Space.space2),
+        decoration: BoxDecoration(
+          color: focus ? c.primaryTint : (hover ? c.surface200 : Colors.transparent),
+          borderRadius: BorderRadius.circular(Radii.radiusSm),
+          border: focus ? Border.all(color: c.primary) : null,
+        ),
+        child: widget.builder(context, focus),
+      ),
+    );
+  }
+}
+
 /// A tickable choice: a box and its label, for picking several things at once (genres in
 /// Shuffle). It fills the width it's given. Works with a tap, a mouse, Enter or a remote's select button like any control.
 class ConsoleCheckTile extends StatelessWidget {
@@ -721,32 +768,55 @@ class ConsoleDropdown<T> extends StatelessWidget {
   int get selected => options.indexWhere((o) => o.$1 == value);
   void pick(int i) => onChanged(options[i].$1);
 
+  /// The menu opens over the box: its first row is the box itself (Up from the options gets
+  /// back to it, and choosing it closes the menu without changing anything), then the
+  /// options, with focus on the current one.
   Future<void> _open(BuildContext context) async {
     final box = context.findRenderObject()! as RenderBox;
     final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final at = box.localToGlobal(Offset(0, box.size.height + 4), ancestor: overlay);
+    // The menu's own top padding sits above the first row.
+    final at = box.localToGlobal(const Offset(0, -_menuPad), ancestor: overlay);
     final c = context.c;
-    final picked = await showMenu<T>(
+    final current = options.where((o) => o.$1 == value).map((o) => o.$2).firstOrNull ?? '';
+    final picked = await showMenu<_Pick<T>>(
       context: context,
       position: RelativeRect.fromLTRB(at.dx, at.dy, overlay.size.width - at.dx - box.size.width, 0),
-      constraints: BoxConstraints(minWidth: box.size.width, maxWidth: box.size.width, maxHeight: 360),
+      constraints: BoxConstraints(minWidth: box.size.width, maxWidth: box.size.width, maxHeight: 400),
       color: c.surface100,
       elevation: 8,
+      menuPadding: const EdgeInsets.symmetric(vertical: _menuPad),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Radii.radiusMd),
         side: BorderSide(color: c.border200),
       ),
       items: [
+        _MenuRow<T>(
+          pick: null,
+          height: box.size.height,
+          semanticLabel: prefix == null ? 'Close $current' : 'Close $prefix: $current',
+          builder: (context, focus) => Row(
+            children: [
+              if (prefix != null) ...[
+                Flexible(flex: 2, child: Text(prefix!, maxLines: 1, overflow: TextOverflow.ellipsis, style: ConsoleText.small.copyWith(color: c.text300))),
+                const SizedBox(width: Space.space2),
+              ],
+              Expanded(flex: 3, child: Text(current, maxLines: 1, overflow: TextOverflow.ellipsis, style: ConsoleText.body.copyWith(color: c.text100))),
+              Icon(LucideIcons.chevronUp, size: 14, color: c.text200),
+            ],
+          ),
+        ),
         for (final (v, label) in options)
-          PopupMenuItem<T>(
-            value: v,
+          _MenuRow<T>(
+            pick: _Pick(v),
             height: 32,
-            child: Row(
+            autofocus: v == value,
+            semanticLabel: label,
+            builder: (context, focus) => Row(
               children: [
                 Expanded(
                   child: Text(
                     label,
-                    style: ConsoleText.body.copyWith(color: v == value ? c.text100 : c.text200, fontWeight: v == value ? FontWeight.w600 : FontWeight.w400),
+                    style: ConsoleText.body.copyWith(color: v == value || focus ? c.text100 : c.text200, fontWeight: v == value ? FontWeight.w600 : FontWeight.w400),
                   ),
                 ),
                 if (v == value) Icon(LucideIcons.check, size: 14, color: c.primary),
@@ -755,8 +825,10 @@ class ConsoleDropdown<T> extends StatelessWidget {
           ),
       ],
     );
-    if (picked != null) onChanged(picked);
+    if (picked != null) onChanged(picked.value);
   }
+
+  static const _menuPad = 4.0;
 
   @override
   Widget build(BuildContext context) {

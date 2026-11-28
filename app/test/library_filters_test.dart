@@ -5,6 +5,7 @@ import 'package:console_app/platform.dart';
 import 'package:console_app/ui/nav.dart';
 import 'package:console_app/ui/pages/home_page.dart';
 import 'package:console_app/ui/shuffle/shuffle_dialog.dart';
+import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -39,10 +40,10 @@ Future<void> _done(WidgetTester t) async {
 void main() {
   group('library filters', () {
     testWidgets('a dropdown for each filter the server lists; a pick narrows the page; Clear undoes it', skip: isTv || isTouch, (t) async {
-      await tvApp(t);
+      final state = await tvApp(t);
       await _movies(t);
       expect(t.takeException(), isNull);
-      for (final f in ['Sort', 'Genre', 'Decade', 'Age Rating', 'Quality', 'Status']) {
+      for (final f in ['Sort', 'Genre', 'Decade', 'Rated', 'Quality', 'Status']) {
         expect(find.text(f), findsOneWidget, reason: f);
       }
       expect(_count(t), '80 Titles');
@@ -75,8 +76,14 @@ void main() {
       await _frames(t, 10);
       await _movies(t);
       expect(_count(t), '27 Titles');
-      await t.tap(find.text('Clear'));
-      await _frames(t, 6);
+      // Another server (or Plex Home user) with a library under the same number doesn't
+      // get them.
+      ShellNav.of(t.element(find.byType(Scaffold).first)).go(const HomeDest());
+      await _frames(t, 10);
+      state.server = PlexServerInfo(name: 'Other', version: '1.42', machineIdentifier: 'm2');
+      await _movies(t);
+      expect(_count(t), '80 Titles');
+      expect(find.text('Clear'), findsNothing);
       await _done(t);
     });
 
@@ -90,8 +97,19 @@ void main() {
       expect(focused(), contains('Genre: Any'));
       await press(t, LogicalKeyboardKey.select);
       expect(find.text('Thriller'), findsOneWidget, reason: 'the menu is open');
-      // The menu opens on the current choice (Any); Down to Action.
+      // The menu opens over the box, on the current choice (Any). Up reaches the box's own
+      // row, and choosing it closes the menu without changing anything.
+      expect(focused(), 'Any');
+      await press(t, LogicalKeyboardKey.arrowUp);
+      expect(focused(), 'Close Genre: Any');
+      await press(t, LogicalKeyboardKey.select, wait: const Duration(seconds: 1));
+      expect(find.text('Thriller'), findsNothing, reason: 'the menu closed');
+      expect(_count(t), '80 Titles');
+      expect(focused(), contains('Genre: Any'));
+      // Open it again; Down to Action.
+      await press(t, LogicalKeyboardKey.select);
       await press(t, LogicalKeyboardKey.arrowDown);
+      expect(focused(), 'Action');
       await press(t, LogicalKeyboardKey.select, wait: const Duration(seconds: 2));
       expect(_count(t), '27 Titles');
       expect(focused(), contains('Genre: Action'), reason: 'focus comes back to the dropdown');

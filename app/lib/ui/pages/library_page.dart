@@ -15,16 +15,22 @@ class LibraryPage extends StatefulWidget {
 }
 
 /// Each library's sort and filters, kept while the app runs so going back to it finds them
-/// as you left them.
+/// as you left them. Keyed by server, Plex Home user and library: library numbers repeat
+/// across servers, and another user's filters aren't yours.
 final _remembered = <String, LibraryFilter>{};
 
 class _LibraryPageState extends State<LibraryPage> {
   static const _page = 120;
 
   /// The dropdowns' names, by [LibraryFilter.fields].
-  static const _names = {'genre': 'Genre', 'decade': 'Decade', 'contentRating': 'Age Rating', 'resolution': 'Quality'};
+  static const _names = {'genre': 'Genre', 'decade': 'Decade', 'contentRating': 'Rated', 'resolution': 'Quality'};
 
-  late LibraryFilter _filter = _remembered[widget.sectionKey] ?? const LibraryFilter();
+  late final String _memoryKey = () {
+    final app = AppScope.read(context);
+    return '${app.server?.machineIdentifier ?? app.settings.plexMachineId}|${app.settings.profileKey}|${widget.sectionKey}';
+  }();
+
+  late LibraryFilter _filter = _remembered[_memoryKey] ?? const LibraryFilter();
 
   /// What the server lists for each filter in this library. A filter with nothing to pick
   /// (no 4K files, a server that doesn't list one) gets no dropdown.
@@ -88,12 +94,21 @@ class _LibraryPageState extends State<LibraryPage> {
           if (mounted) setState(() => _values[f] = v);
         }, onError: (Object e) => debugPrint('library filter $f: ${errorText(e)}')),
     ]);
+    // A remembered choice the server no longer lists (renamed genre, last 4K file gone) is
+    // dropped, so the page never filters by something its dropdown can't show.
+    var f = _filter;
+    for (final field in LibraryFilter.fields) {
+      final v = f.valueOf(field);
+      final listed = _values[field];
+      if (v != null && !(listed?.any((x) => x.key == v) ?? false)) f = f.withValue(field, null);
+    }
+    if (mounted) _setFilter(f);
   }
 
   void _setFilter(LibraryFilter f) {
     if (f == _filter) return;
     setState(() => _filter = f);
-    _remembered[widget.sectionKey] = f;
+    _remembered[_memoryKey] = f;
     _load(reset: true);
   }
 
