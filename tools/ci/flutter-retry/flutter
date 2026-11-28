@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# CI only: stands in front of the real `flutter` and runs `flutter test` again when the only
+# thing that went wrong is flutter_tester crashing (segmentation fault) while a test file shuts
+# down, after its tests passed. That crash comes and goes on the runner and is not the code's
+# fault; a run with a failed test is never retried. Everything else goes straight through.
+#
+# The workflow puts this folder first on PATH (see .forgejo/workflows/build.yml).
+set -uo pipefail
+self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+real=""
+IFS=: read -ra dirs <<< "$PATH"
+for d in "${dirs[@]}"; do
+  [ -n "$d" ] || continue
+  [ "$(cd "$d" 2>/dev/null && pwd)" = "$self_dir" ] && continue
+  if [ -x "$d/flutter" ]; then real="$d/flutter"; break; fi
+done
+[ -n "$real" ] || { echo "flutter-retry: no real flutter on PATH" >&2; exit 127; }
+
+[ "${1:-}" = test ] || exec "$real" "$@"
+
+tries="${FLUTTER_TEST_TRIES:-3}"
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
+for attempt in $(seq 1 "$tries"); do
+  "$real" "$@" 2>&1 | tee "$log"
+  code=${PIPESTATUS[0]}
+  [ "$code" = 0 ] && exit 0
+  # Retry only a crash with no failed test: the reporters mark a failure with a cross, "[E]",
+  # or a "tests failed" summary.
+  if grep -q 'crashed with segmentation fault' "$log" && ! grep -qE '❌|\[E\]|[Tt]ests? failed' "$log"; then
+    if [ "$attempt" -lt "$tries" ]; then
+      echo "::warning::flutter_tester crashed on exit with every test passed (try $attempt of $tries). Running the tests again."
+      continue
+    fi
+  fi
+  exit "$code"
+done
+exit 1

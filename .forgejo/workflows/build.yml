@@ -55,6 +55,10 @@ jobs:
           restore-keys: pub-${{ env.FLUTTER_VERSION }}-test-
       - name: Flutter
         run: tools/ci/setup-flutter.sh
+      # flutter_tester now and then crashes while a test file shuts down, after its tests
+      # passed. tools/ci/flutter-retry/flutter runs `flutter test` again in that one case.
+      - name: Retry tests when only flutter_tester crashed on exit
+        run: echo "$GITHUB_WORKSPACE/tools/ci/flutter-retry" >> "$GITHUB_PATH"
       - name: Apple targets match app/apple
         run: dart tools/apple_sync.dart --check
       - name: console_core tests
