@@ -74,7 +74,7 @@ class Intro extends StatefulWidget {
     for (var i = 0; i < _images.length; i++) {
       _images[i]?.dispose();
       _images[i] = null;
-      ribbons[i].evict();
+      unawaited(ribbons[i].evict());
     }
     if (!Platform.isAndroid) return;
     try {

@@ -79,12 +79,12 @@ class AetherPlayer extends mk.PlatformPlayer {
     if (e['error'] case final String m) _error('AetherEngine: ${_short(m)}');
     if (e['cue'] case final String text) _set(subtitle: [text]);
     var tracksChanged = false;
-    if (e['audioTracks'] case final List l) {
+    if (e['audioTracks'] case final List<Object?> l) {
       _audio = [...l.cast<Map<Object?, Object?>>()]..sort((a, b) => (a['id'] as int).compareTo(b['id'] as int));
       _audioIds = [for (final t in _audio) t['id'] as int];
       tracksChanged = true;
     }
-    if (e['subtitleTracks'] case final List l) {
+    if (e['subtitleTracks'] case final List<Object?> l) {
       // Sidecars the app added are listed by the app, not again by the engine.
       _subtitles = [...l.cast<Map<Object?, Object?>>().where((t) => !_sidecarIds.containsValue(t['id']))]
         ..sort((a, b) => (a['id'] as int).compareTo(b['id'] as int));

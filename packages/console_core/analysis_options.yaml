@@ -1,30 +1,45 @@
-# This file configures the static analysis results for your project (errors,
-# warnings, and lints).
-#
-# This enables the 'recommended' set of lints from `package:lints`.
-# This set helps identify many issues that may lead to problems when running
-# or consuming Dart code, and enforces writing Dart using a single, idiomatic
-# style and format.
-#
-# If you want a smaller set of lints you can change this to specify
-# 'package:lints/core.yaml'. These are just the most critical lints
-# (the recommended set includes the core lints).
-# The core lints are also what is used by pub.dev for scoring packages.
-
+# The same rules as the app (app/analysis_options.yaml): keep the two lists in step.
 include: package:lints/recommended.yaml
 
-# Uncomment the following section to specify additional rules.
+analyzer:
+  language:
+    # No silent `dynamic`: casts are written out, and types that can't be worked out are named.
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
 
-# linter:
-#   rules:
-#     - camel_case_types
-
-# analyzer:
-#   exclude:
-#     - path/to/excluded/files/**
-
-# For more information about the core and recommended set of lints, see
-# https://dart.dev/go/core-lints
-
-# For additional information about configuring this file, see
-# https://dart.dev/tools/analysis
+linter:
+  rules:
+    # Futures and streams
+    - unawaited_futures
+    - avoid_void_async
+    - cancel_subscriptions
+    - close_sinks
+    - unnecessary_await_in_return
+    - throw_in_finally
+    # Types
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - avoid_type_to_string
+    - collection_methods_unrelated_type
+    - test_types_in_equals
+    - unrelated_type_equality_checks
+    - unnecessary_null_checks
+    - prefer_void_to_null
+    # Likely slips
+    - literal_only_boolean_expressions
+    - no_adjacent_strings_in_list
+    - no_self_assignments
+    - no_literal_bool_comparisons
+    - unnecessary_statements
+    - avoid_catching_errors
+    - avoid_returning_this
+    - deprecated_member_use_from_same_package
+    - unreachable_from_main
+    - unnecessary_breaks
+    - unnecessary_parenthesis
+    - prefer_final_in_for_each
+    # Cheaper widgets
+    - use_colored_box
+    - use_decorated_box
+    - sized_box_shrink_expand

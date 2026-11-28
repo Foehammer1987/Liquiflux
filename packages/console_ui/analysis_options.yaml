@@ -1,6 +1,12 @@
+# The same rules as the app (app/analysis_options.yaml): keep the two lists in step.
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  language:
+    # No silent `dynamic`: casts are written out, and types that can't be worked out are named.
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   exclude:
     - build/**
     - android/**
@@ -10,5 +16,38 @@ analyzer:
     - macos/**
     - linux/**
 
-# Additional information about this file can be found at
-# https://dart.dev/guides/language/analysis-options
+linter:
+  rules:
+    # Futures and streams
+    - unawaited_futures
+    - avoid_void_async
+    - cancel_subscriptions
+    - close_sinks
+    - unnecessary_await_in_return
+    - throw_in_finally
+    # Types
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - avoid_type_to_string
+    - collection_methods_unrelated_type
+    - test_types_in_equals
+    - unrelated_type_equality_checks
+    - unnecessary_null_checks
+    - prefer_void_to_null
+    # Likely slips
+    - literal_only_boolean_expressions
+    - no_adjacent_strings_in_list
+    - no_self_assignments
+    - no_literal_bool_comparisons
+    - unnecessary_statements
+    - avoid_catching_errors
+    - avoid_returning_this
+    - deprecated_member_use_from_same_package
+    - unreachable_from_main
+    - unnecessary_breaks
+    - unnecessary_parenthesis
+    - prefer_final_in_for_each
+    # Cheaper widgets
+    - use_colored_box
+    - use_decorated_box
+    - sized_box_shrink_expand

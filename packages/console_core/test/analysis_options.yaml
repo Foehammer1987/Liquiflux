@@ -1,0 +1,12 @@
+# Tests follow the package rules, eased where hand-written test data gets in the way.
+include: ../analysis_options.yaml
+
+analyzer:
+  language:
+    strict-inference: false
+
+linter:
+  rules:
+    avoid_dynamic_calls: false
+    unawaited_futures: false
+    avoid_catching_errors: false

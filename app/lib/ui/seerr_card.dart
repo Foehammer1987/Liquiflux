@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
@@ -41,7 +43,7 @@ class _SeerrCardState extends State<SeerrCard> {
       if (!mounted) return;
       setState(() => _made = r);
       widget.onRequested?.call();
-      app.refreshRequests();
+      unawaited(app.refreshRequests());
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
     } finally {

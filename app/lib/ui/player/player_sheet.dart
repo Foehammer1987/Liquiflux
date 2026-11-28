@@ -682,7 +682,7 @@ class _Stepper extends StatelessWidget {
             Expanded(
               child: Text(label, style: ConsoleText.body.copyWith(color: Colors.white)),
             ),
-            if (onReset != null) _IconBtn(icon: LucideIcons.rotateCcw, label: 'Reset', size: 14, onTap: onReset!),
+            if (onReset != null) _IconBtn(icon: LucideIcons.rotateCcw, label: 'Reset', size: 14, onTap: onReset),
             _IconBtn(icon: LucideIcons.minus, label: 'Less', onTap: onMinus),
             SizedBox(
               width: 72,

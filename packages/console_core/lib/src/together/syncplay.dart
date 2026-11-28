@@ -203,7 +203,7 @@ class SyncplaySession {
     final room = rooms[roomId] ?? (rooms.length == 1 ? rooms.values.first : null);
     if (room is Map) {
       for (final e in room.entries.take(maxPeers)) {
-        final info = e.value is Map ? e.value as Map : const {};
+        final info = e.value is Map ? e.value as Map : const <Object?, Object?>{};
         _peers['${e.key}'] = _peer('${e.key}', ready: info['isReady'] == true);
       }
     }

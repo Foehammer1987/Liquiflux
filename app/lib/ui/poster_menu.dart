@@ -48,7 +48,7 @@ IconData _icon(PosterAction a) => switch (a) {
 
 /// The long-press menu for [item]: a sheet from the bottom with its choices.
 Future<void> showPosterMenu(BuildContext context, PlexItem item) async {
-  HapticFeedback.mediumImpact();
+  unawaited(HapticFeedback.mediumImpact());
   final nav = ShellNav.of(context);
   final app = AppScope.read(context);
   final c = context.c;

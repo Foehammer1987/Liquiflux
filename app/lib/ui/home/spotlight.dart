@@ -473,7 +473,7 @@ class _SpotlightState extends State<Spotlight> with SingleTickerProviderStateMix
                         duration: const Duration(milliseconds: 700),
                         opacity: showVideo ? 1 : 0,
                         child: IgnorePointer(
-                          child: Video(controller: _video!, fit: BoxFit.cover, controls: NoVideoControls, fill: Colors.transparent),
+                          child: Video(controller: _video!, fit: BoxFit.cover, controls: null, fill: Colors.transparent),
                         ),
                       ),
                     // Video textures can skip the mask, so a wash darkens the bottom under it too.

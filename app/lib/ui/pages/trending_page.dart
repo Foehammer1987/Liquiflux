@@ -97,9 +97,9 @@ class _TrendingPageState extends State<TrendingPage> {
           if (!mounted) return;
           setState(() => _providers = picked);
           for (final p in picked) {
-            Future.wait([seerr.popularOn('movie', p.id, region: region), seerr.popularOn('tv', p.id, region: region)]).then((r) {
+            unawaited(Future.wait([seerr.popularOn('movie', p.id, region: region), seerr.popularOn('tv', p.id, region: region)]).then((r) {
               if (mounted) setState(() => _services['${p.id}'] = mergeByPopularity(r[0], r[1], count: 40));
-            }, onError: (Object e) => debugPrint('popular on provider ${p.id}: $e'));
+            }, onError: (Object e) => debugPrint('popular on provider ${p.id}: $e')));
           }
         } catch (e) {
           debugPrint('watch providers: $e');

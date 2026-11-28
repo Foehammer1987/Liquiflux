@@ -63,12 +63,14 @@ jobs:
         run: echo "$GITHUB_WORKSPACE/tools/ci/flutter-retry" >> "$GITHUB_PATH"
       - name: Apple targets match app/apple
         run: dart tools/apple_sync.dart --check
-      - name: console_core tests
+      - name: House rules (nothing private in the tree, links only through openExternal)
+        run: dart tools/house_rules.dart
+      - name: console_core analyze and tests
         working-directory: packages/console_core
-        run: dart pub get && dart test
-      - name: console_ui tests
+        run: dart pub get && dart analyze --fatal-infos && dart test
+      - name: console_ui analyze and tests
         working-directory: packages/console_ui
-        run: flutter pub get && flutter test --concurrency=4
+        run: flutter pub get && flutter analyze && flutter test --concurrency=4
       - name: App analyze and tests
         working-directory: app
         # A few test processes at a time: the runner's host has many cores, and a test process

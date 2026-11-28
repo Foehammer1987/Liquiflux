@@ -145,7 +145,8 @@ class PlexAuth {
       Future<bool> answers(PlexConnection c) async {
         try {
           final body = await quick.send('GET', Uri.parse('${c.uri}/identity'));
-          final id = body is Map ? (body['MediaContainer'] is Map ? body['MediaContainer']['machineIdentifier'] : null) : null;
+          final container = body is Map ? body['MediaContainer'] : null;
+          final id = container is Map ? container['machineIdentifier'] : null;
           return server.machineIdentifier.isEmpty || id == server.machineIdentifier;
         } on ApiException catch (e) {
           // A server set to want a token everywhere: an https address's certificate still

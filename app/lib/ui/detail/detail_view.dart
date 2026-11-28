@@ -204,7 +204,7 @@ class _Hero extends StatelessWidget {
               ],
               const SizedBox(height: Space.space5),
               Wrap(spacing: Space.space2, runSpacing: Space.space2, crossAxisAlignment: WrapCrossAlignment.center, children: view.actions),
-              if (view.status != null) ...[const SizedBox(height: Space.space3), ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: view.status!)],
+              if (view.status != null) ...[const SizedBox(height: Space.space3), ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: view.status)],
               if ((d.tagline ?? '').isNotEmpty) ...[
                 const SizedBox(height: Space.space5),
                 Text(

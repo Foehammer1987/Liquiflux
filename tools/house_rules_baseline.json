@@ -1,0 +1,21 @@
+{
+  "ANDROID-TV.md": 2,
+  "app/lib/ui/pages/settings_page.dart": 1,
+  "app/test/plex_home_test.dart": 1,
+  "app/test/spotlight_rotation_test.dart": 1,
+  "app/test/tizen_test.dart": 1,
+  "app/test/trusted_roots_test.dart": 2,
+  "packages/console_core/lib/src/scrobble/trakt.dart": 1,
+  "packages/console_core/lib/src/server_url.dart": 1,
+  "packages/console_core/test/core_test.dart": 1,
+  "packages/console_core/test/player_extras_test.dart": 2,
+  "packages/console_core/test/plex_home_test.dart": 2,
+  "packages/console_core/test/riptide_server_test.dart": 1,
+  "packages/console_core/test/search_test.dart": 1,
+  "packages/console_core/test/security_test.dart": 22,
+  "packages/console_core/test/tamper_test.dart": 4,
+  "packages/console_core/test/together_test.dart": 2,
+  "packages/console_core/test/tv_collections_test.dart": 1,
+  "packages/console_ui/test/error_note_test.dart": 1,
+  "tools/build-android.ps1": 1
+}

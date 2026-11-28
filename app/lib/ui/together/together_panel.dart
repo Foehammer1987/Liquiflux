@@ -112,7 +112,7 @@ class _TogetherPanelState extends State<TogetherPanel> {
                   ),
                   if (widget.onClose != null)
                     Focusable(
-                      onTap: widget.onClose!,
+                      onTap: widget.onClose,
                       focusNode: _close,
                       semanticLabel: 'Close',
                       builder: (_, hover, focus) => Container(

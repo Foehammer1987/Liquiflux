@@ -91,7 +91,7 @@ class CollectionsCache {
       }
     }
     final p = j['plex'];
-    plex = [for (final e in (p is List ? p : const []).whereType<Map<dynamic, dynamic>>()) ?_series(e)];
+    plex = [for (final e in (p is List ? p : const <Object?>[]).whereType<Map<dynamic, dynamic>>()) ?_series(e)];
   }
 
   /// One saved Plex collection, or null when it doesn't read.

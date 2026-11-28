@@ -916,7 +916,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       onDoubleTapDown: isTouch ? (d) => _doubleTapAt = d.localPosition : null,
       onDoubleTap: isTouch ? () => _touchDoubleTap(MediaQuery.sizeOf(context).width) : (isDesktop && !mini ? _toggleFullscreen : null),
       child: switch (_s.video) {
-        final video? => Video(controller: video, controls: NoVideoControls, fill: Colors.black, fit: fitFor(_s.aspect), subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false)),
+        final video? => Video(controller: video, controls: null, fill: Colors.black, fit: fitFor(_s.aspect), subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false)),
         // Video plane: the picture is on a surface behind the app, seen through here.
         null => switch (_s.player.platform) {
           // Samsung's player: a hole in the app over the TV's video plane.

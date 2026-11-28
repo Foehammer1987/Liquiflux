@@ -55,7 +55,7 @@ class AniListMedia {
       return y is int && m is int && day is int ? DateTime.utc(y, m, day) : null;
     }
 
-    final t = j['title'] is Map ? j['title'] as Map : const {};
+    final t = j['title'] is Map ? j['title'] as Map : const <Object?, Object?>{};
     // Series first, so a chain steps season to season rather than into a side story.
     final related = <(String, int, bool)>[];
     final edges = j['relations'] is Map ? (j['relations'] as Map)['edges'] : null;

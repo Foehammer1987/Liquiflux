@@ -1,0 +1,13 @@
+# Tests follow the app's rules (../analysis_options.yaml), eased where test data gets in the way:
+# hand-written JSON has no types to name, and a test often starts a Future on purpose and
+# checks on it later.
+include: ../analysis_options.yaml
+
+analyzer:
+  language:
+    strict-inference: false
+
+linter:
+  rules:
+    avoid_dynamic_calls: false
+    unawaited_futures: false

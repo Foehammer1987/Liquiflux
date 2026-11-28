@@ -33,7 +33,7 @@ class TogetherRoom {
       port: port != null && port > 0 && port < 65536 ? port : 443,
       createdBy: j['createdBy'] is Map ? PlexFriend.fromJson((j['createdBy'] as Map).cast<String, dynamic>()) : null,
       endsAt: _time(j['endsAt']),
-      users: [for (final u in (j['users'] is List ? j['users'] as List : const []).whereType<Map<dynamic, dynamic>>().take(100)) PlexFriend.fromJson(u.cast<String, dynamic>())],
+      users: [for (final u in (j['users'] is List ? j['users'] as List : const <Object?>[]).whereType<Map<dynamic, dynamic>>().take(100)) PlexFriend.fromJson(u.cast<String, dynamic>())],
     );
   }
 

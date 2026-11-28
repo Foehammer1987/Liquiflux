@@ -47,7 +47,7 @@ class TraktClient {
     final uri = Uri.parse('$_base/$kind/trending').replace(queryParameters: {'limit': '$limit', 'genres': ?genres});
     final body = await _http.send('GET', uri, headers: {'trakt-api-key': clientId, 'trakt-api-version': '2'});
     return [
-      for (final (i, row) in (body is List ? body : const []).whereType<Map<String, dynamic>>().indexed)
+      for (final (i, row) in (body is List ? body : const <Object?>[]).whereType<Map<String, dynamic>>().indexed)
         if (row[key] case final Map<String, dynamic> t)
           ChartTitle(
             mediaType: mediaType,
@@ -136,7 +136,7 @@ abstract final class NetflixTop10 {
     return {
       for (final e in rows.entries)
         e.key: List<ChartTitle>.unmodifiable(
-          [
+          <ChartTitle>[
             for (final r in e.value)
               if (r[week].trim() == latest[e.key])
                 ChartTitle(mediaType: e.key, title: r[title].trim(), rank: int.tryParse(r[rank].trim()), score: views >= 0 && views < r.length ? num.tryParse(r[views].trim()) : null),

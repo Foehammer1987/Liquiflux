@@ -23,6 +23,10 @@ sets building the same way: a change to how the app is built goes into both file
 - `build.yml` also has a `windows` job: the Windows zip and installer
   (`Liquiflux-<version>-windows-x64.zip`, `Liquiflux-<version>-Setup-x64.exe`), built on a
   Windows runner (see below).
+- `build.yml`'s test job also analyzes the app and both packages with the stricter rules in
+  their `analysis_options.yaml` (any finding fails), and runs `dart tools/house_rules.dart`:
+  no LAN address or one-PC path may be added (the same patterns the GitHub promotion refuses,
+  caught at pull-request time), and links open only through `openExternal`.
 - `tizen.yml`: on pull requests that touch the app, pushes to `main` and Run workflow. Three
   TPKs, one per Tizen version group (see `TIZEN.md`).
 - `release.yml`: on a pushed tag `v<version>` (it must match `version:` in `app/pubspec.yaml`).

@@ -260,7 +260,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     await playTitle(context, item);
     if (!mounted) return;
     setState(() => _covered = false);
-    _loadRows();
+    unawaited(_loadRows());
   }
 
   void _info(PlexItem item) => ShellNav.of(context).push(ItemDest(item.ratingKey));
