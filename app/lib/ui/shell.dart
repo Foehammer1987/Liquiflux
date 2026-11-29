@@ -63,6 +63,10 @@ class _ShellState extends State<Shell> {
   final _welcome = FocusScopeNode(debugLabel: 'welcome');
   final _search = TextEditingController();
   final _backdrop = BackdropController();
+
+  /// A More page is on top of a phone or tablet: no art behind it, as when it was a tab of
+  /// its own, though the page it opened over (and that page's art) is still below.
+  final _plainBackdrop = ValueNotifier(false);
   Dest _top = const HomeDest();
   StreamSubscription<RequestRow>? _readySub;
   StreamSubscription<TogetherRoom>? _inviteSub;
@@ -170,6 +174,7 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     if (isTv) FocusManager.instance.removeListener(_focusMoved);
+    _plainBackdrop.dispose();
     playerHandoff.removeListener(_fromPlayer);
     NetworkWatch.instance.online.removeListener(_networkChanged);
     _refocus?.cancel();
@@ -444,11 +449,74 @@ class _ShellState extends State<Shell> {
   Dest? _fromSearch;
 
   void go(Dest d) {
+    if (isTouch && _inMore(d)) {
+      _openFromMore(d);
+      return;
+    }
+    _reset(d);
+  }
+
+  /// [d] as the only page, as a rail or bottom-bar tab is.
+  void _reset(Dest d) {
+    _beforeMore = null;
+    _belowMore = null;
     if (d is SearchDest && _top is! SearchDest) _fromSearch = _top;
     if (d is! SearchDest) _fromSearch = null;
     setState(() => _top = d);
     if (d is! SearchDest) _search.clear();
     _nav.currentState?.pushAndRemoveUntil(_route(d), (_) => false);
+  }
+
+  /// The pages a phone or tablet opens from the More sheet. More is a menu, not a place, so
+  /// they open over the page they were picked on and Back (or the iOS edge swipe) returns
+  /// there. As tabs, Back from them went straight out of the app (issue #64).
+  static bool _inMore(Dest d) => d is TrendingDest || d is TvCollectionsDest || d is MoodsDest || d is ChannelsDest || d is RequestsDest || d is SettingsDest;
+
+  /// The tab shown before the first More page opened, and the route under that page.
+  Dest? _beforeMore;
+  Route<dynamic>? _belowMore;
+
+  void _openFromMore(Dest d) {
+    final nav = _nav.currentState;
+    if (nav == null) return;
+    // The search box empties while a More page shows; Back to the results puts the words back
+    // ([_popped]). Where the search started is kept for Back from the results after that.
+    _search.clear();
+    final below = _belowMore;
+    if (below != null && below.isActive) {
+      // One More page at a time: a second one takes the first one's place (and anything
+      // opened from it), so Back still returns to where More was first opened.
+      nav.pushAndRemoveUntil(_route(d), (r) => identical(r, below));
+    } else {
+      _beforeMore = _top;
+      _belowMore = _topRoute;
+      nav.push(_route(d));
+    }
+    setState(() => _top = d);
+  }
+
+  /// The inner navigator's top route, kept by [_TopTracker].
+  Route<dynamic>? _topRoute;
+
+  void _routeOnTop(Route<dynamic>? r) {
+    _topRoute = r;
+    final args = r?.settings.arguments;
+    final plain = isTouch && args is Dest && _inMore(args);
+    // Navigator changes can come mid-build; the backdrop follows on the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && identical(_topRoute, r)) _plainBackdrop.value = plain;
+    });
+  }
+
+  /// Back down to the page under the More pages: its tab is the current one again.
+  void _popped(Route<dynamic>? to) {
+    if (to == null || !identical(to, _belowMore)) return;
+    final before = _beforeMore;
+    _beforeMore = null;
+    _belowMore = null;
+    if (before == null || !mounted) return;
+    if (before is SearchDest) _search.text = before.query;
+    setState(() => _top = before);
   }
 
   void push(Dest d) => _nav.currentState?.push(_route(d));
@@ -467,8 +535,8 @@ class _ShellState extends State<Shell> {
   void back() => _nav.currentState?.maybePop();
 
   /// Esc, the remote's Back button and Android's system back: leave search, then step back
-  /// through pages, then (on a TV) return Home, then to the top of Home. False when there's
-  /// nothing left to go back to.
+  /// through pages, then (on a TV, phone or tablet) return Home, then (on a TV) to the top of
+  /// Home. False when there's nothing left to go back to.
   bool _backPressed() {
     if (_rail.currentState?.hasFocus ?? false) {
       _toPage();
@@ -488,15 +556,19 @@ class _ShellState extends State<Shell> {
       nav.maybePop();
       return true;
     }
-    // Back from search results returns to the page the search started on.
-    if (isTv && _top is SearchDest && _fromSearch != null && _fromSearch is! HomeDest) {
-      go(_fromSearch!);
-      _claimFocus();
+    // TVs, phones and tablets: Back from search results returns to the page the search
+    // started on, and Back from any other page goes Home before it leaves the app. Phones
+    // used to leave from any tab (issue #64). Plain Dart, so the same on every Android
+    // version, with the Back key, the buttons bar or the gesture.
+    final stepsHome = isTv || isTouch;
+    if (stepsHome && _top is SearchDest && _fromSearch != null && _fromSearch is! HomeDest) {
+      _reset(_fromSearch!);
+      if (isTv) _claimFocus();
       return true;
     }
-    if (isTv && _top is! HomeDest) {
-      go(const HomeDest());
-      _claimFocus();
+    if (stepsHome && _top is! HomeDest) {
+      _reset(const HomeDest());
+      if (isTv) _claimFocus();
       return true;
     }
     if (isTv && _backToTop()) return true;
@@ -641,6 +713,15 @@ class _ShellState extends State<Shell> {
             _SlashSearchIntent: _SlashSearchAction(_searchFocus),
             _BackIntent: CallbackAction<_BackIntent>(
               onInvoke: (_) {
+                // On a phone or tablet, something over the shell (Who's watching?, a sheet) while
+                // the focus stayed on the page below: the Back key closes that, not the page. It
+                // used to step the page back, and from a tab leave the app (issue #64). TVs and
+                // desktops are left as they were (there the focus moves into what opens).
+                final route = ModalRoute.of(context);
+                if (isTouch && route != null && !route.isCurrent) {
+                  unawaited(Navigator.of(context).maybePop());
+                  return null;
+                }
                 _back();
                 return null;
               },
@@ -658,8 +739,8 @@ class _ShellState extends State<Shell> {
                     fit: StackFit.expand,
                     children: [
                       ListenableBuilder(
-                        listenable: _backdrop,
-                        builder: (_, _) => AmbientBackdrop(imageUrl: _backdrop.url),
+                        listenable: Listenable.merge([_backdrop, _plainBackdrop]),
+                        builder: (_, _) => AmbientBackdrop(imageUrl: _plainBackdrop.value ? null : _backdrop.url),
                       ),
                       !app.loaded
                           ? const SizedBox()
@@ -690,9 +771,13 @@ class _ShellState extends State<Shell> {
                                   observers: [
                                     pageRoutes,
                                     pageStack,
-                                    _TopTracker((d) {
-                                      if (d.railId.isNotEmpty && d.railId != _top.railId) setState(() => _top = d);
-                                    }),
+                                    _TopTracker(
+                                      (d) {
+                                        if (d.railId.isNotEmpty && d.railId != _top.railId) setState(() => _top = d);
+                                      },
+                                      onRoute: _routeOnTop,
+                                      onPopTo: _popped,
+                                    ),
                                     _pages,
                                   ],
                                 ),
@@ -954,12 +1039,34 @@ class _EdgeAction extends DirectionalFocusAction {
 }
 
 class _TopTracker extends NavigatorObserver {
-  _TopTracker(this.onTop);
+  _TopTracker(this.onTop, {required this.onRoute, required this.onPopTo});
   final void Function(Dest) onTop;
+
+  /// The route now on top, after every change.
+  final void Function(Route<dynamic>?) onRoute;
+
+  /// A pop uncovered this route.
+  final void Function(Route<dynamic>?) onPopTo;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => onRoute(route);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (newRoute != null && newRoute.isCurrent) onRoute(newRoute);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null && previousRoute.isCurrent) onRoute(previousRoute);
+  }
+
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    onRoute(previousRoute);
     final d = previousRoute?.settings.arguments;
     if (d is Dest) WidgetsBinding.instance.addPostFrameCallback((_) => onTop(d));
+    WidgetsBinding.instance.addPostFrameCallback((_) => onPopTo(previousRoute));
   }
 }
 

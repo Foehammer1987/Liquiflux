@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.21
+
+Back on phones and tablets goes back instead of closing the app.
+
+- **Back from a page in the More menu** (Trending, TV Networks, Moods, Channels, Requests, Settings) returns to where More was opened: the tab, or the title page you were on. Before, Back closed the app. Opening a second page from More takes the first one's place, so Back still returns to where you started. On an iPhone or iPad the swipe from the left edge now goes back from these pages too.
+- **Back from any other tab** (Collections, a library, search results) goes Home first, as on a TV; search results return to the page the search started on. Only Back on Home leaves the app.
+- **Back on "Who's watching?"** closes the picker only. When the focus was still on the page below (the profiles load first), the Back key used to step that page back too, and from a tab leave the app.
+- The same on every Android version, with the Back key, the buttons bar or the gesture. TVs and desktop windows behave as before.
+- For developers: `app/test/phone_back_test.dart` (run with CONSOLE_TOUCH=1, in the CI touch step).
+- Version 1.1.21+98 (Samsung packages 1.1.2100, 1.1.2101, 1.1.2102).
+
 ## 1.1.20
 
 Dropdown filters on Movies and TV Shows, and genre checkboxes in Shuffle Play.
