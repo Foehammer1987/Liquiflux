@@ -58,9 +58,9 @@ task downloadDependencies(type: Exec) {
 
         // Download all *.jar dependencies & verify their MD5 checksums.
         // Liquiflux: our own build of libmpv (media_kit's v1.1.7 sources + TrueHD/MLP decoders and the
-        // spdif muxer), tag v1.1.7-liquiflux1 of libmpv-android-video-build. See LIQUIFLUX.md for where
+        // spdif muxer), tag v1.1.7-liquiflux2 of libmpv-android-video-build. See LIQUIFLUX.md for where
         // the jars are downloaded from.
-        def libmpvTag = "v1.1.7-liquiflux1"
+        def libmpvTag = "v1.1.7-liquiflux2"
         def libmpvRepo = "libmpv-android-video-build/releases/download/${libmpvTag}"
         def forgejo = System.getenv("FORGEJO_URL") ?: {
             def server = System.getenv("GITHUB_SERVER_URL") // set by Forgejo Actions to the Forgejo address
@@ -69,10 +69,10 @@ task downloadDependencies(type: Exec) {
         def libmpvBase = (project.findProperty("liquifluxLibmpvUrl") ?: System.getenv("LIQUIFLUX_LIBMPV_ANDROID_URL") ?:
             (forgejo ? "${forgejo.replaceAll('/+$', '')}/forgeadmin/${libmpvRepo}" : "https://github.com/foehammer1987/${libmpvRepo}")).toString()
         def filesToDownload = [
-            ["url": "${libmpvBase}/default-arm64-v8a.jar", "md5": "29f69d100710d0d1615f6c06f953d115", "destination": file("$buildDir/${libmpvTag}/default-arm64-v8a.jar")],
-            ["url": "${libmpvBase}/default-armeabi-v7a.jar", "md5": "a3096fbd376c9e5f7b208bd5f35d118a", "destination": file("$buildDir/${libmpvTag}/default-armeabi-v7a.jar")],
-            ["url": "${libmpvBase}/default-x86_64.jar", "md5": "644f5d3705ea9f6e40b9a04e53ac1e30", "destination": file("$buildDir/${libmpvTag}/default-x86_64.jar")],
-            ["url": "${libmpvBase}/default-x86.jar", "md5": "8d1bac850c20ec989bdcac313dbb32ef", "destination": file("$buildDir/${libmpvTag}/default-x86.jar")]
+            ["url": "${libmpvBase}/default-arm64-v8a.jar", "md5": "6dd161c5be209a9a8b02bc19d32e2e40", "destination": file("$buildDir/${libmpvTag}/default-arm64-v8a.jar")],
+            ["url": "${libmpvBase}/default-armeabi-v7a.jar", "md5": "f6179a6dfa337ed530411379a912a2ea", "destination": file("$buildDir/${libmpvTag}/default-armeabi-v7a.jar")],
+            ["url": "${libmpvBase}/default-x86_64.jar", "md5": "2ffcc9dd9499e16a6e80de4d99c1ce65", "destination": file("$buildDir/${libmpvTag}/default-x86_64.jar")],
+            ["url": "${libmpvBase}/default-x86.jar", "md5": "e2cf06f8c67981840870b78db4514a81", "destination": file("$buildDir/${libmpvTag}/default-x86.jar")]
         ]
 
         filesToDownload.each { fileInfo ->
