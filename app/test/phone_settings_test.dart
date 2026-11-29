@@ -8,6 +8,8 @@ import 'package:console_app/platform.dart';
 import 'package:console_app/ui/nav.dart';
 import 'package:console_app/ui/pages/settings_page.dart';
 import 'package:console_app/ui/touch.dart';
+import 'package:console_core/console_core.dart' show playbackLanguages;
+import 'package:console_ui/console_ui.dart' show Focusable, LucideIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +100,27 @@ void main() {
       expect(t.takeException(), isNull);
     }, skip: skip);
 
+    testWidgets('the iOS edge swipe from a section returns to the list', (t) async {
+      // The swipe is the app's own gesture (BackSwipe), not the route's Cupertino one that
+      // PopScope would turn off: it asks the page navigator to maybePop, which the section's
+      // PopScope answers by closing the section.
+      await touchApp(t);
+      _nav(t).go(const CollectionsDest());
+      await _wait(t);
+      _nav(t).go(const SettingsDest());
+      await _wait(t);
+      await _tap(t, find.text('Video'));
+      final swipe = t.widget<BackSwipe>(find.byType(BackSwipe));
+      expect(swipe.canGoBack(), isTrue);
+      swipe.onBack();
+      await _wait(t);
+      expect(find.text('ACCOUNT'), findsOneWidget);
+      expect(_tab(t), 'settings');
+      swipe.onBack();
+      await _wait(t);
+      expect(_tab(t), 'collections');
+    }, skip: skip);
+
     testWidgets('the arrow at the top returns to the list', (t) async {
       await touchApp(t);
       _nav(t).go(const SettingsDest());
@@ -118,6 +141,31 @@ void main() {
       await _tap(t, find.text('15 seconds'));
       expect(app.settings.playback.skipBack, 15);
       expect(find.text('15 seconds'), findsOneWidget, reason: 'the row shows the new value');
+    }, skip: skip);
+
+    testWidgets('a long list of choices opens with the ticked one in view', (t) async {
+      await touchApp(t, before: (app) => app.settings = app.settings.copyWith(playback: app.settings.playback.copyWith(audioLanguage: playbackLanguages.last.$1)));
+      _nav(t).go(const SettingsDest());
+      await _wait(t);
+      await _tap(t, find.text('Audio & Subtitles'));
+      await _tap(t, find.text('Audio Language'));
+      final ticked = find.byIcon(LucideIcons.check);
+      expect(ticked, findsOneWidget);
+      final y = t.getCenter(ticked).dy;
+      expect(y, lessThan(874), reason: 'the ticked language is on screen');
+      expect(y, greaterThan(0));
+    }, skip: skip);
+
+    testWidgets('a switch row is one stop for a keyboard, and says whether it is on', (t) async {
+      final app = await touchApp(t);
+      _nav(t).go(const SettingsDest());
+      await _wait(t);
+      await _tap(t, find.text('Appearance'));
+      final handle = t.ensureSemantics();
+      final row = find.ancestor(of: find.text('Hide Episode Names'), matching: find.byType(TouchSettingRow));
+      final was = app.settings.spoilers.titles;
+      expect(t.getSemantics(find.descendant(of: row, matching: find.byType(Focusable)).first), isSemantics(isButton: true, isToggled: was, isFocusable: true, hasTapAction: true, label: 'Hide Episode Names\nShows “Episode 4” until you’ve watched it, for names that give the twist away.'));
+      handle.dispose();
     }, skip: skip);
 
     testWidgets('a switch flips from anywhere on its row', (t) async {

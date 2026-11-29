@@ -1846,7 +1846,7 @@ class TouchSettingRow extends StatelessWidget {
     if (ctl is ConsoleSwitch) {
       final change = ctl.onChanged;
       tap = change == null ? null : () => change(!ctl.value);
-      trailing = ExcludeFocus(child: IgnorePointer(child: ctl));
+      trailing = ExcludeSemantics(child: ExcludeFocus(child: IgnorePointer(child: ctl)));
     } else if (ctl is ConsoleDropdown) {
       choice(ctl.labels, ctl.selected, ctl.pick);
     } else if (ctl is ConsoleSegmented) {
@@ -1854,10 +1854,14 @@ class TouchSettingRow extends StatelessWidget {
     } else {
       below = ctl;
     }
-    final row = Container(
+    Widget row(bool focus) => Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(vertical: Space.space3),
-      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: c.border100))),
+      // A keyboard on a tablet lights the row it's on; a finger never does.
+      decoration: BoxDecoration(
+        color: focus ? c.surface300 : null,
+        border: last ? null : Border(bottom: BorderSide(color: c.border100)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -1874,19 +1878,34 @@ class TouchSettingRow extends StatelessWidget {
       ),
     );
     final t = tap;
-    if (below != null) return row;
-    if (t == null) return Opacity(opacity: 0.5, child: row);
+    if (below != null) return row(false);
+    if (t == null) return Opacity(opacity: 0.5, child: row(false));
+    // One stop for a keyboard or switch access, read out with its switch's state.
     return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: t, child: row),
+      toggled: ctl is ConsoleSwitch ? ctl.value : null,
+      value: ctl is ConsoleDropdown ? _chosen(ctl.labels, ctl.selected) : ctl is ConsoleSegmented ? _chosen(ctl.labels, ctl.selected) : null,
+      child: Focusable(onTap: t, builder: (context, hover, focus) => row(focus)),
     );
   }
+
+  static String _chosen(List<String> labels, int selected) => selected < 0 ? '' : labels[selected];
 }
 
 /// A phone's or tablet's list of choices for one setting, in a sheet from the bottom with
 /// [selected] ticked. The option's place, or null when it was closed.
-Future<int?> pickChoiceSheet(BuildContext context, {required String title, required List<String> options, required int selected}) => showModalBottomSheet<int>(
+Future<int?> pickChoiceSheet(BuildContext context, {required String title, required List<String> options, required int selected}) async {
+  // A long list (languages) opens with the ticked choice in view.
+  final scroll = ScrollController(initialScrollOffset: selected <= 2 ? 0 : (selected - 2) * _sheetRow);
+  try {
+    return await _choiceSheet(context, title: title, options: options, selected: selected, scroll: scroll);
+  } finally {
+    scroll.dispose();
+  }
+}
+
+const _sheetRow = 52.0;
+
+Future<int?> _choiceSheet(BuildContext context, {required String title, required List<String> options, required int selected, required ScrollController scroll}) => showModalBottomSheet<int>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
@@ -1921,6 +1940,7 @@ Future<int?> pickChoiceSheet(BuildContext context, {required String title, requi
             ),
             Flexible(
               child: SingleChildScrollView(
+                controller: scroll,
                 padding: EdgeInsets.fromLTRB(Space.space3, 0, Space.space3, Space.space3 + bottom),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1930,13 +1950,13 @@ Future<int?> pickChoiceSheet(BuildContext context, {required String title, requi
                         semanticLabel: o,
                         onTap: () => Navigator.pop(context, i),
                         builder: (context, hover, focus) => Container(
-                          constraints: const BoxConstraints(minHeight: 52),
-                          padding: const EdgeInsets.symmetric(horizontal: Space.space3, vertical: Space.space2),
+                          height: _sheetRow,
+                          padding: const EdgeInsets.symmetric(horizontal: Space.space3),
                           decoration: BoxDecoration(color: i == selected ? c.surface300 : (focus || hover ? c.surface200 : Colors.transparent), borderRadius: BorderRadius.circular(Radii.radiusMd)),
                           child: Row(
                             children: [
                               Expanded(
-                                child: Text(o, style: ConsoleText.body.copyWith(fontSize: 16, color: i == selected ? c.text100 : c.text200, fontWeight: i == selected ? FontWeight.w600 : FontWeight.w400)),
+                                child: Text(o, maxLines: 1, overflow: TextOverflow.ellipsis, style: ConsoleText.body.copyWith(fontSize: 16, color: i == selected ? c.text100 : c.text200, fontWeight: i == selected ? FontWeight.w600 : FontWeight.w400)),
                               ),
                               if (i == selected) Icon(LucideIcons.check, size: 20, color: c.primary),
                             ],
