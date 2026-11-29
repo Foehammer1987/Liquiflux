@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.22
+
+Settings on phones and tablets, laid out for a phone.
+
+- **A phone lists Settings in groups**, as phone settings apps do: Account (Plex, Add-ons, Tracking), Watching (Playback, Audio & Subtitles, Video) and App (Appearance, Notifications, Advanced, About). Each line says how it's set where that fits ("Seerr on · Riptide off", the server's name). Tap one and its settings fill the screen; Back, the iOS edge swipe or "‹ Settings" returns to the list.
+- **Every setting's name has the width of the row**, with its help underneath. In portrait the names were squeezed beside their controls until words broke in the middle ("When a Requ / est Is Ready", issue #71).
+- **Choices show their value with a ›** and open a list from the bottom of the screen; switches stay switches.
+- **A tablet keeps the list on the left** with the open section beside it.
+- Add-ons (Seerr, Discovery, Riptide) moved out of Servers into their own section, Spoilers sits with Appearance, and About (licenses, privacy policy, version) has its own line. Nothing else moved; TVs and computers keep their Settings as they were.
+- On phones and tablets, the "When a Request Is Ready" help no longer promises a desktop notification: they show the card in the app.
+- For developers: `app/test/phone_settings_test.dart` (run with CONSOLE_TOUCH=1, in the CI touch step); `phone_settings` golden redrawn.
+- Version 1.1.22+99 (Samsung packages 1.1.2200, 1.1.2201, 1.1.2202).
+
 ## 1.1.21
 
 Back on phones and tablets goes back instead of closing the app.

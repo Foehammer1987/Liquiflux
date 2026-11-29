@@ -114,6 +114,7 @@ class _SettingsPageState extends State<SettingsPage> {
       n.dispose();
     }
     _paneScroll.dispose();
+    _sectionScroll.dispose();
     super.dispose();
   }
 
@@ -350,6 +351,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final c = context.c;
     final s = app.settings;
     if (isTv && !widget.welcome) return _tvLayout(app, c, s);
+    if (isTouch && !widget.welcome) return _touchLayout(app, c, s);
     return PageBody(
       maxWidth: 760,
       padding: const EdgeInsets.all(Space.space6),
@@ -489,6 +491,170 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  /// The section open on a phone or tablet, or null for the list of sections (a phone only:
+  /// a tablet always has one open beside the list).
+  _Section? _section;
+  final _sectionScroll = ScrollController();
+
+  List<_Section> _sections(Settings s) => [
+    for (final x in _Section.values)
+      if (x != _Section.notifications || s.seerrEnabled) x,
+  ];
+
+  List<Widget> _sectionContent(_Section x, AppState app, ConsoleColors c, Settings s) => switch (x) {
+    _Section.plex => [..._general(app, c, s, welcome: true), ..._plexHome(app, c, s), ..._account(app, c, s)],
+    _Section.addons => _addons(app, c, s),
+    _Section.tracking => [TrackingPanels(app: app)],
+    _Section.playback => _playback(app, s.playback),
+    _Section.audio => _audioSubs(app, s.playback),
+    _Section.video => _video(app, s.playback),
+    _Section.appearance => _appearance(app, s),
+    _Section.notifications => s.seerrEnabled ? _notifications(app, s) : const [],
+    _Section.advanced => _advancedOnly(app, c, s.playback),
+    _Section.about => _about(c),
+  };
+
+  /// What a section's line in the list says under its name: how it's set now where that fits
+  /// in a few words, otherwise what's in it.
+  String _summary(_Section x, AppState app, Settings s) => switch (x) {
+    _Section.plex => !s.plexReady ? 'Not signed in' : app.profile != null ? '${_serverName(app, s)} · ${app.profile!.name}' : _serverName(app, s),
+    _Section.addons => [
+      'Seerr ${!s.seerrEnabled ? 'off' : app.seerrConn == Conn.ok ? 'on' : 'not connected'}',
+      'Riptide ${s.riptideEnabled ? 'on' : 'off'}',
+    ].join(' · '),
+    _ => x.contents,
+  };
+
+  String _serverName(AppState app, Settings s) => s.plexServerName.isNotEmpty ? s.plexServerName : (app.server?.name ?? 'Plex');
+
+  void _openSection(_Section x) {
+    if (_sectionScroll.hasClients) _sectionScroll.jumpTo(0);
+    setState(() => _section = x);
+  }
+
+  /// Settings on a phone or tablet. A phone lists the sections in groups, each line with how
+  /// it's set now, and a section opens over the whole width; Back (the key, the gesture, the
+  /// arrow at the top or the iOS edge swipe) returns to the list. A tablet keeps the list on
+  /// the left with the open section beside it, as a TV does.
+  ///
+  /// The tabs across the top took three lines on a phone, and each setting's name was
+  /// squeezed into whatever its control left over, so words broke in the middle (issue #67).
+  Widget _touchLayout(AppState app, ConsoleColors c, Settings s) {
+    final sections = _sections(s);
+    final compact = ConsoleDensity.compactOf(context);
+    final open = _section != null && sections.contains(_section) ? _section : null;
+    if (!compact) {
+      final shown = open ?? _Section.plex;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 300,
+            child: _sectionList(app, c, s, sections, selected: shown),
+          ),
+          Expanded(
+            child: PageBody(
+              key: ValueKey(shown),
+              maxWidth: 760,
+              controller: _sectionScroll,
+              padding: const EdgeInsets.fromLTRB(Space.space2, Space.space6, Space.space6, Space.space6),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: Space.space1, top: 6),
+                  child: Text(shown.label, style: ConsoleText.titleLg.copyWith(fontSize: 24, fontWeight: FontWeight.w800, color: c.text100)),
+                ),
+                ..._sectionContent(shown, app, c, s),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    return PopScope(
+      // Back from a section goes to the list; from the list, the page goes as any page does.
+      canPop: open == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _section != null) setState(() => _section = null);
+      },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        // Each page fills the screen from the top, however short it is.
+        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(
+            position: Tween(begin: Offset(child.key == const ValueKey('list') ? -0.04 : 0.04, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOut)),
+            child: child,
+          ),
+        ),
+        child: open == null
+            ? KeyedSubtree(key: const ValueKey('list'), child: _sectionList(app, c, s, sections))
+            : PageBody(
+                key: ValueKey(open),
+                controller: _sectionScroll,
+                padding: const EdgeInsets.fromLTRB(Space.space4, Space.space3, Space.space4, Space.space6),
+                children: [
+                  _SectionTop(title: open.label, onBack: () => setState(() => _section = null)),
+                  ..._sectionContent(open, app, c, s),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// The sections in their groups. On a tablet, [selected] is lit as the one beside the list.
+  Widget _sectionList(AppState app, ConsoleColors c, Settings s, List<_Section> sections, {_Section? selected}) {
+    final groups = <String, List<_Section>>{};
+    for (final x in sections) {
+      (groups[x.group] ??= []).add(x);
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(Space.space4, Space.space6, Space.space4, Space.space6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: Space.space1, bottom: Space.space2),
+            child: Text('Settings', style: ConsoleText.display.copyWith(fontSize: 32, fontWeight: FontWeight.w800, color: c.text100)),
+          ),
+          for (final g in groups.entries) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.space1, Space.space4, Space.space1, Space.space2),
+              child: Text(g.key.toUpperCase(), style: ConsoleText.caption.copyWith(color: c.text300, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.surface100.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(Radii.radiusLg),
+                border: Border.all(color: c.border100),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(Radii.radiusLg),
+                child: Column(
+                  children: [
+                    for (final (i, x) in g.value.indexed)
+                      _SectionLine(
+                        section: x,
+                        summary: _summary(x, app, s),
+                        selected: x == selected,
+                        divider: i < g.value.length - 1,
+                        onTap: () => _openSection(x),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: Space.space4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.space1),
+            child: Text('$appName $appVersion', style: ConsoleText.caption.copyWith(color: c.text300)),
+          ),
+        ],
+      ),
+    );
+  }
+
   static void _focusOnly(FocusNode node, {ScrollPositionAlignmentPolicy? alignmentPolicy, double? alignment, Duration? duration, Curve? curve}) => node.requestFocus();
 
   List<Widget> _general(AppState app, ConsoleColors c, Settings s, {bool welcome = false}) => [
@@ -575,31 +741,39 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
     ),
-    if (!welcome && (app.homeList?.length ?? 0) > 1)
+    if (!welcome) ..._plexHome(app, c, s),
+    if (!welcome) ..._addons(app, c, s),
+    if (!welcome) ..._account(app, c, s),
+  ];
+
+  /// The Plex Home's profiles, when the account has more than one person.
+  List<Widget> _plexHome(AppState app, ConsoleColors c, Settings s) => [
+    if ((app.homeList?.length ?? 0) > 1)
       ConsolePanel(
         title: 'Plex Home',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                if (app.profile != null) ...[ProfileAvatar(user: app.profile, size: 40), const SizedBox(width: Space.space3)],
-                Expanded(
-                  child: Text(
-                    app.profile == null ? 'Switch between the people in your Plex Home.' : 'Watching as ${app.profile!.name}. Each person has their own Continue Watching, watched marks, thumbs and Trakt/AniList sign-ins.',
-                    style: ConsoleText.body.copyWith(color: c.text200),
+            _besideOrBelow(
+              Row(
+                children: [
+                  if (app.profile != null) ...[ProfileAvatar(user: app.profile, size: 40), const SizedBox(width: Space.space3)],
+                  Expanded(
+                    child: Text(
+                      app.profile == null ? 'Switch between the people in your Plex Home.' : 'Watching as ${app.profile!.name}. Each person has their own Continue Watching, watched marks, thumbs and Trakt/AniList sign-ins.',
+                      style: ConsoleText.body.copyWith(color: c.text200),
+                    ),
                   ),
-                ),
-                const SizedBox(width: Space.space3),
-                ConsoleButton(
-                  label: 'Switch Profile',
-                  icon: LucideIcons.usersRound,
-                  onPressed: () async {
-                    final nav = ShellNav.of(context);
-                    if (await showProfiles(context)) nav.go(const HomeDest());
-                  },
-                ),
-              ],
+                ],
+              ),
+              ConsoleButton(
+                label: 'Switch Profile',
+                icon: LucideIcons.usersRound,
+                onPressed: () async {
+                  final nav = ShellNav.of(context);
+                  if (await showProfiles(context)) nav.go(const HomeDest());
+                },
+              ),
             ),
             const SizedBox(height: Space.space3),
             _Row(
@@ -611,7 +785,10 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
-    if (!welcome)
+  ];
+
+  /// Seerr, Discovery and the Riptide server: the add-ons that need a server of their own.
+  List<Widget> _addons(AppState app, ConsoleColors c, Settings s) => [
       ConsolePanel(
         title: 'Seerr',
         meta: app.seerrConn == Conn.ok ? StatusDot(app.seerrUser ?? 'Connected', tone: Tone.success, style: ConsoleText.small) : null,
@@ -662,7 +839,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
-    if (!welcome) ...[
       // Trakt charts and the streaming region feed Trending, which comes from Seerr.
       if (s.seerrEnabled)
       ConsolePanel(
@@ -754,6 +930,9 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
+  ];
+
+  List<Widget> _account(AppState app, ConsoleColors c, Settings s) => [
       if (app.settings.plexReady)
         ConsolePanel(
           title: 'Account',
@@ -763,21 +942,30 @@ class _SettingsPageState extends State<SettingsPage> {
                   help: 'Signed in to ${s.plexServerName.isEmpty ? (app.server?.name ?? 'Plex') : s.plexServerName}. Signing out forgets the Plex token on this device.',
                   control: ConsoleButton(label: 'Sign Out', onPressed: _confirmSignOut),
                 )
-              : Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Signed in to ${s.plexServerName.isEmpty ? (app.server?.name ?? 'Plex') : s.plexServerName}. Signing out forgets the Plex token on this computer.',
-                        style: ConsoleText.body.copyWith(color: c.text200),
-                      ),
-                    ),
-                    const SizedBox(width: Space.space3),
-                    ConsoleButton(label: 'Sign Out', icon: LucideIcons.logOut, onPressed: _confirmSignOut),
-                  ],
+              : _besideOrBelow(
+                  Text(
+                    'Signed in to ${s.plexServerName.isEmpty ? (app.server?.name ?? 'Plex') : s.plexServerName}. Signing out forgets the Plex token on this ${isTouch ? 'device' : 'computer'}.',
+                    style: ConsoleText.body.copyWith(color: c.text200),
+                  ),
+                  ConsoleButton(label: 'Sign Out', icon: LucideIcons.logOut, onPressed: _confirmSignOut),
                 ),
         ),
-    ],
   ];
+
+  /// [text] with [button] beside it; on a phone, the button on its own line under it, so the
+  /// text keeps the width of the screen.
+  Widget _besideOrBelow(Widget text, Widget button) => isTouch && ConsoleDensity.compactOf(context)
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [text, const SizedBox(height: Space.space3), button],
+        )
+      : Row(
+          children: [
+            Expanded(child: text),
+            const SizedBox(width: Space.space3),
+            button,
+          ],
+        );
 
   Future<void> _confirmSignOut() async {
     final app = AppScope.read(context);
@@ -817,7 +1005,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// A choice with its name above it and its help below, as Appearance lays them out; on a
   /// TV, a row like every other setting, so it sits in the same column.
-  List<Widget> _choice({required String label, String? help, required Widget control}) => isTv
+  List<Widget> _choice({required String label, String? help, required Widget control}) => isTv || isTouch
       ? [_Row(label: label, help: help, control: control, last: true)]
       : [
           Text(label, style: ConsoleText.caption.copyWith(color: context.c.text200)),
@@ -1256,7 +1444,8 @@ class _SettingsPageState extends State<SettingsPage> {
         children: [
           _Row(
             label: 'When a Request Is Ready',
-            help: isTv
+            // Phones and tablets have no system notification for this yet, only the card.
+            help: isTv || isTouch
                 ? 'A card in the app with a Play button.'
                 : isWindows
                 ? 'A card in the app, or a Windows notification with a Play button when Liquiflux is in the background.'
@@ -1283,14 +1472,14 @@ class _SettingsPageState extends State<SettingsPage> {
             label: 'Theme',
             control: ConsoleSegmented<String>(options: const [('dark', 'Dark'), ('light', 'Light')], value: s.theme, onChanged: app.setTheme),
           ),
-          if (!isTv) const SizedBox(height: Space.space4),
+          if (!isTv && !isTouch) const SizedBox(height: Space.space4),
           ..._choice(
             label: 'Surfaces',
             help: isTv ? 'Flat is lighter on TVs with little memory.' : 'Flat is lighter on older graphics cards.',
             control: ConsoleSegmented<bool>(options: const [(true, 'Frosted Glass'), (false, 'Flat')], value: s.glass, onChanged: app.setGlass),
           ),
           if (trailersSupported) ...[
-            if (!isTv) const SizedBox(height: Space.space4),
+            if (!isTv && !isTouch) const SizedBox(height: Space.space4),
             ..._choice(
               label: 'Home Trailers',
               help: homeTrailersSupported
@@ -1339,7 +1528,9 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
   ];
 
-  List<Widget> _advanced(AppState app, ConsoleColors c, PlaybackPrefs p) => [
+  List<Widget> _advanced(AppState app, ConsoleColors c, PlaybackPrefs p) => [..._advancedOnly(app, c, p), ..._about(c)];
+
+  List<Widget> _advancedOnly(AppState app, ConsoleColors c, PlaybackPrefs p) => [
     // A store build, or a Mac or iPhone, is updated by its store (and a Samsung TV installs
     // nothing else).
     if (selfUpdates) UpdatesPanel(updater: app.updater, start: widget.update),
@@ -1453,6 +1644,10 @@ class _SettingsPageState extends State<SettingsPage> {
           ],
         ),
       ),
+  ];
+
+  /// The licenses, the privacy policy and the version.
+  List<Widget> _about(ConsoleColors c) => [
     ConsolePanel(
       title: 'About',
       child: Column(
@@ -1501,6 +1696,264 @@ enum _Tab {
   final String label;
 }
 
+/// Settings' sections on a phone or tablet, in the groups the list shows them in.
+enum _Section {
+  plex('Plex', 'Account', LucideIcons.server, ''),
+  addons('Add-ons', 'Account', LucideIcons.blocks, ''),
+  tracking('Tracking', 'Account', LucideIcons.listChecks, 'Trakt and AniList'),
+  playback('Playback', 'Watching', LucideIcons.play, 'Quality, skipping, Up Next'),
+  audio('Audio & Subtitles', 'Watching', LucideIcons.captions, 'Languages, subtitle style, sound'),
+  video('Video', 'Watching', LucideIcons.monitor, 'Decoding, picture size'),
+  appearance('Appearance', 'App', LucideIcons.palette, 'Theme, trailers, spoilers'),
+  notifications('Notifications', 'App', LucideIcons.bell, 'When a request is ready'),
+  advanced('Advanced', 'App', LucideIcons.slidersHorizontal, 'Updates, mpv, image cache'),
+  about('About', 'App', LucideIcons.info, 'Licenses, privacy policy');
+
+  const _Section(this.label, this.group, this.icon, this.contents);
+  final String label;
+  final String group;
+  final IconData icon;
+
+  /// What's in it, for the list.
+  final String contents;
+}
+
+/// A section's line in the list: its icon, name, how it's set (or what's in it) and a chevron.
+class _SectionLine extends StatelessWidget {
+  const _SectionLine({required this.section, required this.summary, required this.onTap, this.selected = false, this.divider = true});
+  final _Section section;
+  final String summary;
+  final bool selected;
+  final bool divider;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Focusable(
+      onTap: onTap,
+      semanticLabel: section.label,
+      builder: (context, hover, focus) => Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: Space.space4, vertical: Space.space2),
+        decoration: BoxDecoration(
+          color: selected || focus ? c.surface300 : (hover ? c.surface200 : Colors.transparent),
+          border: divider ? Border(bottom: BorderSide(color: c.border100)) : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: selected ? c.primary : c.surface300, borderRadius: BorderRadius.circular(9)),
+              child: Icon(section.icon, size: 18, color: selected ? Colors.white : c.text100),
+            ),
+            const SizedBox(width: Space.space3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(section.label, style: ConsoleText.bodyStrong.copyWith(color: c.text100)),
+                  if (summary.isNotEmpty) Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: ConsoleText.caption.copyWith(color: c.text300)),
+                ],
+              ),
+            ),
+            // A tablet shows the section beside the list: nothing to drill into.
+            if (ConsoleDensity.compactOf(context)) ...[const SizedBox(width: Space.space2), Icon(LucideIcons.chevronRight, size: 18, color: c.text300)],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The top of an open section on a phone: a back arrow to the list and the section's name.
+class _SectionTop extends StatelessWidget {
+  const _SectionTop({required this.title, required this.onBack});
+  final String title;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Focusable(
+          key: const ValueKey('settings-back'),
+          onTap: onBack,
+          semanticLabel: 'Back to Settings',
+          builder: (context, hover, focus) => Container(
+            height: 40,
+            padding: const EdgeInsets.only(right: Space.space3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.chevronLeft, size: 22, color: c.primary),
+                Text('Settings', style: ConsoleText.body.copyWith(fontSize: 16, color: c.primary)),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: Space.space1),
+          child: Text(title, style: ConsoleText.display.copyWith(fontSize: 30, fontWeight: FontWeight.w800, color: c.text100)),
+        ),
+      ],
+    );
+  }
+}
+
+/// A setting on a phone or tablet. Its name has the width of the row, less a switch or a
+/// short value, and its help runs underneath across the whole row. A dropdown or a
+/// segmented control shows its choice with a chevron and lists the choices in a sheet from
+/// the bottom of the screen ([pickChoiceSheet]); a button sits under the help.
+class TouchSettingRow extends StatelessWidget {
+  const TouchSettingRow({super.key, required this.label, required this.control, this.help, this.last = false});
+  final String label;
+  final String? help;
+  final Widget control;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final ctl = control;
+    final width = MediaQuery.sizeOf(context).width;
+    Widget? trailing;
+    Widget? below;
+    VoidCallback? tap;
+    void choice(List<String> labels, int selected, void Function(int) pick) {
+      tap = () async {
+        final i = await pickChoiceSheet(context, title: label, options: labels, selected: selected);
+        if (i != null && i != selected) pick(i);
+      };
+      trailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * 0.38),
+            child: Text(selected < 0 ? '' : labels[selected], maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: ConsoleText.body.copyWith(color: c.text200)),
+          ),
+          const SizedBox(width: Space.space1),
+          Icon(LucideIcons.chevronRight, size: 16, color: c.text300),
+        ],
+      );
+    }
+
+    if (ctl is ConsoleSwitch) {
+      final change = ctl.onChanged;
+      tap = change == null ? null : () => change(!ctl.value);
+      trailing = ExcludeFocus(child: IgnorePointer(child: ctl));
+    } else if (ctl is ConsoleDropdown) {
+      choice(ctl.labels, ctl.selected, ctl.pick);
+    } else if (ctl is ConsoleSegmented) {
+      choice(ctl.labels, ctl.selected, ctl.pick);
+    } else {
+      below = ctl;
+    }
+    final row = Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(vertical: Space.space3),
+      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: c.border100))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(label, style: ConsoleText.bodyStrong.copyWith(color: c.text100))),
+              if (trailing != null) ...[const SizedBox(width: Space.space3), trailing!],
+            ],
+          ),
+          if (help != null) ...[const SizedBox(height: 2), Text(help!, style: ConsoleText.caption.copyWith(color: c.text300))],
+          if (below != null) ...[const SizedBox(height: Space.space2), Align(alignment: Alignment.centerLeft, child: below)],
+        ],
+      ),
+    );
+    final t = tap;
+    if (below != null) return row;
+    if (t == null) return Opacity(opacity: 0.5, child: row);
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: t, child: row),
+    );
+  }
+}
+
+/// A phone's or tablet's list of choices for one setting, in a sheet from the bottom with
+/// [selected] ticked. The option's place, or null when it was closed.
+Future<int?> pickChoiceSheet(BuildContext context, {required String title, required List<String> options, required int selected}) => showModalBottomSheet<int>(
+  context: context,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  backgroundColor: Colors.transparent,
+  barrierColor: Colors.black.withValues(alpha: 0.5),
+  builder: (context) {
+    final c = context.c;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75, maxWidth: 560),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.surface100,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border(top: BorderSide(color: c.border200)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: Space.space2),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: c.border200, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Space.space5, Space.space3, Space.space5, Space.space2),
+              child: Text(title, style: ConsoleText.titleLg.copyWith(color: c.text100)),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(Space.space3, 0, Space.space3, Space.space3 + bottom),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, o) in options.indexed)
+                      Focusable(
+                        semanticLabel: o,
+                        onTap: () => Navigator.pop(context, i),
+                        builder: (context, hover, focus) => Container(
+                          constraints: const BoxConstraints(minHeight: 52),
+                          padding: const EdgeInsets.symmetric(horizontal: Space.space3, vertical: Space.space2),
+                          decoration: BoxDecoration(color: i == selected ? c.surface300 : (focus || hover ? c.surface200 : Colors.transparent), borderRadius: BorderRadius.circular(Radii.radiusMd)),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(o, style: ConsoleText.body.copyWith(fontSize: 16, color: i == selected ? c.text100 : c.text200, fontWeight: i == selected ? FontWeight.w600 : FontWeight.w400)),
+                              ),
+                              if (i == selected) Icon(LucideIcons.check, size: 20, color: c.primary),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  },
+);
+
 /// A setting: name and help on the left, its control on the right.
 /// A caution in the warning colour that wraps onto as many lines as it needs.
 class _Warning extends StatelessWidget {
@@ -1533,6 +1986,7 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     if (isTv) return TvSettingRow(label: label, help: help, control: control);
+    if (isTouch) return TouchSettingRow(label: label, help: help, control: control, last: last);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: Space.space3),
       decoration: BoxDecoration(
