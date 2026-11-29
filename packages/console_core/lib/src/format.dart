@@ -99,9 +99,12 @@ const _cp1252 = {
 final _latinMojibake = RegExp('[\u00C2-\u00F4][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]');
 
 // Han, kana or Hangul next to a plain "?": what's left when UTF-8 is read as GBK, Big5 or
-// Shift-JIS and the bytes that don't fit become "?" ("第 01 章" shows as "绗?01 绔?").
-// Text written in those scripts uses the full-width "？".
-final _cjkQuestion = RegExp(r'[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]\?|\?[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]');
+// Shift-JIS and the bytes that don't fit become "?" ("第 01 章" shows as "绗?01 绔?"). One
+// "?" after a word is ordinary ("なぜ?", "누구?"), so it takes two of them, or one inside a
+// word.
+const _cjk = r'[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]';
+final _cjkQuestion = RegExp('$_cjk\\?|\\?$_cjk');
+final _cjkQuestionInside = RegExp('$_cjk\\?$_cjk');
 
 // The replacement character, and the private-use area (where GBK's unassigned codes land).
 final _broken = RegExp(r'[\uFFFD\uE000-\uF8FF]');
@@ -114,7 +117,7 @@ String readableTag(String? s, {int max = 80}) {
   if (s == null) return '';
   var t = s;
   if (_latinMojibake.hasMatch(t)) t = _undoLatinMojibake(t) ?? t;
-  if (_broken.hasMatch(t) || _cjkQuestion.hasMatch(t)) return '';
+  if (_broken.hasMatch(t) || _cjkQuestion.allMatches(t).length >= 2 || _cjkQuestionInside.hasMatch(t)) return '';
   return cleanLabel(t, max: max);
 }
 

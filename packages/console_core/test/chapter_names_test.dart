@@ -8,7 +8,7 @@ PlexChapter chapter(Object? tag, {int? index = 1}) => PlexChapter.fromJson({'tag
 void main() {
   group('readableTag', () {
     test('plain names in any script stay as they are', () {
-      for (final s in ['Chapter 1', 'Opening Credits', 'Fletcher’s Band', 'Café', '第 01 章', '第1章 はじめに', '1장', 'Глава 3', 'What now？', 'Who? Me?']) {
+      for (final s in ['Chapter 1', 'Opening Credits', 'Fletcher’s Band', 'Café', '第 01 章', '第1章 はじめに', '1장', 'Глава 3', 'What now？', 'Who? Me?', 'なぜか?', '누구?', 'なぜ? 本当に', 'Part 2: 誰?']) {
         expect(readableTag(s), s, reason: s);
       }
     });
@@ -16,6 +16,7 @@ void main() {
     test('UTF-8 read as GBK, with lost bytes turned into "?", is past saving', () {
       expect(readableTag('绗?01 绔?'), '');
       expect(readableTag('绗?1绔?'), '');
+      expect(readableTag('绗?竴'), '', reason: 'a "?" inside a word');
     });
 
     test('the replacement character and private-use codes are past saving', () {
