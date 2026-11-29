@@ -1,0 +1,27 @@
+# media_kit_libs_windows_video 1.0.11, Liquiflux copy
+
+Upstream: https://pub.dev/packages/media_kit_libs_windows_video 1.0.11 (MIT, see LICENSE). Used
+through `dependency_overrides` in app/pubspec.yaml. Only `windows/CMakeLists.txt` differs, and only
+in where libmpv comes from:
+
+- Upstream downloads media_kit's libmpv-win32-video-build of 2023-09-24. Its FFmpeg has no Dolby
+  TrueHD or MLP decoder and no spdif muxer, so TrueHD played silently and Passthrough did nothing
+  (issues #75 and #79).
+- This copy downloads `LIBMPV` from the `LIBMPV_TAG` release of our fork
+  forgeadmin/libmpv-win32-video-cmake (branch `liquiflux`): media_kit's 2024-10-21 recipe with
+  sources pinned to that date and five FFmpeg flags added (`--enable-decoder=truehd,mlp`,
+  `--enable-parser=mlp`, `--enable-demuxer=mlp`, `--enable-muxer=spdif`). Still LGPL, no GPL or
+  nonfree parts. See LIQUIFLUX.md in that repository.
+- The release is looked up on `LIQUIFLUX_LIBMPV_WINDOWS_URL` if set, else on the Forgejo server
+  the build runs on (`FORGEJO_URL`, or `GITHUB_SERVER_URL` inside Forgejo Actions), else on the
+  GitHub copy of the fork.
+- It extracts into `libmpv-<tag>` instead of `libmpv`, so a build folder that still holds
+  upstream's extraction picks up the new DLL.
+
+- While the Forgejo repository is private, `FORGEJO_TOKEN` from the environment is sent with the
+  download, only to the Forgejo server.
+
+ANGLE and the plugin code are upstream's, unchanged.
+
+To update: build a new release of the fork, then change `LIBMPV_TAG`, `LIBMPV` and `LIBMPV_MD5`,
+and re-read app/lib/ui/player/decoders.dart.

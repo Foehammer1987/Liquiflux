@@ -1324,9 +1324,11 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Row(
+            // media_kit's libmpv for the Mac, iPhone and iPad is built without muxers, so it
+            // can't wrap Dolby and DTS for a receiver (no spdif muxer, issue #79).
+            if (!isApple) _Row(
               label: 'Passthrough',
-              help: 'Sends Dolby and DTS untouched to an AV receiver or soundbar over HDMI or optical. Leave off for speakers and headphones.',
+              help: 'Sends Dolby (TrueHD and Atmos too) and DTS untouched to an AV receiver or soundbar. TrueHD and DTS-HD need HDMI; optical carries only Dolby Digital and DTS. Leave off for speakers and headphones.',
               control: ConsoleSwitch(
                 value: p.passthrough,
                 onChanged: (v) => _set(app, p.copyWith(passthrough: v)),

@@ -1,7 +1,7 @@
 name: console_app
 description: "Liquiflux, a Plex client with Seerr requests built in."
 publish_to: none
-version: 1.1.26+103
+version: 1.1.27+104
 
 environment:
   sdk: ^3.8.0
@@ -13,8 +13,9 @@ dependencies:
     path: ../packages/console_core
   console_ui:
     path: ../packages/console_ui
-  # Bumping these can change the libmpv they download, whose decoder list is written out in
-  # lib/ui/player/decoders.dart (PlayerDecoders.mediaKit / apple): re-read it after a bump.
+  # The libmpv these use comes from our copies of media_kit_libs_* (dependency_overrides below);
+  # its decoder list is written out in lib/ui/player/decoders.dart (PlayerDecoders.mediaKit /
+  # apple): re-read it after a bump.
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
@@ -54,9 +55,20 @@ dependencies:
     path: ../packages/liquiflux_tvos
 # Our copy of media_kit_video 2.0.1 with the Windows picture handed to Flutter without
 # tearing (see packages/media_kit_video/LIQUIFLUX.md). Android and the rest are unchanged.
+# Our copies of media_kit_libs_*_video (issue #79, see each LIQUIFLUX.md): Windows and Android
+# download our own libmpv builds, with FFmpeg's TrueHD/MLP decoders and spdif muxer; the Mac,
+# iPhone and iPad take media_kit's "full" libmpv instead of its default one.
 dependency_overrides:
   media_kit_video:
     path: ../packages/media_kit_video
+  media_kit_libs_android_video:
+    path: ../packages/media_kit_libs_android_video
+  media_kit_libs_windows_video:
+    path: ../packages/media_kit_libs_windows_video
+  media_kit_libs_macos_video:
+    path: ../packages/media_kit_libs_macos_video
+  media_kit_libs_ios_video:
+    path: ../packages/media_kit_libs_ios_video
 dev_dependencies:
   flutter_test:
     sdk: flutter

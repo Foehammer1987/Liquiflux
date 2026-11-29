@@ -1175,6 +1175,25 @@ class PlayerSession extends ChangeNotifier {
     }
   }
 
+  /// The audio output last set with [_setAudioOutput]; null until then (media_kit's own).
+  String? _ao;
+
+  /// Switches mpv's audio output on Android: `audiotrack` for Passthrough, which sends Dolby
+  /// and DTS as IEC 61937 through Android's AudioTrack to HDMI, and back to `opensles`,
+  /// the one media_kit starts mpv with, which only takes PCM. mpv only picks the new one up
+  /// on `ao-reload`, so that follows a change (and nothing happens while it stays the same).
+  Future<void> _setAudioOutput(String ao) async {
+    final before = _ao ?? 'opensles';
+    _ao = ao;
+    if (before == ao) return;
+    await _set('ao', ao);
+    try {
+      await _native?.command(['ao-reload']);
+    } catch (e) {
+      debugPrint('mpv ao-reload: $e');
+    }
+  }
+
   /// Applies the saved audio, video and advanced options to mpv.
   Future<void> applyMpvPrefs() async {
     final p = prefs;
@@ -1186,11 +1205,14 @@ class PlayerSession extends ChangeNotifier {
     // mpv keeps as much already-played video as it reads ahead; at 4K bitrates that is a lot
     // of memory a low-memory TV doesn't have, for little more than instant short skips back.
     if (isLowMemoryTv) await _set('demuxer-max-back-bytes', '${8 * 1024 * 1024}');
-    // media_kit's libmpv on Windows and Android has no FFmpeg spdif muxer (checked in 1.1.26,
-    // issue #75), so mpv there falls back to decoding and nothing reaches a receiver as it is;
-    // TrueHD, which it can't decode, never passes through either ([PlayerDecoders.mediaKit]).
+    // Passthrough: mpv wraps these as IEC 61937 with FFmpeg's spdif muxer and the receiver
+    // decodes them. Our libmpv builds for Windows and Android carry that muxer and the TrueHD
+    // decoder since 1.1.27 (issue #79; media_kit's own had neither). Android needs the
+    // AudioTrack output for it (_setAudioOutput). The Mac's and iPhone's libmpv has no muxers,
+    // so Settings doesn't offer Passthrough there.
     await _set('audio-spdif', p.passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', p.passthrough ? 'yes' : 'no');
+    if (Platform.isAndroid) await _setAudioOutput(p.passthrough ? 'audiotrack' : 'opensles');
     await _set('audio-channels', switch (p.audioChannels) {
       'stereo' => 'stereo',
       '5.1' => '5.1,stereo',

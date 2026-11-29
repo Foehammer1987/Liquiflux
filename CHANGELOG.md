@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.27
+
+Dolby TrueHD on the device everywhere, and Passthrough that works on Windows and Android (issue #79).
+
+- **TrueHD and MLP now decode on the device on Windows, Android phones, tablets and TVs (the 2019 Shield too), the Mac, iPhone and iPad.** A title with only a TrueHD track plays as it is, with nothing converted by Plex. On Windows and Android the player uses our own builds of media_kit's libmpv: the same recipes and sources as before (Android v1.1.7; Windows media_kit's 2024-10-21 build, sources held at that date), with FFmpeg's TrueHD and MLP decoders and its spdif muxer added. The Mac, iPhone and iPad use media_kit's "full" libmpv, which has every FFmpeg decoder, so RealAudio Cook and VC-1 play as they are there too. All still LGPL.
+- **Passthrough works on Windows and Android.** Before, those builds had no way to wrap Dolby and DTS for a receiver, so mpv quietly decoded them instead. Now AC3, E-AC3 (with Atmos), DTS, DTS-HD MA and TrueHD (with Atmos) go to the receiver untouched. On Android, Passthrough switches the player to Android's AudioTrack output, which is what can send them over HDMI. TrueHD and DTS-HD need HDMI; optical carries only Dolby Digital and DTS. The switch is gone on the Mac, iPhone and iPad, whose player can't wrap sound for a receiver (it never could; it used to decode quietly instead).
+- The Apple TV is unchanged: its player already decoded TrueHD, and Atmos and DTS:X height channels stay off there.
+- Linux uses the system's mpv, unchanged. Samsung TVs are unchanged.
+- Version 1.1.27+104 (Samsung packages 1.1.2700, 1.1.2701, 1.1.2702).
+
 ## 1.1.26
 
 Dolby TrueHD sound on Windows and Android (issue #75).

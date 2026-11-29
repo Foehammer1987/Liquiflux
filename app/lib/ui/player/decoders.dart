@@ -6,10 +6,10 @@ import '../../platform.dart';
 /// decode goes through Plex instead: sound alone is converted with the picture sent as it is
 /// (PlayerSession.soundNeedsServer), a picture it can't decode is converted whole.
 ///
-/// Null means "whatever mpv's FFmpeg decodes", which on Linux (the system's libmpv) is every
-/// codec Plex serves. media_kit's own libmpv on Windows, Android, Mac, iPhone and iPad is
-/// built with a list of decoders instead ([mediaKit], [apple]). Samsung TVs have their own
-/// rules (PlayerSession.directNeedsServer).
+/// Null means "whatever mpv's FFmpeg decodes", which on Linux (the system's libmpv) and on a
+/// Mac, iPhone or iPad (media_kit's "full" libmpv, [apple]) is every codec Plex serves. Our
+/// own libmpv builds on Windows and Android are built with a list of decoders instead
+/// ([mediaKit]). Samsung TVs have their own rules (PlayerSession.directNeedsServer).
 class PlayerDecoders {
   const PlayerDecoders({this.audio, this.video, this.audioFamilies = const {}, this.videoFamilies = const {}});
 
@@ -35,36 +35,28 @@ class PlayerDecoders {
     return exact.contains(c) || families.any(c.startsWith);
   }
 
-  /// Mac, iPhone, iPad: media_kit's libmpv-darwin-build, whose FFmpeg is built with a list
-  /// of decoders (read from Avcodec.framework's configure line in the Mac and iOS builds of
-  /// media_kit_libs 1.1.x, the same for both). Not in it: Dolby TrueHD and MLP (common on 4K
-  /// films), RealAudio Cook, and VC-1 video.
-  static const apple = PlayerDecoders(
-    // --enable-decoder=ac3, eac3, dca (DTS and DTS-HD), flac, alac, als, ape, opus, vorbis,
-    // wavpack, tta, tak, shorten, ralf; and the aac*, mp1*/mp2*/mp3*, pcm*, wma*, atrac*,
-    // dsd*, gsm*, mpc*, ra* families.
-    audio: {
-      'aac', 'ac3', 'eac3', 'dca', 'dca-ma', 'dts', 'dts-hd', 'flac', 'alac', 'als', 'ape', 'opus', 'vorbis', 'wavpack', 'tta', 'tak', 'shorten', 'ralf', //
-      'mp1', 'mp2', 'mp3', 'pcm',
-    },
-    audioFamilies: {'aac', 'mp1', 'mp2', 'mp3', 'pcm', 'wma', 'atrac', 'dsd', 'gsm', 'mpc', 'ra_'},
-    // --enable-decoder=h264, hevc, av1 (and libdav1d), mpeg1video, mpeg2video, mpeg4,
-    // msmpeg4v1-3, h263, flv, vp6, vp8, vp9, wmv1-3, theora, mjpeg.
-    video: {'h264', 'hevc', 'av1', 'mpeg1video', 'mpeg2video', 'mpeg4', 'msmpeg4v1', 'msmpeg4v2', 'msmpeg4v3', 'msmpeg4', 'h263', 'flv', 'flv1', 'vp8', 'vp9', 'wmv1', 'wmv2', 'wmv3', 'theora', 'mjpeg'},
-    videoFamilies: {'vp6'},
-  );
+  /// Mac, iPhone, iPad: media_kit's libmpv-darwin-build in its "full" flavor (since 1.1.27,
+  /// MPV_XCFRAMEWORKS_FLAVOR=full in packages/media_kit_libs_macos_video and _ios_video),
+  /// whose FFmpeg is configured with `--enable-decoders`: every decoder, TrueHD, MLP, Cook
+  /// and VC-1 included. Up to 1.1.26 the "default" flavor had a list without TrueHD, MLP,
+  /// Cook or VC-1. Still LGPL, the same as before. It has no muxers at all (`--disable-all`,
+  /// demuxers only), so no spdif muxer and no Passthrough there.
+  static const apple = all;
 
-  /// Windows and Android: media_kit's libmpv-win32-video-build (2023-09-24, from
-  /// media_kit_libs_windows_video 1.0.11) and libmpv-android-video-build (v1.1.7, from
-  /// media_kit_libs_android_video 1.3.8). Both FFmpegs are configured with `--disable-decoders`
-  /// and the same list as [apple] (read from the configure line inside libmpv-2.dll and
-  /// libmpv.so, and from libmpv.so's decoder symbols). So no Dolby TrueHD or MLP there either:
-  /// a TrueHD track sent as it is played silently on Windows and a Galaxy S25 (issue #75).
-  /// Unlike [apple], VC-1 is in: FFmpeg builds it for WMV3 (ff_vc1_decoder is in libmpv.so).
+  /// Windows and Android: our own builds of media_kit's libmpv recipes (since 1.1.27, issue
+  /// #79): forgeadmin/libmpv-win32-video-cmake (media_kit's 2024-10-21 recipe, through
+  /// packages/media_kit_libs_windows_video) and forgeadmin/libmpv-android-video-build (v1.1.7,
+  /// through packages/media_kit_libs_android_video). Both FFmpegs are configured with
+  /// `--disable-decoders` and a list: media_kit's (ac3, eac3, dca, flac, alac, opus, vorbis,
+  /// wavpack, tta, tak, shorten, ralf; the aac*, mp1-3*, pcm*, wma*, atrac*, dsd*, gsm*, mpc*,
+  /// ra* families) plus Dolby TrueHD and MLP, which we add along with the spdif muxer for
+  /// Passthrough. Up to 1.1.26 media_kit's own builds lacked TrueHD and MLP, so a TrueHD
+  /// track sent as it is played silently on Windows and a Galaxy S25 (issue #75). Not in it:
+  /// RealAudio Cook. VC-1 is in: FFmpeg builds it for WMV3 (ff_vc1_decoder is in libmpv.so).
   static const mediaKit = PlayerDecoders(
     audio: {
       'aac', 'ac3', 'eac3', 'dca', 'dca-ma', 'dts', 'dts-hd', 'flac', 'alac', 'als', 'ape', 'opus', 'vorbis', 'wavpack', 'tta', 'tak', 'shorten', 'ralf', //
-      'mp1', 'mp2', 'mp3', 'pcm',
+      'mp1', 'mp2', 'mp3', 'pcm', 'truehd', 'mlp',
     },
     audioFamilies: {'aac', 'mp1', 'mp2', 'mp3', 'pcm', 'wma', 'atrac', 'dsd', 'gsm', 'mpc', 'ra_'},
     video: {'h264', 'hevc', 'av1', 'vc1', 'mpeg1video', 'mpeg2video', 'mpeg4', 'msmpeg4v1', 'msmpeg4v2', 'msmpeg4v3', 'msmpeg4', 'h263', 'flv', 'flv1', 'vp8', 'vp9', 'wmv1', 'wmv2', 'wmv3', 'theora', 'mjpeg'},
@@ -72,7 +64,8 @@ class PlayerDecoders {
   );
 
   /// This platform's player: [apple] on a Mac, iPhone or iPad, [mediaKit] on Windows and
-  /// Android (mpv on all of them), [all] on Linux and for players that aren't mpv.
+  /// Android (mpv on all of them), [all] on Linux and for players that aren't mpv. ([apple]
+  /// is [all] now; it stays its own name so the next libmpv change has one place to go.)
   static PlayerDecoders forPlatform({required bool apple, bool mediaKit = false}) => apple ? PlayerDecoders.apple : (mediaKit ? PlayerDecoders.mediaKit : PlayerDecoders.all);
 
   static final current = forPlatform(apple: isApple && playerIsMpv, mediaKit: playerIsMpv && (Platform.isWindows || Platform.isAndroid));

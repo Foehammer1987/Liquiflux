@@ -95,30 +95,25 @@ void main() {
     PlexStream v(String codec) => PlexStream(streamType: 1, codec: codec);
     const apple = PlayerDecoders.apple;
 
-    test('Apple: TrueHD and MLP sound, and VC-1 pictures, which its FFmpeg lacks', () {
-      for (final c in ['truehd', 'TrueHD', 'mlp', 'cook']) {
-        expect(PlayerSession.decodersNeedServer(apple, audio: a(c), video: v('hevc')), isTrue, reason: c);
-      }
-      expect(PlayerSession.decodersNeedServer(apple, audio: a('eac3'), video: v('vc1')), isTrue);
-    });
-
-    test('Apple: what its FFmpeg decodes plays directly', () {
-      for (final c in ['aac', 'ac3', 'eac3', 'dca', 'dca-ma', 'flac', 'alac', 'opus', 'vorbis', 'mp3', 'mp2', 'pcm', 'pcm_s24le', 'wmav2', 'wmapro']) {
+    test('Apple: media_kit\'s full libmpv decodes everything, TrueHD and VC-1 included (issue #79)', () {
+      expect(PlayerDecoders.forPlatform(apple: true), same(PlayerDecoders.all));
+      for (final c in ['truehd', 'TrueHD', 'mlp', 'cook', 'aac', 'eac3', 'dca-ma', 'flac', 'pcm_s24le', 'wmapro']) {
         expect(apple.playsAudio(c), isTrue, reason: c);
       }
-      for (final c in ['h264', 'hevc', 'av1', 'mpeg2video', 'mpeg4', 'vp9', 'vp8', 'wmv3', 'msmpeg4v3']) {
+      for (final c in ['h264', 'hevc', 'av1', 'vc1', 'mpeg2video', 'vp9', 'wmv3']) {
         expect(apple.playsVideo(c), isTrue, reason: c);
       }
-      expect(PlayerSession.decodersNeedServer(apple, audio: a('eac3'), video: v('hevc')), isFalse);
+      expect(PlayerSession.decodersNeedServer(apple, audio: a('truehd'), video: v('vc1')), isFalse);
       expect(PlayerSession.decodersNeedServer(apple), isFalse, reason: 'no tracks named');
     });
 
-    test('Windows and Android: media_kit\'s FFmpeg has no TrueHD or MLP either (issue #75)', () {
+    test('Windows and Android: our libmpv decodes TrueHD and MLP, not Cook (issues #75, #79)', () {
       const mk = PlayerDecoders.mediaKit;
       expect(PlayerDecoders.forPlatform(apple: false, mediaKit: true), same(mk));
-      for (final c in ['truehd', 'TrueHD', 'mlp', 'cook']) {
-        expect(PlayerSession.decodersNeedServer(mk, audio: a(c), video: v('hevc')), isTrue, reason: c);
+      for (final c in ['truehd', 'TrueHD', 'mlp']) {
+        expect(PlayerSession.decodersNeedServer(mk, audio: a(c), video: v('hevc')), isFalse, reason: c);
       }
+      expect(PlayerSession.decodersNeedServer(mk, audio: a('cook'), video: v('hevc')), isTrue);
       // DTS, DTS-HD MA and DTS:X (its DTS-HD bed), E-AC3 with Atmos (its 5.1/7.1 bed), FLAC,
       // Opus and every kind of PCM decode there.
       for (final c in ['aac', 'ac3', 'eac3', 'dca', 'dca-ma', 'dts', 'flac', 'alac', 'opus', 'vorbis', 'mp3', 'mp2', 'pcm', 'pcm_s24le', 'pcm_bluray', 'wmapro']) {
@@ -141,7 +136,7 @@ void main() {
       expect(PlayerSession.audioPlaysHere('dca', decoders: PlayerDecoders.all, samsung: true), isFalse);
       expect(PlayerSession.audioPlaysHere('truehd', decoders: PlayerDecoders.all, samsung: true), isFalse);
       expect(PlayerSession.audioPlaysHere('ac3', decoders: PlayerDecoders.all, samsung: true), isTrue);
-      expect(PlayerSession.audioPlaysHere('truehd', decoders: PlayerDecoders.mediaKit), isFalse);
+      expect(PlayerSession.audioPlaysHere('truehd', decoders: PlayerDecoders.mediaKit), isTrue);
       expect(PlayerSession.audioPlaysHere('dca', decoders: PlayerDecoders.mediaKit), isTrue);
     });
   });
