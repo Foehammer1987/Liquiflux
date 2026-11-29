@@ -3,7 +3,7 @@
 // A server can send anything: a wrong type, a huge or negative number, or none at all.
 // These helpers turn what doesn't fit into null rather than throwing.
 
-import '../format.dart' show cleanLabel;
+import '../format.dart' show cleanLabel, readableTag;
 
 int? _int(dynamic v) => v is int ? v : (v is num && v.isFinite ? v.toInt() : (v is String ? int.tryParse(v.trim()) : null));
 double? _dbl(dynamic v) {
@@ -153,12 +153,19 @@ class PlexMarker {
 class PlexChapter {
   PlexChapter({required this.title, required this.startMs, required this.endMs, this.thumb, this.index});
   factory PlexChapter.fromJson(Map<String, dynamic> j) =>
-      PlexChapter(title: '${j['tag'] ?? ''}', startMs: _pos(j['startTimeOffset']) ?? 0, endMs: _pos(j['endTimeOffset']) ?? 0, thumb: _str(j['thumb']), index: _int(j['index']));
+      PlexChapter(title: readableTag(_str(j['tag'])), startMs: _pos(j['startTimeOffset']) ?? 0, endMs: _pos(j['endTimeOffset']) ?? 0, thumb: _str(j['thumb']), index: _int(j['index']));
+
+  /// The chapter's name from the file's tags, or '' when it has none or it can't be read
+  /// (see [readableTag]).
   final String title;
   final int startMs;
   final int endMs;
   final String? thumb;
   final int? index;
+
+  /// What to call the chapter on screen: its [title], else "Chapter N" when the server
+  /// numbered it, else ''.
+  String get label => title.isNotEmpty ? title : (index != null ? 'Chapter $index' : '');
 }
 
 class PlexPart {

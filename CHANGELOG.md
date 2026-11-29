@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.25
+
+Chapter names that can't be read show as "Chapter N".
+
+- **Garbled chapter names are gone from the player.** Some files carry chapter names that were saved in one character set and read in another before they reached Plex. Whiplash showed "绗?01 绔?" in the player bar, which was "第 01 章" (Chapter 01) with bytes lost on the way. Names like that now show as "Chapter 1", "Chapter 2" and so on, in the player bar, the scrubber's tip and the Chapters list. Names that were only mangled the Western way ("CafÃ©") are put right ("Café").
+- Chapters with no name at all also show "Chapter N" in the player bar now, the same as the Chapters list.
+- For developers: `readableTag` in `packages/console_core/lib/src/format.dart` and `PlexChapter.label`, covered by `packages/console_core/test/chapter_names_test.dart`.
+- Version 1.1.25+102 (Samsung packages 1.1.2500, 1.1.2501, 1.1.2502).
+
 ## 1.1.24
 
 TV focus fixes from the remote walk-through on the Shield (#68). They're on the shared TV path, so they apply on Android TV, Apple TV and Samsung alike.

@@ -1525,7 +1525,7 @@ class _BottomBar extends StatelessWidget {
                   final sleep = s.sleep.left;
                   return Text(
                     [
-                      if (chapter != null && chapter.title.isNotEmpty) chapter.title,
+                      if (chapter != null && chapter.label.isNotEmpty) chapter.label,
                       'Ends at ${TimeOfDay.fromDateTime(ends).format(context)}',
                       if (sleep != null) 'Sleep in ${clock(sleep)}',
                       if (s.sleep.titles != null) s.sleep.titles == 1 ? 'Sleep after this' : 'Sleep after ${s.sleep.titles}',

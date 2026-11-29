@@ -821,7 +821,7 @@ class _ChapterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Focusable(
     onTap: onTap,
-    semanticLabel: chapter.title,
+    semanticLabel: chapter.label.isEmpty ? 'Chapter' : chapter.label,
     builder: (context, hover, focus) => AnimatedContainer(
       duration: const Duration(milliseconds: 120),
       margin: const EdgeInsets.only(bottom: Space.space1),
@@ -858,7 +858,7 @@ class _ChapterRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  chapter.title.isEmpty ? 'Chapter ${chapter.index ?? ''}' : chapter.title,
+                  chapter.label.isEmpty ? 'Chapter' : chapter.label,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: ConsoleText.body.copyWith(color: Colors.white, fontWeight: on ? FontWeight.w600 : FontWeight.w400),

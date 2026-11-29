@@ -183,7 +183,7 @@ class _SeekBarState extends State<SeekBar> {
                                       width: 160,
                                       child: Center(
                                         heightFactor: 1,
-                                        child: _Tip(time: _at(tip), chapter: _chapterAt(_at(tip))?.title, color: widget.color),
+                                        child: _Tip(time: _at(tip), chapter: _chapterAt(_at(tip))?.label, color: widget.color),
                                       ),
                                     ),
                                   ),
