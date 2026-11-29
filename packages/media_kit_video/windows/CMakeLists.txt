@@ -14,7 +14,12 @@ set(PLUGIN_NAME "media_kit_video_plugin")
 
 # This is shipped as part of package:media_kit_libs_*** package(s).
 # Must be built before this target.
-set(LIBMPV_SRC "${CMAKE_BINARY_DIR}/libmpv")
+# Our media_kit_libs_windows_video extracts libmpv into a tagged folder (issue #79).
+if(DEFINED LIQUIFLUX_LIBMPV_SRC)
+  set(LIBMPV_SRC "${LIQUIFLUX_LIBMPV_SRC}")
+else()
+  set(LIBMPV_SRC "${CMAKE_BINARY_DIR}/libmpv")
+endif()
 set(ANGLE_SRC "${CMAKE_BINARY_DIR}/ANGLE")
 
 # Deal with MSVC incompatiblity

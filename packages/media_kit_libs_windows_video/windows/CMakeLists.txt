@@ -96,6 +96,10 @@ set(LIBMPV_URL "${LIBMPV_BASE}/${LIBMPV}")
 # Download location of the libmpv archive.
 set(LIBMPV_ARCHIVE "${CMAKE_BINARY_DIR}/${LIBMPV}")
 set(LIBMPV_SRC "${CMAKE_BINARY_DIR}/libmpv-${LIBMPV_TAG}")
+# media_kit_video reads this to find the headers and import library (it defaults to
+# upstream's "libmpv" folder). A tagged folder keeps an old build dir from reusing a
+# stale upstream libmpv.
+set(LIQUIFLUX_LIBMPV_SRC "${LIBMPV_SRC}" CACHE INTERNAL "libmpv SDK folder from media_kit_libs_windows_video")
 
 download_and_verify(
   ${LIBMPV_URL}
