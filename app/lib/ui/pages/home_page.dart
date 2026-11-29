@@ -279,6 +279,20 @@ class _HomePageState extends State<HomePage> with RouteAware {
     }
   };
 
+  Size? _steady;
+
+  /// The phone layout's page size without the on-screen keyboard: the keyboard (Search in the
+  /// bottom bar) shrinks the page under it, and the spotlight sized from that squashed onto
+  /// the search box. With the keyboard up the page keeps its size and the keyboard covers it.
+  Size _steadySize(Size now) {
+    // The view's own insets: the Scaffold takes the keyboard out of the page's MediaQuery.
+    final keyboard = View.of(context).viewInsets.bottom > 0;
+    final last = _steady;
+    if (keyboard && last != null && last.width == now.width && last.height > now.height) return last;
+    if (!keyboard) _steady = now;
+    return now;
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -312,12 +326,13 @@ class _HomePageState extends State<HomePage> with RouteAware {
         // peeks in. Held upright with something to continue, short enough that the whole
         // Continue Watching row shows below it without scrolling.
         final compact = ConsoleDensity.compactOf(context);
+        final page = compact ? _steadySize(box.biggest) : box.biggest;
         final heroH = compact
-            ? (box.maxWidth < box.maxHeight
-                      ? min(box.maxWidth * 1.3, (_onDeck?.isNotEmpty ?? false) ? phoneSpotlightHeight(box.biggest, MediaQuery.textScalerOf(context)) : box.maxHeight * 0.78)
-                      : box.maxHeight * 0.86)
+            ? (page.width < page.height
+                      ? min(page.width * 1.3, (_onDeck?.isNotEmpty ?? false) ? phoneSpotlightHeight(page, MediaQuery.textScalerOf(context)) : page.height * 0.78)
+                      : page.height * 0.86)
                   .roundToDouble()
-            : (box.maxHeight * 0.74).clamp(440.0, 820.0).roundToDouble();
+            : (page.height * 0.74).clamp(440.0, 820.0).roundToDouble();
         return SingleChildScrollView(
           controller: _scroll,
           padding: const EdgeInsets.only(bottom: Space.space10),

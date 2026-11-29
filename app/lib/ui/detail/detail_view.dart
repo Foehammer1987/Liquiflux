@@ -179,6 +179,18 @@ class _Hero extends StatelessWidget {
             if (t?.file != null) ('File', Text(t!.file!, style: ConsoleText.data.copyWith(fontSize: 11, color: c.text100))),
           ];
           final factRows = <(String, Widget)>[for (final (k, v) in d.facts) (k, Text(v)), if (d.released != null && d.kind == TitleKind.show) ('First Aired', Text(formatDate(d.released!)))];
+          final scores = d.scores.isEmpty && d.genres.isEmpty
+              ? null
+              : Wrap(
+                  spacing: Space.space2,
+                  runSpacing: Space.space2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final s in d.scores) ScoreChip(s),
+                    if (d.scores.isNotEmpty && d.genres.isNotEmpty) const SizedBox(width: Space.space1),
+                    for (final g in d.genres.take(4)) ConsoleBadge(g),
+                  ],
+                );
           final body = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -189,22 +201,13 @@ class _Hero extends StatelessWidget {
               if (d.subtitle != null) ...[const SizedBox(height: Space.space1), Text(d.subtitle!, style: ConsoleText.titleLg.copyWith(color: c.text100.withValues(alpha: 0.86)))],
               if (d.eyebrow != null) ...[const SizedBox(height: Space.space2), Text(d.eyebrow!, style: ConsoleText.body.copyWith(color: c.text200))],
               if (meta.isNotEmpty) ...[const SizedBox(height: Space.space2), Wrap(spacing: Space.space2, runSpacing: Space.space1, crossAxisAlignment: WrapCrossAlignment.center, children: meta)],
-              if (d.scores.isNotEmpty || d.genres.isNotEmpty) ...[
-                const SizedBox(height: Space.space3),
-                Wrap(
-                  spacing: Space.space2,
-                  runSpacing: Space.space2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (final s in d.scores) ScoreChip(s),
-                    if (d.scores.isNotEmpty && d.genres.isNotEmpty) const SizedBox(width: Space.space1),
-                    for (final g in d.genres.take(4)) ConsoleBadge(g),
-                  ],
-                ),
-              ],
-              const SizedBox(height: Space.space5),
+              // A phone on its side: Play and the other buttons straight under the title, so
+              // they show above the bottom bar without scrolling; scores and genres after them.
+              if (scores != null && !sideways) ...[const SizedBox(height: Space.space3), scores],
+              SizedBox(height: sideways ? Space.space3 : Space.space5),
               Wrap(spacing: Space.space2, runSpacing: Space.space2, crossAxisAlignment: WrapCrossAlignment.center, children: view.actions),
               if (view.status != null) ...[const SizedBox(height: Space.space3), ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: view.status)],
+              if (scores != null && sideways) ...[const SizedBox(height: Space.space4), scores],
               if ((d.tagline ?? '').isNotEmpty) ...[
                 const SizedBox(height: Space.space5),
                 Text(

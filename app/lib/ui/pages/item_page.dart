@@ -230,21 +230,28 @@ class _ItemPageState extends State<ItemPage> {
     ];
 
     final seasonChoices = [for (final s in _seasons) (s.ratingKey, s.index == 0 ? 'Specials' : 'Season ${s.index}')];
+    // A phone: the seasons get a line of their own that scrolls sideways, under the heading
+    // and its count, instead of wrapping the count onto a line by itself.
+    final compact = ConsoleDensity.compactOf(context);
+    ConsoleSegmented<String> seasonPicker() => ConsoleSegmented<String>(options: seasonChoices, value: _seasonKey ?? '', onChanged: _loadSeason);
     final episodes = item.type == 'movie'
         ? null
         : ConsolePanel(
             title: item.type == 'episode' ? 'More Episodes' : 'Episodes',
             meta: _episodes != null ? muted(context, '${_episodes!.length}') : null,
-            trailing: seasonChoices.length > 1 ? ConsoleSegmented<String>(options: seasonChoices, value: _seasonKey ?? '', onChanged: _loadSeason) : null,
+            trailing: seasonChoices.length > 1 && !compact ? seasonPicker() : null,
             child: _episodes == null
                 ? const LoadingNote()
-                : EpisodeList(
-                    episodes: _episodes!,
-                    current: item.type == 'episode' ? item.ratingKey : null,
-                    spoilers: spoilers,
-                    imageUrl: (e) => plex.imageUrl(e.thumb, width: 320, height: 180),
-                    onOpen: (e) => ShellNav.of(context).push(ItemDest(e.ratingKey)),
-                    onPlay: (e) => _play(e.ratingKey, choose: true),
+                : _withSeasons(
+                    compact && seasonChoices.length > 1 ? seasonPicker() : null,
+                    EpisodeList(
+                      episodes: _episodes!,
+                      current: item.type == 'episode' ? item.ratingKey : null,
+                      spoilers: spoilers,
+                      imageUrl: (e) => plex.imageUrl(e.thumb, width: 320, height: 180),
+                      onOpen: (e) => ShellNav.of(context).push(ItemDest(e.ratingKey)),
+                      onPlay: (e) => _play(e.ratingKey, choose: true),
+                    ),
                   ),
           );
 
@@ -284,4 +291,69 @@ class _ItemPageState extends State<ItemPage> {
       ],
     );
   }
+
+  /// [list], and on a phone the season picker above it.
+  static Widget _withSeasons(ConsoleSegmented<String>? seasons, Widget list) => seasons == null
+      ? list
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SeasonStrip(picker: seasons),
+            const SizedBox(height: Space.space3),
+            list,
+          ],
+        );
+}
+
+/// A phone's season picker: one line that scrolls sideways, kept scrolled so the chosen season
+/// shows (a show with many seasons put a later one off the right edge).
+class _SeasonStrip extends StatefulWidget {
+  const _SeasonStrip({required this.picker});
+  final ConsoleSegmented<String> picker;
+
+  @override
+  State<_SeasonStrip> createState() => _SeasonStripState();
+}
+
+class _SeasonStripState extends State<_SeasonStrip> {
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(_SeasonStrip old) {
+    super.didUpdateWidget(old);
+    if (old.picker.value != widget.picker.value || old.picker.options.length != widget.picker.options.length) _reveal();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Centres the chosen season, placed by the share of the labels' length before it (the
+  /// segments are as wide as their labels plus the same padding).
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final p = widget.picker;
+      final i = p.selected;
+      final pos = _scroll.position;
+      if (i < 0 || pos.maxScrollExtent <= 0) return;
+      final weights = [for (final l in p.labels) l.length + 6];
+      final total = weights.fold<int>(0, (a, b) => a + b);
+      final width = pos.maxScrollExtent + pos.viewportDimension;
+      final before = weights.take(i).fold<int>(0, (a, b) => a + b);
+      final centre = (before + weights[i] / 2) / total * width;
+      _scroll.jumpTo((centre - pos.viewportDimension / 2).clamp(0.0, pos.maxScrollExtent));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(controller: _scroll, scrollDirection: Axis.horizontal, child: widget.picker);
 }

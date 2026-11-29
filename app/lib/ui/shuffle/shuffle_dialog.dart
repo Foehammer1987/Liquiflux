@@ -210,7 +210,9 @@ class _ShuffleState extends State<_Shuffle> {
                         _stacked(context, tint, poster, fit)
                       else
                         Padding(
-                          padding: EdgeInsets.all(fit.pad),
+                          // Scrolling, the side runs to the card's bottom edge (the poster keeps
+                          // its margin, being sized for it).
+                          padding: fit.scroll ? EdgeInsets.fromLTRB(fit.pad, fit.pad, fit.pad, 0) : EdgeInsets.all(fit.pad),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -220,7 +222,7 @@ class _ShuffleState extends State<_Shuffle> {
                                 child: fit.scroll
                                     // Too short for everything (a phone on its side): the
                                     // details and filters scroll beside the poster.
-                                    ? SingleChildScrollView(child: _side(context, tint, compact: true))
+                                    ? _FadeBottom(child: SingleChildScrollView(padding: EdgeInsets.only(bottom: fit.pad + Space.space4), child: _side(context, tint, compact: true)))
                                     : _side(context, tint),
                               ),
                             ],
@@ -686,6 +688,20 @@ class _GenreGrid extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+/// A phone on its side: the filters under the pick run past the card's bottom edge, and cut
+/// off square they looked broken rather than scrollable. They fade out there instead.
+class _FadeBottom extends StatelessWidget {
+  const _FadeBottom({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Color(0x00FFFFFF)], stops: [0, 0.88, 1]).createShader(r),
+    child: child,
   );
 }
 

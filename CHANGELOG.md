@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.23
+
+Phone layouts that fit, upright and on its side (found by the Galaxy S25 sweep, issue #67).
+
+- **Episode lists on a phone held upright:** a smaller still with the episode's title (up to two lines) and length beside it, and the synopsis under both at the full width. Before, a 192 px still left titles cut to "2. Diversit…" and synopses one or two words a line. The season picker gets its own line that scrolls sideways, so the episode count stays beside "Episodes" instead of on a line by itself.
+- **Title pages on a phone on its side:** Play and the other buttons sit straight under the title and its year, with scores and genres after them, so they show above the bottom bar without scrolling.
+- **Search on a phone on its side:** with the keyboard up, Home keeps its size and the keyboard covers its lower part, instead of the spotlight squashing into the space left and its title sliding under the search box.
+- **Shuffle Play on a phone on its side:** the filters beside the poster run to the card's bottom edge and fade out there, so "How long have you got" reads as more to scroll to instead of being cut off.
+- **Android phones and tablets open the way they're held:** the activity follows the sensor at launch (fullUser), so the app starts sideways when the phone is, even from an upright-only home screen. A rotation lock is still respected.
+- TV and desktop layouts are unchanged; the golden screenshots are unchanged.
+- Version 1.1.23+100 (Samsung packages 1.1.2300, 1.1.2301, 1.1.2302).
+
 ## 1.1.22
 
 Settings on phones and tablets, laid out for a phone.

@@ -3,7 +3,9 @@
          dart-define LIQUIFLUX_FORM=mobile; tools/build-android.ps1 -Mobile). build.gradle.kts
          uses it in place of src/main/AndroidManifest.xml, so keep the two in step. What differs
          from the TV build:
-         - any orientation (the player turns the picture landscape itself), resizable for split
+         - any orientation (the player turns the picture landscape itself), read from the sensor
+           at launch (fullUser) so a phone held sideways opens sideways even from a launcher that
+           is upright only, unless the user locked rotation; resizable for split
            screen, foldables and Android 16's large-screen rules;
          - picture-in-picture for the player;
          - no leanback launcher or TV banner, and no sleep timer accessibility service (a phone's
@@ -28,6 +30,7 @@
             android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
+            android:screenOrientation="fullUser"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:resizeableActivity="true"
