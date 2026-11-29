@@ -44,10 +44,11 @@ class _EpisodeRow extends StatelessWidget {
     final fx = context.fx;
     final e = episode;
     final aired = DateTime.tryParse(e.originallyAvailableAt ?? '');
-    final meta = [formatDuration(e.duration), if (aired != null) formatDate(aired)].where((s) => s.isNotEmpty).join('  ·  ');
     // A phone: a smaller still with the title and length beside it, and the synopsis under
     // both at the full width, as a 192 px still left the words a sliver of the screen.
     final compact = ConsoleDensity.compactOf(context);
+    // The short date on a phone ("Sep 18, 2004"): the full one wrapped the line in two.
+    final meta = [formatDuration(e.duration), if (aired != null) compact ? formatShortDate(aired) : formatDate(aired)].where((s) => s.isNotEmpty).join(compact ? ' · ' : '  ·  ');
     Widget title(bool hover) => Text(
       spoilers.hideTitle(e) ? spoilers.titleOf(e) : '${e.index ?? ''}. ${e.title}',
       maxLines: compact ? 2 : 1,
