@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app_info.dart';
 import '../../platform.dart';
+import 'audio_output.dart';
 import 'decoders.dart';
 import 'keep_awake.dart';
 import '../../services/channels.dart';
@@ -1176,16 +1177,17 @@ class PlayerSession extends ChangeNotifier {
   }
 
   /// The audio output last set with [_setAudioOutput]; null until then (media_kit's own).
+  /// It can't go stale: a session has one mpv for its whole life ([player] is made once, on
+  /// first use, and let go in [dispose]), and a new session starts with null again.
   String? _ao;
 
-  /// Switches mpv's audio output on Android: `audiotrack` for Passthrough, which sends Dolby
-  /// and DTS as IEC 61937 through Android's AudioTrack to HDMI, and back to `opensles`,
-  /// the one media_kit starts mpv with, which only takes PCM. mpv only picks the new one up
-  /// on `ao-reload`, so that follows a change (and nothing happens while it stays the same).
-  Future<void> _setAudioOutput(String ao) async {
-    final before = _ao ?? 'opensles';
+  /// Switches mpv's audio output on Android for Passthrough ([AndroidAudioOutput]): mpv only
+  /// picks the new one up on `ao-reload`, so that follows a change, and nothing happens while
+  /// it stays the same.
+  Future<void> _setAudioOutput({required bool passthrough}) async {
+    final ao = AndroidAudioOutput.switchTo(passthrough: passthrough, current: _ao);
+    if (ao == null) return;
     _ao = ao;
-    if (before == ao) return;
     await _set('ao', ao);
     try {
       await _native?.command(['ao-reload']);
@@ -1209,10 +1211,12 @@ class PlayerSession extends ChangeNotifier {
     // decodes them. Our libmpv builds for Windows and Android carry that muxer and the TrueHD
     // decoder since 1.1.27 (issue #79; media_kit's own had neither). Android needs the
     // AudioTrack output for it (_setAudioOutput). The Mac's and iPhone's libmpv has no muxers,
-    // so Settings doesn't offer Passthrough there.
-    await _set('audio-spdif', p.passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
-    await _set('audio-exclusive', p.passthrough ? 'yes' : 'no');
-    if (Platform.isAndroid) await _setAudioOutput(p.passthrough ? 'audiotrack' : 'opensles');
+    // so Settings doesn't offer Passthrough there and a value saved before is ignored
+    // ([passthroughOffered]); otherwise it would keep CoreAudio in exclusive mode for nothing.
+    final passthrough = p.passthrough && passthroughOffered;
+    await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
+    await _set('audio-exclusive', passthrough ? 'yes' : 'no');
+    if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
     await _set('audio-channels', switch (p.audioChannels) {
       'stereo' => 'stereo',
       '5.1' => '5.1,stereo',

@@ -56,7 +56,7 @@ task downloadDependencies(type: Exec) {
         }
         outputDir.mkdirs()
 
-        // Download all *.jar dependencies & verify their MD5 checksums.
+        // Download all *.jar dependencies & verify their SHA-256 checksums (Liquiflux: upstream checks MD5).
         // Liquiflux: our own build of libmpv (media_kit's v1.1.7 sources + TrueHD/MLP decoders and the
         // spdif muxer), tag v1.1.7-liquiflux2 of libmpv-android-video-build. See LIQUIFLUX.md for where
         // the jars are downloaded from.
@@ -69,20 +69,20 @@ task downloadDependencies(type: Exec) {
         def libmpvBase = (project.findProperty("liquifluxLibmpvUrl") ?: System.getenv("LIQUIFLUX_LIBMPV_ANDROID_URL") ?:
             (forgejo ? "${forgejo.replaceAll('/+$', '')}/forgeadmin/${libmpvRepo}" : "https://github.com/foehammer1987/${libmpvRepo}")).toString()
         def filesToDownload = [
-            ["url": "${libmpvBase}/default-arm64-v8a.jar", "md5": "6dd161c5be209a9a8b02bc19d32e2e40", "destination": file("$buildDir/${libmpvTag}/default-arm64-v8a.jar")],
-            ["url": "${libmpvBase}/default-armeabi-v7a.jar", "md5": "f6179a6dfa337ed530411379a912a2ea", "destination": file("$buildDir/${libmpvTag}/default-armeabi-v7a.jar")],
-            ["url": "${libmpvBase}/default-x86_64.jar", "md5": "2ffcc9dd9499e16a6e80de4d99c1ce65", "destination": file("$buildDir/${libmpvTag}/default-x86_64.jar")],
-            ["url": "${libmpvBase}/default-x86.jar", "md5": "e2cf06f8c67981840870b78db4514a81", "destination": file("$buildDir/${libmpvTag}/default-x86.jar")]
+            ["url": "${libmpvBase}/default-arm64-v8a.jar", "sha256": "a0bc149f1f619e46487ffbc6268dbf399fb36e43d0172cee618ff66810f5bfa9", "destination": file("$buildDir/${libmpvTag}/default-arm64-v8a.jar")],
+            ["url": "${libmpvBase}/default-armeabi-v7a.jar", "sha256": "784e9d5207d77994178cb212fea8521fa324adde6e497eac090533de15f8dcfb", "destination": file("$buildDir/${libmpvTag}/default-armeabi-v7a.jar")],
+            ["url": "${libmpvBase}/default-x86_64.jar", "sha256": "26d8a0813785800868312b4574e7f1bbc388579e74e3bda99f742091144eb553", "destination": file("$buildDir/${libmpvTag}/default-x86_64.jar")],
+            ["url": "${libmpvBase}/default-x86.jar", "sha256": "4c46122839b2d4a85e92e56e608827ad54a1bfd3510b7fe430aa603659c0bbe5", "destination": file("$buildDir/${libmpvTag}/default-x86.jar")]
         ]
 
         filesToDownload.each { fileInfo ->
             def destFile = fileInfo.destination
             if (destFile.exists()) {
-                def calculatedMD5 = MessageDigest.getInstance("MD5").digest(Files.readAllBytes(destFile.toPath())).encodeHex().toString()
+                def calculated = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(destFile.toPath())).encodeHex().toString()
 
-                if (calculatedMD5 != fileInfo.md5) {
+                if (calculated != fileInfo.sha256) {
                     destFile.delete()
-                    println "MD5 mismatch. File deleted: ${destFile}"
+                    println "SHA-256 mismatch. File deleted: ${destFile}"
                 }
 
             }
@@ -90,20 +90,14 @@ task downloadDependencies(type: Exec) {
             if (!destFile.exists()) {
                 destFile.parentFile.mkdirs()
                 println "Downloading file from: ${fileInfo.url}"
-                // Liquiflux: while the Forgejo repository is private, FORGEJO_TOKEN (from the
-                // environment only) is sent to the Forgejo server and nowhere else.
-                def connection = new URL(fileInfo.url).openConnection()
-                def token = System.getenv("FORGEJO_TOKEN")
-                if (token && forgejo && fileInfo.url.toString().startsWith(forgejo.replaceAll('/+$', '') + "/")) {
-                    connection.setRequestProperty("Authorization", "token ${token}")
-                }
+                // Liquiflux: the fork's releases are public, so no credentials are sent.
                 destFile.withOutputStream { os ->
-                    os << connection.getInputStream()
+                    os << new URL(fileInfo.url).openStream()
                 }
 
-                def calculatedMD5 = MessageDigest.getInstance("MD5").digest(Files.readAllBytes(destFile.toPath())).encodeHex().toString()
-                if (calculatedMD5 != fileInfo.md5) {
-                    throw new GradleException("MD5 verification failed for ${destFile}")
+                def calculated = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(destFile.toPath())).encodeHex().toString()
+                if (calculated != fileInfo.sha256) {
+                    throw new GradleException("SHA-256 verification failed for ${destFile}")
                 }
             }
 

@@ -8,7 +8,8 @@ the four libmpv jars come from our own build instead of media_kit's v1.1.7 relea
 - Added to FFmpeg: the `truehd` and `mlp` decoders, the `mlp` parser and demuxer, and the `spdif` muxer
   (audio passthrough). Still LGPL.
 - mpv: passthrough of 192 kHz / 8-channel IEC 61937 (TrueHD, DTS-HD MA, E-AC-3) through AudioTrack (liquiflux2; see the fork's LIQUIFLUX.md).
-- ABIs: arm64-v8a, armeabi-v7a (the 2019 Shield), x86, x86_64. MD5s are checked as before.
+- ABIs: arm64-v8a, armeabi-v7a (the 2019 Shield), x86, x86_64. Each jar is checked with SHA-256 (from the release's SHA256SUMS);
+  upstream checks MD5.
 - Download address, first match wins: the `liquifluxLibmpvUrl` gradle property, `LIQUIFLUX_LIBMPV_ANDROID_URL`,
   the Forgejo release (`$FORGEJO_URL`, or `$GITHUB_SERVER_URL` inside Forgejo Actions), else
   `https://github.com/foehammer1987/libmpv-android-video-build/releases/download/v1.1.7-liquiflux2`.
@@ -16,4 +17,4 @@ the four libmpv jars come from our own build instead of media_kit's v1.1.7 relea
   the modified source public anyway) and publish the same four jars on that release.
 
 Used through `dependency_overrides` in `app/pubspec.yaml`.
-- While the Forgejo repository is private, `FORGEJO_TOKEN` from the environment is sent with the download, only to the Forgejo server.
+- The fork and its releases are public, so the download sends no credentials.

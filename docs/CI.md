@@ -129,6 +129,15 @@ want released. The next run pushes that commit, and GitHub makes its v1.0.15 rel
 Until then, nothing after the bump goes to GitHub. Commits that don't change the version flow
 every day as usual.
 
+**From 1.1.27, before the first promotion that carries it (hard step, Foehammer):** the
+Windows and Android builds download libmpv from our forks, and the LGPL wants their modified
+source reachable by users. Push `forgeadmin/libmpv-android-video-build` and
+`forgeadmin/libmpv-win32-video-cmake` (branch `liquiflux` and their tags) to
+`github.com/foehammer1987/` under the same names, and publish the same release files there
+(tags `v1.1.7-liquiflux2` and `20241021-liquiflux1`, files and SHA256SUMS unchanged). Without
+them a build on GitHub fails at the libmpv download, and the source links on the
+Open-Source Licenses page lead nowhere.
+
 `-DryRun` does every check without pushing. Exit codes: 0 pushed or nothing to do, 1 setup
 error, 2 not yet (including a new version without its release tag), 3 histories split, 4 scrub
 check failed, 5 push failed, 6 the release tag is wrong (another version, or not on `main`).

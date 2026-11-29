@@ -18,9 +18,9 @@ license or copyright file, unchanged:
 | libxml2.txt | GNOME/libxml2 `Copyright` |
 | MPL-1.1.txt | mozilla.org (uchardet is MPL 1.1 / GPL / LGPL; MPL 1.1 is used) |
 
-The Mac and iPhone builds bundle media_kit's libmpv "video-default" frameworks
-(libmpv-darwin-build v0.6.0): mpv built with -Dgpl=false, FFmpeg configured with
---enable-version3 (for mbedTLS), so FFmpeg is LGPL 3 there.
+The Mac and iPhone builds bundle media_kit's libmpv "video-full" frameworks
+(libmpv-darwin-build v0.6.0; "video-default" up to 1.1.26): mpv built with -Dgpl=false, FFmpeg
+configured with --enable-version3 (for mbedTLS), so FFmpeg is LGPL 3 there.
 
 ## LGPL: source and replacing the libraries
 
@@ -28,7 +28,7 @@ The decision (November 2026) is to keep these LGPL 3 builds. What the LGPL asks 
 
 - **Source.** The exact sources are those of
   [libmpv-darwin-build v0.6.0](https://github.com/media-kit/libmpv-darwin-build/releases/tag/v0.6.0)
-  (`libmpv-xcframeworks_v0.6.0_{macos,ios}-universal-video-default.tar.gz`), which lists
+  (`libmpv-xcframeworks_v0.6.0_{macos,ios}-universal-video-full.tar.gz`), which lists
   each library's version and download; mpv at https://github.com/mpv-player/mpv and
   FFmpeg at https://ffmpeg.org. The in-app licenses page names each project's home.
 - **Replacing them.** The libraries ship as separate dynamic frameworks in
@@ -37,6 +37,29 @@ The decision (November 2026) is to keep these LGPL 3 builds. What the LGPL asks 
   changes, point `MPV_XCFRAMEWORKS_VERSION`/the download in
   media_kit_libs_{macos,ios}_video's Makefile (or drop your xcframeworks in its
   `.cache/xcframeworks`) and run `flutter build macos` / `flutter build ios` in `app/`.
+
+## Windows and Android
+
+Since 1.1.27 these use our own libmpv builds, forks of media_kit's recipes:
+libmpv-win32-video-cmake (media_kit's 2024-10-21 recipe, sources held at that date) and
+libmpv-android-video-build (v1.1.7). Both add FFmpeg's TrueHD and MLP decoders, the MLP
+parser and demuxer and the spdif muxer; the Android one also changes mpv's AudioTrack output
+for 192 kHz / 8-channel IEC 61937 passthrough. mpv is built without its GPL parts (LGPL 2.1
+or later); FFmpeg is configured with --enable-version3 (mbedTLS on Android, OpenSSL on
+Windows), so it is LGPL 3, as on the Mac. The Open-Source Licenses page says so and names
+the source:
+
+- **Source**, with our changes and the build scripts:
+  https://github.com/foehammer1987/libmpv-android-video-build and
+  https://github.com/foehammer1987/libmpv-win32-video-cmake. Each fork's LIQUIFLUX.md lists
+  what changed and its pinned upstream sources. These GitHub copies are published when the
+  app is promoted (see docs/CI.md); until then the forks live on the Forgejo server only.
+- **Replacing them.** On Windows libmpv-2.dll sits next to Liquiflux.exe; on Android libmpv.so
+  is a separate library in the APK's `lib/<abi>/`. To build with your own: build the fork with
+  your changes, publish the files somewhere, set `LIQUIFLUX_LIBMPV_WINDOWS_URL` (Windows) or
+  the `liquifluxLibmpvUrl` gradle property (Android) to that folder, change the SHA-256s in
+  `packages/media_kit_libs_windows_video/windows/CMakeLists.txt` or
+  `packages/media_kit_libs_android_video/android/build.gradle`, and build the app.
 
 ## Apple TV
 

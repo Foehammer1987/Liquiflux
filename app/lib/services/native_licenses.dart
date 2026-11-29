@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -7,15 +9,43 @@ import '../platform.dart';
 /// (assets/licenses, see docs/native-licenses.md).
 typedef NativeLicense = ({String name, String note, List<String> files});
 
+/// Where the source of our own libmpv builds (mpv and FFmpeg, changed as their notes say) is
+/// published for the Windows and Android apps.
+const androidLibmpvSource = 'https://github.com/foehammer1987/libmpv-android-video-build';
+const windowsLibmpvSource = 'https://github.com/foehammer1987/libmpv-win32-video-cmake';
+
 /// The native libraries in this build, for the Open-Source Licenses page. Flutter lists the
 /// Dart packages and its own engine itself; these are the player's. None on a Samsung TV,
 /// which plays through Samsung's own player; AetherEngine and its libraries on an Apple TV.
-List<NativeLicense> nativeLicenses({bool? apple, bool? tizen, bool? tvos}) {
+List<NativeLicense> nativeLicenses({bool? apple, bool? tizen, bool? tvos, bool? android, bool? windows}) {
   if (tizen ?? isTizen) return const [];
   if (tvos ?? isTvOS) return appleTvLicenses;
   // The Mac and iPhone builds carry media_kit's libmpv frameworks: FFmpeg there is
   // configured with --enable-version3 (for mbedTLS), so it is LGPL 3.
   final darwin = apple ?? isApple;
+  // Windows and Android carry our own libmpv builds (since 1.1.27): FFmpeg there is configured
+  // with --enable-version3 too (for mbedTLS on Android, OpenSSL on Windows), so LGPL 3.
+  final ours = darwin
+      ? null
+      : (android ?? Platform.isAndroid)
+          ? androidLibmpvSource
+          : (windows ?? Platform.isWindows)
+              ? windowsLibmpvSource
+              : null;
+  if (ours != null) {
+    return [
+      (
+        name: 'mpv',
+        note: 'The video player. Built without its GPL parts, so it is under the GNU Lesser General Public License, version 2.1 or later. Source: https://github.com/mpv-player/mpv. This app\'s build of mpv and FFmpeg, with its changes and build scripts: $ours. To run Liquiflux with your own build, see docs/native-licenses.md in Liquiflux\'s source.',
+        files: const ['mpv.txt', 'LGPL-2.1.txt'],
+      ),
+      (
+        name: 'FFmpeg',
+        note: 'Decodes audio and video. This build is under the GNU Lesser General Public License, version 3 or later, which is read together with the GNU General Public License, version 3. Source: https://ffmpeg.org (this build, with its changes and build scripts: $ours). To run Liquiflux with your own build, see docs/native-licenses.md in Liquiflux\'s source.',
+        files: const ['ffmpeg.txt', 'LGPL-3.0.txt', 'GPL-3.0.txt'],
+      ),
+    ];
+  }
   return [
     (
       name: 'mpv',

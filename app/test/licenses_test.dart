@@ -19,7 +19,7 @@ Future<void> settle(WidgetTester t, [int frames = 20]) async {
 /// Settings > Advanced > About: the Open-Source Licenses page (with the player's native
 /// libraries) and the privacy policy.
 void main() {
-  test('the player\'s native libraries: none on a Samsung TV, FFmpeg as LGPL 3 on Apple, AetherEngine on an Apple TV', () async {
+  test('the player\'s native libraries: none on a Samsung TV, FFmpeg as LGPL 3 on Apple, Windows and Android (with our source), AetherEngine on an Apple TV', () async {
     expect(nativeLicenses(tizen: true), isEmpty);
     final tv = nativeLicenses(tizen: false, tvos: true);
     expect(tv.map((l) => l.name), containsAll(['AetherEngine', 'FFmpeg', 'dav1d', 'libdovi']));
@@ -27,12 +27,24 @@ void main() {
     final ffmpeg = apple.firstWhere((l) => l.name == 'FFmpeg');
     expect(ffmpeg.files, containsAll(['LGPL-3.0.txt', 'GPL-3.0.txt']));
     expect(apple.map((l) => l.name), containsAll(['mpv', 'Mbed TLS', 'dav1d', 'libass', 'FreeType']));
-    final other = nativeLicenses(apple: false, tizen: false, tvos: false);
+    // Linux: the system's mpv.
+    final other = nativeLicenses(apple: false, tizen: false, tvos: false, android: false, windows: false);
     expect(other.map((l) => l.name), ['mpv', 'FFmpeg']);
     expect(other.last.files, contains('LGPL-2.1.txt'));
+    // Windows and Android: our own builds, LGPL 3 FFmpeg, and where their source is.
+    final android = nativeLicenses(apple: false, tizen: false, tvos: false, android: true, windows: false);
+    final windows = nativeLicenses(apple: false, tizen: false, tvos: false, android: false, windows: true);
+    for (final (libs, source) in [(android, androidLibmpvSource), (windows, windowsLibmpvSource)]) {
+      expect(libs.map((l) => l.name), ['mpv', 'FFmpeg']);
+      expect(libs.last.files, containsAll(['LGPL-3.0.txt', 'GPL-3.0.txt']));
+      for (final l in libs) {
+        expect(l.note, contains(source));
+        expect(l.note, contains('GNU Lesser General Public License'));
+      }
+    }
     // Every file named is in the app's assets.
     TestWidgetsFlutterBinding.ensureInitialized();
-    for (final f in {for (final l in [...apple, ...other, ...tv]) ...l.files}) {
+    for (final f in {for (final l in [...apple, ...other, ...android, ...windows, ...tv]) ...l.files}) {
       expect(await rootBundle.loadString('assets/licenses/$f'), isNotEmpty, reason: f);
     }
   });

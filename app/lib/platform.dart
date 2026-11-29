@@ -26,6 +26,11 @@ final bool isTvOS = Platform.operatingSystem == 'tvos';
 /// store; store rules (LIQUIFLUX_STORE=apple) apply to all of them alike.
 final bool isApple = Platform.isMacOS || Platform.isIOS || isTvOS;
 
+/// Where Settings offers Passthrough and its saved value is used: mpv on Windows, Android and
+/// Linux. Not on a Mac, iPhone or iPad (their libmpv has no spdif muxer, so a value saved
+/// before 1.1.27 is ignored there), nor where the player isn't mpv (Apple TV, Samsung TV).
+final bool passthroughOffered = playerIsMpv && !isApple;
+
 /// Which Android build this is: 'mobile' for the phone and tablet one (built with
 /// `--dart-define=LIQUIFLUX_FORM=mobile -P liquiflux.form=mobile`, see tools/build-android.ps1
 /// -Mobile), empty for the TV one.

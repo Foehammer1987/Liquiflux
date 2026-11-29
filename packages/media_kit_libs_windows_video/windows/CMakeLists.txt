@@ -16,34 +16,30 @@ project(${PROJECT_NAME} LANGUAGES CXX)
 add_compile_definitions(_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
 
 # ------------------------------------------------------------------------------
-function(download_and_verify url md5 locationForArchive)
+# Liquiflux: takes the hash algorithm (SHA256 for our libmpv, MD5 for upstream's ANGLE).
+function(download_and_verify url algorithm hash locationForArchive)
   # Check if the archive exists.
   if(EXISTS "${locationForArchive}")
-    file(MD5 "${locationForArchive}" ARCHIVE_MD5)
+    file(${algorithm} "${locationForArchive}" ARCHIVE_HASH)
 
-    # If MD5 doesn't match, delete the archive to download again.
-    if(NOT md5 STREQUAL ARCHIVE_MD5)
+    # If the hash doesn't match, delete the archive to download again.
+    if(NOT hash STREQUAL ARCHIVE_HASH)
       file(REMOVE "${locationForArchive}")
-      message(STATUS "MD5 mismatch. File deleted.")
+      message(STATUS "${algorithm} mismatch. File deleted.")
     endif()
   endif()
 
   # Download the archive if it doesn't exist.
   if(NOT EXISTS "${locationForArchive}")
     message(STATUS "Downloading archive from ${url}...")
-    # Liquiflux: while the Forgejo repository is private, FORGEJO_TOKEN (from the environment
-    # only) is sent to the Forgejo server and nowhere else.
-    if(DEFINED ENV{FORGEJO_TOKEN} AND DEFINED LIBMPV_FORGEJO AND url MATCHES "^${LIBMPV_FORGEJO}/")
-      file(DOWNLOAD "${url}" "${locationForArchive}" HTTPHEADER "Authorization: token $ENV{FORGEJO_TOKEN}")
-    else()
-      file(DOWNLOAD "${url}" "${locationForArchive}")
-    endif()
+    # Liquiflux: the fork's releases are public, so no credentials are sent.
+    file(DOWNLOAD "${url}" "${locationForArchive}")
     message(STATUS "Downloaded archive to ${locationForArchive}.")
 
-    # Verify MD5 of the newly downloaded file.
-    file(MD5 "${locationForArchive}" ARCHIVE_MD5)
+    # Verify the hash of the newly downloaded file.
+    file(${algorithm} "${locationForArchive}" ARCHIVE_HASH)
 
-    if(md5 STREQUAL ARCHIVE_MD5)
+    if(hash STREQUAL ARCHIVE_HASH)
       message(STATUS "${locationForArchive} Verification successful.")
     else()
       message(FATAL_ERROR "${locationForArchive} Integrity check failed, please try to re-build project again.")
@@ -74,7 +70,7 @@ endfunction()
 # 2024-10-21 recipe with FFmpeg's TrueHD/MLP decoders and spdif muxer added (see LIQUIFLUX.md).
 set(LIBMPV_TAG "20241021-liquiflux1")
 set(LIBMPV "mpv-dev-x86_64-20261129-git-0f78584.7z")
-set(LIBMPV_MD5 "ee71ca56cb4450a445124da9b1210fc8")
+set(LIBMPV_SHA256 "3747dfb1d77871993b57ee8d1ef4452cb65351f14390de7037a8d2698acca15f")
 
 # Where the release lives: -DLIQUIFLUX_LIBMPV_WINDOWS_URL=<folder>, else the Forgejo server the
 # build runs on (FORGEJO_URL, or GITHUB_SERVER_URL inside Forgejo Actions), else the GitHub copy.
@@ -103,7 +99,8 @@ set(LIQUIFLUX_LIBMPV_SRC "${LIBMPV_SRC}" CACHE INTERNAL "libmpv SDK folder from 
 
 download_and_verify(
   ${LIBMPV_URL}
-  ${LIBMPV_MD5}
+  SHA256
+  ${LIBMPV_SHA256}
   ${LIBMPV_ARCHIVE}
 )
 
@@ -139,6 +136,7 @@ set(ANGLE_SRC "${CMAKE_BINARY_DIR}/ANGLE")
 
 download_and_verify(
   ${ANGLE_URL}
+  MD5
   ${ANGLE_MD5}
   ${ANGLE_ARCHIVE}
 )

@@ -14,14 +14,16 @@ in where libmpv comes from:
   nonfree parts. See LIQUIFLUX.md in that repository.
 - The release is looked up on `LIQUIFLUX_LIBMPV_WINDOWS_URL` if set, else on the Forgejo server
   the build runs on (`FORGEJO_URL`, or `GITHUB_SERVER_URL` inside Forgejo Actions), else on the
-  GitHub copy of the fork.
+  GitHub copy of the fork. That copy doesn't exist until the app is promoted to GitHub: push the
+  fork there then and publish the same archive on that release (LGPL wants the modified source
+  public anyway).
+- The archive is checked with SHA-256 (`LIBMPV_SHA256`, from the release's SHA256SUMS); upstream
+  checks MD5. ANGLE, upstream's own file, is still checked with MD5.
 - It extracts into `libmpv-<tag>` instead of `libmpv`, so a build folder that still holds
   upstream's extraction picks up the new DLL.
-
-- While the Forgejo repository is private, `FORGEJO_TOKEN` from the environment is sent with the
-  download, only to the Forgejo server.
+- The fork and its releases are public, so the download sends no credentials.
 
 ANGLE and the plugin code are upstream's, unchanged.
 
-To update: build a new release of the fork, then change `LIBMPV_TAG`, `LIBMPV` and `LIBMPV_MD5`,
+To update: build a new release of the fork, then change `LIBMPV_TAG`, `LIBMPV` and `LIBMPV_SHA256`,
 and re-read app/lib/ui/player/decoders.dart.
