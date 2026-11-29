@@ -25,6 +25,7 @@ import 'play.dart';
 import 'player/player_dock.dart';
 import 'notice_toast.dart';
 import 'shuffle/shuffle_dialog.dart';
+import 'back_key.dart';
 import 'tv_focus.dart';
 import 'touch.dart';
 import 'tv_popups.dart';
@@ -699,13 +700,10 @@ class _ShellState extends State<Shell> {
         if (!didPop) _back();
       },
       child: Shortcuts(
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.keyF, control: true): _FocusSearchIntent(),
-          SingleActivator(LogicalKeyboardKey.slash): _SlashSearchIntent(),
-          SingleActivator(LogicalKeyboardKey.escape): _BackIntent(),
-          SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): _BackIntent(),
-          SingleActivator(LogicalKeyboardKey.goBack): _BackIntent(),
-          SingleActivator(LogicalKeyboardKey.gameButtonB): _BackIntent(),
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true): const _FocusSearchIntent(),
+          const SingleActivator(LogicalKeyboardKey.slash): const _SlashSearchIntent(),
+          for (final a in backActivators) a: const _BackIntent(),
         },
         child: Actions(
           actions: {
@@ -951,13 +949,38 @@ FocusNode? _firstIn(FocusScopeNode scope) {
   return first == scope ? null : first;
 }
 
+/// The page's main action ([MainAction]) when one is on screen: the first control inside
+/// one, reading down the screen. Null when the page marks none.
+FocusNode? _mainIn(FocusScopeNode scope) {
+  final ctx = scope.context;
+  if (ctx == null) return null;
+  final height = MediaQuery.maybeSizeOf(ctx)?.height ?? double.infinity;
+  FocusNode? best;
+  for (final n in scope.traversalDescendants) {
+    final c = n.context;
+    if (n is FocusScopeNode || c == null || !c.mounted || !n.canRequestFocus) continue;
+    final r = n.rect;
+    if (r.isEmpty || r.bottom <= 0 || r.right <= 0 || r.top >= height) continue;
+    if (best != null && !_above(r, best.rect)) continue;
+    if (c.findAncestorWidgetOfExactType<MainAction>() != null) best = n;
+  }
+  return best;
+}
+
 /// [a] comes before [b] reading down the screen: higher up, or level with it and further left.
 bool _above(Rect a, Rect b) => (a.top - b.top).abs() > 16 ? a.top < b.top : a.left < b.left;
 
-/// Focuses the first control in [scope] when nothing in it has focus yet.
+/// Focuses the page's main action, or else its first control, when nothing in [scope] has
+/// focus yet.
 void _focusFirst(FocusScopeNode scope) {
-  if (scope.focusedChild == null) _firstIn(scope)?.requestFocus();
+  if (scope.focusedChild != null) return;
+  _autoFocused = _mainIn(scope) ?? _firstIn(scope);
+  _autoFocused?.requestFocus();
 }
+
+/// The control the app last put focus on by itself (not the user), so a page that loads its
+/// main action later may still move focus there while nobody has pressed anything.
+FocusNode? _autoFocused;
 
 /// Keeps track of the page on top. On a TV something must always have focus, or the remote
 /// does nothing visible, so each new page focuses its first control once it has loaded (pages
@@ -990,7 +1013,9 @@ class _PageFocus extends NavigatorObserver {
   void _settle(Route<dynamic> route) {
     if (!isTv || route is! ModalRoute) return;
     FocusNode? picked;
-    for (final ms in const [200, 700, 1500, 3000, 5000]) {
+    // From the first frames on: a press before the page had focus only gave it focus, and
+    // felt ignored (seen on the Shield right after launch).
+    for (final ms in const [20, 60, 120, 200, 700, 1500, 3000, 5000]) {
       Timer(Duration(milliseconds: ms), () {
         final ctx = route.subtreeContext;
         if (!route.isCurrent || ctx == null || !ctx.mounted) return;
@@ -998,15 +1023,17 @@ class _PageFocus extends NavigatorObserver {
         final primary = FocusManager.instance.primaryFocus;
         // Still on the control we picked (nobody has pressed anything): pick again, as the
         // page may have loaded something better placed since.
-        if (picked != null && primary == picked) {
-          picked = _firstIn(scope) ?? picked;
+        if (primary != null && (primary == picked || primary == _autoFocused) && primary.ancestors.contains(scope)) {
+          picked = _mainIn(scope) ?? _firstIn(scope) ?? primary;
+          _autoFocused = picked;
           picked!.requestFocus();
           return;
         }
         // Leave the rail and search alone if the user has gone there meanwhile.
         if (primary != null && primary is! FocusScopeNode && !primary.ancestors.contains(scope)) return;
         if (scope.focusedChild != null && scope.focusedChild!.context?.mounted == true) return;
-        picked = _firstIn(scope);
+        picked = _mainIn(scope) ?? _firstIn(scope);
+        _autoFocused = picked;
         picked?.requestFocus();
       });
     }

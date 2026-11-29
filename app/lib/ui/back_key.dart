@@ -1,6 +1,20 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+/// The keys the shell takes as Back (Esc, Alt+Left, a remote's Back or Browser Back, a game
+/// pad's B). One list, so a page that catches Back for itself (TV Settings) sees the same keys
+/// as the shell and none slips through to it.
+const backActivators = <SingleActivator>[
+  SingleActivator(LogicalKeyboardKey.escape),
+  SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true),
+  SingleActivator(LogicalKeyboardKey.goBack),
+  SingleActivator(LogicalKeyboardKey.browserBack),
+  SingleActivator(LogicalKeyboardKey.gameButtonB),
+];
+
+/// [e] is a press (or a held repeat) of one of [backActivators].
+bool isBackPress(KeyEvent e) => backActivators.any((a) => a.accepts(e, HardwareKeyboard.instance));
+
 /// One press of a TV remote's Back button does one thing.
 ///
 /// Android tracks every Back press and, when Flutter leaves the key-up unhandled, also turns

@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app_info.dart';
 import '../../platform.dart';
@@ -12,6 +13,7 @@ import '../../services/links.dart';
 import '../../services/settings_store.dart';
 import '../../state/app_state.dart';
 import '../../state/scope.dart';
+import '../back_key.dart';
 import '../common.dart';
 import '../nav.dart';
 import '../player/player_dock.dart';
@@ -463,23 +465,38 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(width: Space.space6),
           Expanded(
-            child: FocusPanel(
-              onEdge: (d) {
-                if (d != TraversalDirection.left) return;
-                _leftFrom = FocusManager.instance.primaryFocus;
-                _categoryNodes[open]!.requestFocus();
+            // Back inside the settings returns to their category, as Left does; Back again
+            // from the categories is the shell's (Home). It used to go straight to Home.
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (_, e) {
+                // Only built on a TV (see build), but this is TV behaviour, so say so.
+                if (!isTv || !isBackPress(e)) return KeyEventResult.ignored;
+                if (e is KeyDownEvent) {
+                  _leftFrom = FocusManager.instance.primaryFocus;
+                  _categoryNodes[open]!.requestFocus();
+                }
+                return KeyEventResult.handled;
               },
-              child: _paneFocus.wrap(
-                // The settings take focus without the page gliding each one to the middle:
-                // it stays still until focus nears its top or bottom ([FocusReveal]).
-                FocusTraversalGroup(
-                  policy: TvTraversalPolicy(requestFocusCallback: _focusOnly),
-                  child: FocusReveal(
-                    child: PageBody(
-                      maxWidth: 880,
-                      controller: _paneScroll,
-                      padding: const EdgeInsets.only(bottom: Space.space6),
-                      children: (_tab == open ? _tabContent(app, c, s) : _general(app, c, s)),
+              child: FocusPanel(
+                onEdge: (d) {
+                  if (d != TraversalDirection.left) return;
+                  _leftFrom = FocusManager.instance.primaryFocus;
+                  _categoryNodes[open]!.requestFocus();
+                },
+                child: _paneFocus.wrap(
+                  // The settings take focus without the page gliding each one to the middle:
+                  // it stays still until focus nears its top or bottom ([FocusReveal]).
+                  FocusTraversalGroup(
+                    policy: TvTraversalPolicy(requestFocusCallback: _focusOnly),
+                    child: FocusReveal(
+                      child: PageBody(
+                        maxWidth: 880,
+                        controller: _paneScroll,
+                        padding: const EdgeInsets.only(bottom: Space.space6),
+                        children: (_tab == open ? _tabContent(app, c, s) : _general(app, c, s)),
+                      ),
                     ),
                   ),
                 ),

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.24
+
+TV focus fixes from the remote walk-through on the Shield (#68). They're on the shared TV path, so they apply on Android TV, Apple TV and Samsung alike.
+
+- **Back inside a Settings section goes back to the section list.** It used to skip the list and go straight to Home. Now Back puts focus on that section in the left column (Right goes back in to the same setting), and Back again from the list goes Home as before.
+- **Browser Back is Back everywhere.** The Browser Back key (on some remotes and keyboards) now works as Back throughout the app on every platform, as Esc and a remote's Back do. Before, only the player took it.
+- **Shuffle Play opens on Play.** It opened with nothing in focus, so the first Down jumped up to the close button and then wandered across the options. Play has focus from the start, and waits there while the reel spins.
+- **Title pages open on their main action.** A show opened from a library, an episode and a person's page sometimes opened with focus on the Back link at the top: when Play came in after the page (a show's episodes still loading), focus had already gone to the first control. Now a page opens on Play or Resume, and moves there when it arrives later as long as you haven't pressed anything; a person's page opens on their first title.
+- **The first press after launch moves focus.** The app gave the page focus about a fifth of a second after it opened, so a quick first press only lit it up and felt ignored. Pages now take focus within their first frames.
+- For developers: `MainAction` in `app/lib/ui/tv_focus.dart` marks a page's main action for the shell's first focus; tests in `test/tv_first_focus_test.dart` and `test/tv_settings_test.dart` (CONSOLE_TV=1).
+
 ## 1.1.23
 
 Phone layouts that fit, upright and on its side (found by the Galaxy S25 sweep, issue #67).

@@ -6,6 +6,7 @@ import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
 
+import '../../platform.dart';
 import '../../state/app_state.dart';
 import '../../state/scope.dart';
 import '../nav.dart';
@@ -508,7 +509,9 @@ class _ShuffleState extends State<_Shuffle> {
       spacing: Space.space3,
       runSpacing: Space.space2,
       children: [
-        ConsoleButton(label: 'Play', icon: LucideIcons.play, kind: ButtonKind.primary, size: compact ? ButtonSize.md : ButtonSize.lg, onPressed: p == null || _spinning ? null : _play),
+        // On a TV Shuffle opens on Play (it opened with nothing in focus, and the first Down
+        // went up to Close); it waits there while the reel spins.
+        ConsoleButton(label: 'Play', icon: LucideIcons.play, kind: ButtonKind.primary, size: compact ? ButtonSize.md : ButtonSize.lg, autofocus: isTv, onPressed: p == null || _spinning ? null : _play),
         ConsoleButton(label: 'Shuffle Again', icon: LucideIcons.shuffle, size: compact ? ButtonSize.md : ButtonSize.lg, onPressed: _loading || _spinning ? null : _shuffle),
         ConsoleButton(label: 'Details', icon: LucideIcons.info, kind: ButtonKind.tertiary, size: compact ? ButtonSize.md : ButtonSize.lg, onPressed: p == null || _spinning ? null : _details),
       ],

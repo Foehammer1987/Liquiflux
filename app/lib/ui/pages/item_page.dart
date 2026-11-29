@@ -15,6 +15,7 @@ import '../nav.dart';
 import '../play.dart';
 import '../together/together_panel.dart';
 import '../seerr_card.dart';
+import '../tv_focus.dart';
 import 'player_page.dart';
 
 /// A movie, show, season or episode that's in Plex.
@@ -195,7 +196,10 @@ class _ItemPageState extends State<ItemPage> {
     final left = item.isPlayable && resumeMs > 0 && item.duration != null ? '${formatDuration(item.duration! - resumeMs)} left' : null;
 
     final actions = <Widget>[
-      if (playTarget != null) ConsoleButton(label: playLabel, icon: LucideIcons.play, kind: ButtonKind.primary, size: ButtonSize.lg, autofocus: true, onPressed: () => _play(playTarget.ratingKey)),
+      if (playTarget != null)
+        MainAction(
+          child: ConsoleButton(label: playLabel, icon: LucideIcons.play, kind: ButtonKind.primary, size: ButtonSize.lg, autofocus: true, onPressed: () => _play(playTarget.ratingKey)),
+        ),
       if (resumeMs > 0 && playTarget != null)
         ConsoleButton(label: 'Play from Start', icon: LucideIcons.rotateCcw, size: ButtonSize.lg, iconOnly: true, onPressed: () => _play(playTarget.ratingKey, resume: false)),
       if (playTarget != null)

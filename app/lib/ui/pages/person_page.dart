@@ -9,6 +9,7 @@ import '../../state/scope.dart';
 import '../common.dart';
 import '../nav.dart';
 import '../seerr_card.dart';
+import '../tv_focus.dart';
 
 /// An actor or crew member: their titles in Plex, then the rest of their work to request.
 class PersonPage extends StatefulWidget {
@@ -195,7 +196,7 @@ class _PersonPageState extends State<PersonPage> {
               ? (p.plexTagId == null && !seerrOn ? const EmptyState(title: 'Nothing to show') : const LoadingNote(label: 'Looking through Plex'))
               : library.isEmpty
               ? EmptyState(title: 'Nothing with ${p.name} in Plex yet', body: requestable.isNotEmpty ? 'Request something below.' : null)
-              : PosterGrid(children: [for (final i in library) PlexPoster(item: i)]),
+              : MainAction(child: PosterGrid(children: [for (final i in library) PlexPoster(item: i)])),
         ),
         if (seerrOn)
           ConsolePanel(
@@ -207,8 +208,10 @@ class _PersonPageState extends State<PersonPage> {
                 ? const LoadingNote(label: 'Asking Seerr')
                 : requestable.isEmpty
                 ? const EmptyState(title: 'You have everything', body: 'Every title Seerr lists for them is already in Plex.')
-                : PosterGrid(
-                    children: [for (final r in requestable) SeerrCard(key: ValueKey('${r.mediaType}:${r.id}'), item: r)],
+                : MainAction(
+                    child: PosterGrid(
+                      children: [for (final r in requestable) SeerrCard(key: ValueKey('${r.mediaType}:${r.id}'), item: r)],
+                    ),
                   ),
           ),
       ],

@@ -93,6 +93,52 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Back inside a category goes back to it in the list, and Back again goes Home', skip: !tv, (t) async {
+    await open(t);
+    await press(t, LogicalKeyboardKey.arrowDown);
+    await press(t, LogicalKeyboardKey.arrowDown);
+    final category = focused();
+    expect(category, startsWith('Settings category'));
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await press(t, LogicalKeyboardKey.arrowDown);
+    final setting = focused();
+    expect(setting, isNot(startsWith('Settings category')));
+    await press(t, LogicalKeyboardKey.goBack);
+    expect(find.byType(SettingsPage), findsOneWidget, reason: 'Back left Settings');
+    expect(focused(), category);
+    // Right goes back in to the setting Back left.
+    await press(t, LogicalKeyboardKey.arrowRight);
+    expect(focused(), setting);
+    await press(t, LogicalKeyboardKey.goBack);
+    expect(focused(), category);
+    await press(t, LogicalKeyboardKey.goBack);
+    // Home takes focus over its first seconds.
+    for (var i = 0; i < 30; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byType(HomePage), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('every key the shell takes as Back (Browser Back, Esc, B) returns to the category too', skip: !tv, (t) async {
+    await open(t);
+    await press(t, LogicalKeyboardKey.arrowDown);
+    final category = focused();
+    for (final key in [LogicalKeyboardKey.browserBack, LogicalKeyboardKey.escape, LogicalKeyboardKey.gameButtonB]) {
+      await press(t, LogicalKeyboardKey.arrowRight);
+      expect(focused(), isNot(category));
+      // A game pad's B has no web key code; Browser Back has no Android one in the simulator.
+      await t.sendKeyEvent(key, platform: key == LogicalKeyboardKey.gameButtonB ? 'android' : 'web');
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.byType(SettingsPage), findsOneWidget, reason: '$key left Settings');
+      expect(focused(), category, reason: '$key');
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the page stays still until focus nears its edge', skip: !tv, (t) async {
     await open(t);
     await press(t, LogicalKeyboardKey.arrowDown);

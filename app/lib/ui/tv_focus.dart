@@ -67,6 +67,18 @@ class TvTraversalPolicy extends ReadingOrderTraversalPolicy {
   }
 }
 
+/// The main thing to do on a page: Play or Resume on a title, the titles on a person's page.
+/// On a TV a page opens with focus on the first control inside one (the shell's page focus),
+/// not on its first control in reading order, which on a title page was the Back link above
+/// the title whenever Play came in later than the page (a show's episodes still loading).
+class MainAction extends StatelessWidget {
+  const MainAction({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// Focuses [node] and glides it to the middle of its lists, the way [Focusable] scrolls a
 /// control that gets focus. Flutter's own callback first jumped the list just far enough to
 /// show the control, and the control then glided on to the middle: a snap, then a slide.
