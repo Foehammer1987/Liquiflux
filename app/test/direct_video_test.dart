@@ -113,11 +113,36 @@ void main() {
       expect(PlayerSession.decodersNeedServer(apple), isFalse, reason: 'no tracks named');
     });
 
-    test('Windows, Linux and Android decode everything, as before', () {
+    test('Windows and Android: media_kit\'s FFmpeg has no TrueHD or MLP either (issue #75)', () {
+      const mk = PlayerDecoders.mediaKit;
+      expect(PlayerDecoders.forPlatform(apple: false, mediaKit: true), same(mk));
+      for (final c in ['truehd', 'TrueHD', 'mlp', 'cook']) {
+        expect(PlayerSession.decodersNeedServer(mk, audio: a(c), video: v('hevc')), isTrue, reason: c);
+      }
+      // DTS, DTS-HD MA and DTS:X (its DTS-HD bed), E-AC3 with Atmos (its 5.1/7.1 bed), FLAC,
+      // Opus and every kind of PCM decode there.
+      for (final c in ['aac', 'ac3', 'eac3', 'dca', 'dca-ma', 'dts', 'flac', 'alac', 'opus', 'vorbis', 'mp3', 'mp2', 'pcm', 'pcm_s24le', 'pcm_bluray', 'wmapro']) {
+        expect(mk.playsAudio(c), isTrue, reason: c);
+      }
+      // VC-1 is in (FFmpeg builds it for WMV3), so it still plays as it is.
+      for (final c in ['h264', 'hevc', 'av1', 'vc1', 'mpeg2video', 'mpeg4', 'vp9', 'wmv3']) {
+        expect(mk.playsVideo(c), isTrue, reason: c);
+      }
+    });
+
+    test('Linux (the system\'s libmpv) decodes everything, as before', () {
       expect(PlayerDecoders.forPlatform(apple: false), same(PlayerDecoders.all));
       for (final c in ['truehd', 'mlp', 'cook', 'dca-ma']) {
         expect(PlayerSession.decodersNeedServer(PlayerDecoders.all, audio: a(c), video: v('vc1')), isFalse, reason: c);
       }
+    });
+
+    test('a Samsung TV doesn\'t play DTS or TrueHD itself', () {
+      expect(PlayerSession.audioPlaysHere('dca', decoders: PlayerDecoders.all, samsung: true), isFalse);
+      expect(PlayerSession.audioPlaysHere('truehd', decoders: PlayerDecoders.all, samsung: true), isFalse);
+      expect(PlayerSession.audioPlaysHere('ac3', decoders: PlayerDecoders.all, samsung: true), isTrue);
+      expect(PlayerSession.audioPlaysHere('truehd', decoders: PlayerDecoders.mediaKit), isFalse);
+      expect(PlayerSession.audioPlaysHere('dca', decoders: PlayerDecoders.mediaKit), isTrue);
     });
   });
 

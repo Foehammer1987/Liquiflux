@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.26
+
+Dolby TrueHD sound on Windows and Android (issue #75).
+
+- **TrueHD and MLP no longer play silently on Windows, Android phones, tablets and TVs.** The player there (media_kit's mpv) is built without those two decoders, the same as on the Mac and iPhone, so a TrueHD track sent as it is gave a picture with no sound (found on Yellowstone S3E3 on a Galaxy S25 and on Windows). Now, when a title's sound can't be decoded on the device:
+  - **Another track in the same language plays instead, if the file has one** with at least as many channels (up to 5.1), such as Yellowstone's AC3 5.1 beside its TrueHD 5.1. The title still plays as it is, with nothing converted. Commentary tracks and other languages are never picked this way.
+  - **Otherwise Plex converts only the sound** and sends the picture as it is, as on the Mac and iPhone. Picking the TrueHD track by hand in the player does the same.
+  - A Samsung TV picks a same-language track the same way in place of DTS or TrueHD.
+- **Checked on the Windows and Android builds:** AAC, AC3, E-AC3 (Atmos as its 5.1/7.1 bed), DTS, DTS-HD MA and DTS:X (as its DTS-HD bed), FLAC, ALAC, Opus, Vorbis, every kind of PCM, MP2/MP3 and WMA decode on the device. TrueHD, MLP and rare ones (RealAudio Cook) go the new way. VC-1 video still plays as it is there. Linux uses the system's mpv, which decodes everything, so it's unchanged.
+- Version 1.1.26+103 (Samsung packages 1.1.2600, 1.1.2601, 1.1.2602).
+
 ## 1.1.25
 
 Chapter names that can't be read show as "Chapter N".

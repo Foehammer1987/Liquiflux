@@ -239,6 +239,30 @@ bool isAnime(PlexItem? show, {String? library}) =>
 
 bool _isCommentary(PlexStream s) => '${s.title ?? ''} ${s.displayTitle ?? ''}'.toLowerCase().contains('commentary');
 
+/// The sound to start [picked]'s file with when this player can't decode [picked] itself
+/// ([plays] says what it decodes): another track in the same language that it can, so the
+/// file still plays as it is instead of Plex converting the sound (Yellowstone's AC3 5.1 beside
+/// its Dolby TrueHD 5.1 on Windows and Android, issue #75). Only a track of the same kind
+/// (main or commentary) with at least as many channels as [picked], up to 5.1, so a film's
+/// 7.1 doesn't drop to stereo; the most channels first, then the file's order. [picked] itself
+/// when it plays, or when nothing else will do (Plex converts it then).
+PlexStream? playableAudio(List<PlexStream> streams, PlexStream? picked, bool Function(String? codec) plays) {
+  if (picked == null || plays(picked.codec)) return picked;
+  final need = (picked.channels ?? 2) < 6 ? (picked.channels ?? 2) : 6;
+  final commentary = _isCommentary(picked);
+  final options = streams
+      .where((s) => s.isAudio && s.id != picked.id && plays(s.codec) && _isCommentary(s) == commentary && (s.channels ?? 2) >= need)
+      .where((s) => sameLanguage(s.languageCode, picked.languageCode) || (picked.languageCode == null && s.languageCode == null))
+      .toList();
+  if (options.isEmpty) return picked;
+  // A stable sort: equal channel counts keep the file's order.
+  final ranked = [for (var i = 0; i < options.length; i++) (i, options[i])]..sort((a, b) {
+    final c = (b.$2.channels ?? 2).compareTo(a.$2.channels ?? 2);
+    return c != 0 ? c : a.$1.compareTo(b.$1);
+  });
+  return ranked.first.$2;
+}
+
 /// The episode before and after [ratingKey] in a show's full episode list.
 ({PlexItem? previous, PlexItem? next}) neighbours(List<PlexItem> episodes, String ratingKey) {
   final i = episodes.indexWhere((e) => e.ratingKey == ratingKey);

@@ -1,7 +1,7 @@
 name: console_app
 description: "Liquiflux, a Plex client with Seerr requests built in."
 publish_to: none
-version: 1.1.25+102
+version: 1.1.26+103
 
 environment:
   sdk: ^3.8.0
@@ -13,6 +13,8 @@ dependencies:
     path: ../packages/console_core
   console_ui:
     path: ../packages/console_ui
+  # Bumping these can change the libmpv they download, whose decoder list is written out in
+  # lib/ui/player/decoders.dart (PlayerDecoders.mediaKit / apple): re-read it after a bump.
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7

@@ -644,8 +644,9 @@ class PlayerSession extends ChangeNotifier {
   bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS, appleTv: isTvOS);
 
   /// Whether a track [decoders] can't decode sends the title through Plex. On a Mac, iPhone
-  /// or iPad a film with Dolby TrueHD sound played silently ("Failed to initialize a decoder
-  /// for codec 'truehd'"); everywhere else [PlayerDecoders.all] decodes everything.
+  /// or iPad, and on Windows and Android, a film with Dolby TrueHD sound played silently
+  /// ("Failed to initialize a decoder for codec 'truehd'"); only Linux's libmpv decodes
+  /// everything ([PlayerDecoders.all]).
   @visibleForTesting
   static bool decodersNeedServer(PlayerDecoders decoders, {PlexStream? audio, PlexStream? video}) => !decoders.playsAudio(audio?.codec) || !decoders.playsVideo(video?.codec);
 
@@ -911,13 +912,32 @@ class PlayerSession extends ChangeNotifier {
   TrackChoice? get _remembered => prefs.showTracks[_showKey];
 
   /// What to start with: this show's saved choice, else the anime or usual audio language.
-  ({PlexStream? audio, PlexStream? subtitle}) _pickTracks() => pickTracks(
-    streams,
-    audioLanguage: _anime ? prefs.animeAudio : prefs.audioLanguage,
-    subtitleLanguage: prefs.subtitleLanguage,
-    mode: prefs.subtitleMode,
-    remembered: _remembered,
-  );
+  /// If this player can't decode that audio (TrueHD on Windows, Android or Apple, DTS on a
+  /// Samsung TV), a same-language track it can takes its place ([playableAudio]), so the file
+  /// still plays as it is. That includes a show's saved choice: it holds only a language
+  /// ([TrackChoice.audio]), and the swap keeps that language. The swap isn't saved or sent to
+  /// Plex ([_remember] runs only from [selectAudio]), and a track picked in the player's audio
+  /// menu ([selectAudio]) never comes through here, so it is kept (Plex converts its sound).
+  ({PlexStream? audio, PlexStream? subtitle}) _pickTracks() {
+    final picked = pickTracks(
+      streams,
+      audioLanguage: _anime ? prefs.animeAudio : prefs.audioLanguage,
+      subtitleLanguage: prefs.subtitleLanguage,
+      mode: prefs.subtitleMode,
+      remembered: _remembered,
+    );
+    final sound = playableAudio(streams, picked.audio, _playsAudio);
+    if (sound?.id != picked.audio?.id) debugPrint('player audio: ${picked.audio?.codec} isn\'t decoded here, starting with ${sound?.codec} ${sound?.channels}ch');
+    return (audio: sound, subtitle: picked.subtitle);
+  }
+
+  /// Whether this platform's player plays [codec] without Plex converting it.
+  bool _playsAudio(String? codec) => audioPlaysHere(codec, decoders: PlayerDecoders.current, samsung: isTizen && direct);
+
+  /// [decoders] decodes it, and on a Samsung TV it isn't in [samsungUnplayableAudio].
+  @visibleForTesting
+  static bool audioPlaysHere(String? codec, {required PlayerDecoders decoders, bool samsung = false}) =>
+      decoders.playsAudio(codec) && !(samsung && samsungUnplayableAudio.contains(codec?.toLowerCase()));
 
   /// Remember the choice for the rest of the show, and on the server for this file, as
   /// Plex's own apps do.
@@ -1166,6 +1186,9 @@ class PlayerSession extends ChangeNotifier {
     // mpv keeps as much already-played video as it reads ahead; at 4K bitrates that is a lot
     // of memory a low-memory TV doesn't have, for little more than instant short skips back.
     if (isLowMemoryTv) await _set('demuxer-max-back-bytes', '${8 * 1024 * 1024}');
+    // media_kit's libmpv on Windows and Android has no FFmpeg spdif muxer (checked in 1.1.26,
+    // issue #75), so mpv there falls back to decoding and nothing reaches a receiver as it is;
+    // TrueHD, which it can't decode, never passes through either ([PlayerDecoders.mediaKit]).
     await _set('audio-spdif', p.passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', p.passthrough ? 'yes' : 'no');
     await _set('audio-channels', switch (p.audioChannels) {
