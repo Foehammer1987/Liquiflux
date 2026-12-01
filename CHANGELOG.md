@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.29
+
+Home hero art fills the screen on TVs and desktops (issue #88).
+
+- **No more dark strips at the sides of the Home hero.** On screens wider than 16:9 the hero's art stopped short of the edges and the blurred background showed through on both sides. The art now fills the hero's width, keeping its shape (a little of the top and bottom is cropped instead); nothing is stretched. Phones already did this. Trailers play as before.
+- Version 1.1.29+106 (Samsung packages 1.1.2900, 1.1.2901, 1.1.2902).
+
 ## 1.1.28
 
 Finding your Plex server from any network.

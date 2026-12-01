@@ -464,6 +464,8 @@ class _SpotlightState extends State<Spotlight> with SingleTickerProviderStateMix
                   children: [
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 700),
+                      // Expand, or the art keeps its own 16:9 shape and leaves strips at the sides of a wider hero.
+                      layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
                       child: art == null
                           ? const SizedBox.expand()
                           : ArtImage(art, key: ValueKey(art), fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox()),
