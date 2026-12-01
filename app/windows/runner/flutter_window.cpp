@@ -16,6 +16,9 @@ bool FlutterWindow::OnCreate() {
 
   RECT frame = GetClientArea();
 
+  // Before the view's swap chain is made: the UI gets alpha so the HDR video plane shows.
+  InstallFlutterViewAlpha();
+
   // The size here must match the window dimensions to avoid unnecessary surface
   // creation / destruction in the startup path.
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
@@ -27,6 +30,8 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   display_modes_ = std::make_unique<DisplayModeChannel>(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  video_plane_ = std::make_unique<VideoPlaneChannel>(flutter_controller_->engine()->messenger(), GetHandle(),
+                                                     flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -43,6 +48,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   // Puts the monitor's own mode back before the engine goes.
   display_modes_ = nullptr;
+  video_plane_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -68,6 +74,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_SIZE: {
+      const LRESULT r = Win32Window::MessageHandler(hwnd, message, wparam, lparam);
+      if (video_plane_) video_plane_->Resize();
+      return r;
+    }
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.34
+
+HDR on Windows.
+
+- HDR titles play in real HDR on Windows when the monitor is in HDR (Settings, Display, Use HDR). Until now every picture went through the app's 8-bit SDR drawing surface, so HDR10 films were tone-mapped down to SDR. Now mpv draws the picture in its own HDR10 window behind the app, the way the 2019 Shield shows 4K, with the player's controls over it as before. SDR titles on an HDR monitor stay SDR. With HDR off nothing changes.
+- With HDR on, the mini player isn't offered for now (the HDR picture fills the window).
+
 ## 1.1.29
 
 Home hero art fills the screen on TVs and desktops (issue #88).

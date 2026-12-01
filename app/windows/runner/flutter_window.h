@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "display_mode.h"
+#include "video_plane.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -32,6 +33,9 @@ class FlutterWindow : public Win32Window {
 
   // Match Frame Rate's monitor switching (display_mode.h).
   std::unique_ptr<DisplayModeChannel> display_modes_;
+
+  // The HDR picture's window behind the UI (video_plane.h).
+  std::unique_ptr<VideoPlaneChannel> video_plane_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

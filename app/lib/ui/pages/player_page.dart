@@ -335,11 +335,15 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
 
   /// The player is in its corner of the window (see [PlayerDock]), with the library behind.
   bool get _mini => PlayerDock.enabled && PlayerDock.instance.mini;
+
+  /// shortcut: no mini player with the Windows HDR plane, whose window fills the app's; move
+  /// the plane to the corner's rect if it's missed.
+  bool get _canMini => PlayerDock.enabled && !_s.plane;
   bool _wasMini = false;
 
   /// Shrinks the player into its corner; it keeps playing while the app is used behind it.
   void _minimize() {
-    if (!PlayerDock.enabled || _s.resumeOffer != null) return;
+    if (!_canMini || _s.resumeOffer != null) return;
     PlayerDock.instance.minimize();
   }
 
@@ -822,7 +826,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       LogicalKeyboardKey.keyP: _s.playPrevious,
       LogicalKeyboardKey.mediaTrackPrevious: _s.playPrevious,
       LogicalKeyboardKey.keyI: () => setState(() => _info = !_info),
-      if (PlayerDock.enabled) LogicalKeyboardKey.keyB: _minimize,
+      if (_canMini) LogicalKeyboardKey.keyB: _minimize,
       LogicalKeyboardKey.keyR: () => _riptide.cast.isNotEmpty ? _openSheet(SheetTab.riptide) : null,
       // X opened it while it was called X-Ray; it still does.
       LogicalKeyboardKey.keyX: () => _riptide.cast.isNotEmpty ? _openSheet(SheetTab.riptide) : null,
@@ -1059,7 +1063,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                           _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Picture in Picture', tint: tint, onTap: offer == null ? () => unawaited(Pip.enter(aspect: _videoAspect)) : null),
                           const SizedBox(width: Space.space2),
                         ],
-                        if (PlayerDock.enabled) ...[
+                        if (_canMini) ...[
                           _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
                           const SizedBox(width: Space.space2),
                         ],
