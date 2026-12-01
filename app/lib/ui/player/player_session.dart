@@ -23,6 +23,7 @@ import '../../services/mpv_tls.dart';
 import '../../services/playback_prefs.dart';
 import '../../services/probe.dart';
 import '../../services/scrobbler.dart';
+import '../../services/tizen_info.dart';
 import '../../services/tv_sleep.dart';
 import 'sleep_timer.dart';
 import 'video_plane.dart';
@@ -651,10 +652,18 @@ class PlayerSession extends ChangeNotifier {
   @visibleForTesting
   static bool decodersNeedServer(PlayerDecoders decoders, {PlexStream? audio, PlexStream? video}) => !decoders.playsAudio(audio?.codec) || !decoders.playsVideo(video?.codec);
 
-  /// Audio Samsung TVs don't play (Plex's names): "The DTS Audio codec is not supported on
-  /// 2025 TVs" (and 2026), and TrueHD isn't on Samsung's list. Plex converts the sound and
-  /// sends the picture as it is.
-  static const samsungUnplayableAudio = {'dca', 'dts', 'dca-ma', 'truehd', 'mlp'};
+  /// Audio this Samsung TV doesn't play (Plex's names), by the Tizen version it reports. Plex
+  /// converts the sound and sends the picture as it is.
+  static final samsungUnplayableAudio = samsungUnplayableAudioFor(isTizen ? readTizenPlatformVersion() : null);
+
+  /// "The DTS Audio codec is not supported on 2025 TVs" (Tizen 9.0) and later, so DTS plays
+  /// only before 9.0 (6.0 = 2021 ... 8.0 = 2024); TrueHD isn't on Samsung's list at all. An
+  /// unknown version sends both through Plex.
+  @visibleForTesting
+  static Set<String> samsungUnplayableAudioFor(String? tizenVersion) {
+    final v = double.tryParse((tizenVersion ?? '').split('.').take(2).join('.'));
+    return v != null && v < 9.0 ? const {'truehd', 'mlp'} : const {'dca', 'dts', 'dca-ma', 'truehd', 'mlp'};
+  }
 
   /// AV1 and VC-1 aren't in [hardwareCodecs] (for Android), but Samsung's player takes AV1 on
   /// 2021 and later sets; VC-1 is gone from 2025 sets, so it still goes through Plex.
@@ -668,6 +677,9 @@ class PlayerSession extends ChangeNotifier {
     if (!direct) return false;
     if ((subtitle?.isImageSubtitle ?? false) && !drawsImages) return true;
     if (samsung && samsungUnplayableAudio.contains(audio?.codec?.toLowerCase())) return true;
+    // Samsung TVs have no Dolby Vision. Profiles 7 and 8 play as their HDR10 base layer;
+    // 5 has none, so Plex redraws it.
+    if (samsung && video?.doviProfile == 5) return true;
     final codec = video?.codec?.toLowerCase();
     if (codec == null || hardwareCodecs.contains(codec) || (samsung && samsungExtraCodecs.contains(codec))) return false;
     if (appleTv) return !appleTvPlays(codec, height: video?.height);
