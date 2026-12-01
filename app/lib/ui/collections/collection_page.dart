@@ -273,14 +273,18 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(ConsoleDensity.inset(context), 0, ConsoleDensity.inset(context), Space.space4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Text(title, style: ConsoleText.titleLg.copyWith(fontSize: 22, color: context.c.text100)),
-        const SizedBox(width: Space.space3),
-        Flexible(child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: ConsoleText.small.copyWith(color: context.c.text300))),
-      ],
+    // One line of text, so a title too wide for a phone (large text) ellipsizes instead of overflowing.
+    child: Text.rich(
+      TextSpan(
+        style: ConsoleText.titleLg.copyWith(fontSize: 22, color: context.c.text100),
+        children: [
+          TextSpan(text: title),
+          const WidgetSpan(child: SizedBox(width: Space.space3)),
+          TextSpan(text: sub, style: ConsoleText.small.copyWith(color: context.c.text300)),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     ),
   );
 }
@@ -875,7 +879,7 @@ class _Ratings extends StatelessWidget {
     final floor = scores.isEmpty ? 0.0 : math.max(0.0, scores.reduce(math.min) - 1.5);
     return DistinctTints(
       urls: [for (final p in franchise.parts) SeriesArt.poster(p, plex)],
-      // Always one row, never stacked: on a phone a long series scrolls sideways instead.
+      // Always one row, never stacked: on a phone a long series scrolls sideways; TVs shrink bars to fit (a remote cannot scroll them).
       child: SizedBox(
         height: 190,
         child: SingleChildScrollView(
@@ -886,7 +890,7 @@ class _Ratings extends StatelessWidget {
             children: [
               for (final p in parts)
                 ConstrainedBox(
-                  constraints: BoxConstraints.tightFor(width: ((MediaQuery.sizeOf(context).width - 96) / parts.length).clamp(56.0, 112.0)),
+                  constraints: BoxConstraints.tightFor(width: ((MediaQuery.sizeOf(context).width - 96) / parts.length).clamp(isTouch ? 56.0 : 0.0, 112.0)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: ArtTint(
