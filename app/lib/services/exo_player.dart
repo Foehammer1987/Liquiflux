@@ -73,6 +73,7 @@ class ExoPlayer extends mk.PlatformPlayer {
       'startMs': media.start?.inMilliseconds ?? 0,
       'play': play,
       'passthrough': passthrough,
+      'bufferBytes': configuration.bufferSize,
     });
   }
 

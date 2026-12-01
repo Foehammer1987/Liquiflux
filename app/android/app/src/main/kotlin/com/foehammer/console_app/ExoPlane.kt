@@ -17,6 +17,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -99,6 +100,8 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         }.setEnableDecoderFallback(true)
         val p = ExoPlayer.Builder(activity, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http), DefaultExtractorsFactory()))
+            // The app's read-ahead (32 MB on a low-memory TV), not ExoPlayer's 131 MB default for video.
+            .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(call.argument<Int>("bufferBytes") ?: C.LENGTH_UNSET).setPrioritizeTimeOverSizeThresholds(false).build())
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
             .build()
         p.addListener(this)
