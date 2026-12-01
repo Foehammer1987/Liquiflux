@@ -160,9 +160,9 @@ class _ItemPageState extends State<ItemPage> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    if (_error != null) return PageBody(children: [ErrorNote(_error!, onRetry: () => _load())]);
+    if (_error != null) return titleNote(context, ErrorNote(_error!, onRetry: () => _load()));
     final item = _item;
-    if (item == null) return const PageBody(children: [LoadingNote()]);
+    if (item == null) return titleNote(context, const LoadingNote());
 
     final plex = app.plex!;
     final base = TitleDetail.fromPlex(

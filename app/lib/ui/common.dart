@@ -64,6 +64,19 @@ class _LoaderState<T> extends State<Loader<T>> {
   }
 }
 
+/// Height of the shell's floating search strip.
+const chromeHeight = 44.0;
+
+/// Where a page's content starts: below the floating search strip (and a phone's status bar).
+double pageTop(BuildContext context) => (isTouch ? MediaQuery.paddingOf(context).top : 0) + chromeHeight + Space.space2;
+
+/// A title page's loading or error note. In Frosted Glass the title page runs to the top edge
+/// (under its banner), so the note keeps below the search strip itself.
+Widget titleNote(BuildContext context, Widget note) => PageBody(
+  padding: EdgeInsets.fromLTRB(Space.space3, context.fx.glass ? pageTop(context) : Space.space3, Space.space3, Space.space3),
+  children: [note],
+);
+
 /// Scrolling page body with Console spacing.
 class PageBody extends StatelessWidget {
   const PageBody({super.key, required this.children, this.maxWidth, this.padding = const EdgeInsets.all(Space.space3), this.controller});

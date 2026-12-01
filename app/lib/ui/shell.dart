@@ -34,6 +34,7 @@ import 'channels/channels_page.dart';
 import 'collections/collection_page.dart';
 import 'collections/collections_page.dart';
 import 'collections/tv_collections_page.dart';
+import 'common.dart';
 import 'pages/home_page.dart';
 import 'pages/item_page.dart';
 import 'pages/library_page.dart';
@@ -412,7 +413,7 @@ class _ShellState extends State<Shell> {
               ? _page(d)
               : Padding(
             padding: EdgeInsets.only(
-              top: (isTouch ? MediaQuery.paddingOf(context).top : 0) + _chromeHeight + Space.space2,
+              top: pageTop(context),
               left: d is TrendingDest || d is MoodsDest || d is CollectionsDest || d is TvCollectionsDest || d is ChannelsDest || ConsoleDensity.compactOf(context) ? 0 : Space.space4,
             ),
             child: _page(d),
@@ -1123,7 +1124,7 @@ class _TopTracker extends NavigatorObserver {
 }
 
 /// Height of the floating strip at the top: drag area, search and window buttons.
-const _chromeHeight = 44.0;
+const _chromeHeight = chromeHeight;
 
 class _TopChrome extends StatelessWidget {
   const _TopChrome({required this.search, required this.searchFocus, required this.searchButton, required this.onSearch, required this.toPage, this.showSearch = true, this.showLogo = true, this.onLogo});

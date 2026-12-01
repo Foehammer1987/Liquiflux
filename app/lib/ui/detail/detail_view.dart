@@ -162,8 +162,8 @@ class _GlassLayout extends StatelessWidget {
     final screen = MediaQuery.sizeOf(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final shadow = dark ? const [Shadow(color: Color(0xAA000000), blurRadius: 18, offset: Offset(0, 2))] : null;
-    // The shell's floating search strip (44) sits over the top of the banner.
-    final top = (isTouch ? MediaQuery.paddingOf(context).top : 0) + 44 + Space.space2;
+    // The shell's floating search strip sits over the top of the banner.
+    final top = pageTop(context);
     return LayoutBuilder(
       builder: (context, box) {
         final inset = compact ? 16.0 : 48.0;
@@ -203,7 +203,8 @@ class _GlassLayout extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: align,
           children: [
-            if (d.logoUrl != null)
+            // A logo is usually white: in the light theme the name reads better.
+            if (d.logoUrl != null && dark)
               ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: portrait ? 110 : (sideways ? 56 : (wide ? 150 : 110)), maxWidth: portrait ? box.maxWidth - inset * 2 : 460),
                 child: ArtImage(d.logoUrl!, fit: BoxFit.contain, alignment: portrait ? Alignment.bottomCenter : Alignment.bottomLeft, errorBuilder: (_, _, _) => name),

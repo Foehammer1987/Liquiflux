@@ -123,9 +123,9 @@ class _SeerrTitlePageState extends State<SeerrTitlePage> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    if (_error != null) return PageBody(children: [ErrorNote(_error!, onRetry: () => _load())]);
+    if (_error != null) return titleNote(context, ErrorNote(_error!, onRetry: () => _load()));
     final d = _d;
-    if (d == null) return const PageBody(children: [LoadingNote()]);
+    if (d == null) return titleNote(context, const LoadingNote());
 
     final detail = TitleDetail.fromSeerr(d, ratings: _ratings);
     final media = d.mediaInfo ?? _made?.media;
