@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.30
+
+Collection pages fit a phone.
+
+- **How the Saga Rated** on a phone or small tablet: the rating bars stack in one column no more. They sit side by side in one row, as on TVs and computers, and the row scrolls sideways when a series has more films than fit. "Faces of the Saga" now sits below the chart instead of under the spilled bars. Same on Android and iPhone.
+- Version 1.1.30+107 (Samsung packages 1.1.3000, 1.1.3001, 1.1.3002).
+
 ## 1.1.29
 
 Home hero art fills the screen on TVs and desktops (issue #88).

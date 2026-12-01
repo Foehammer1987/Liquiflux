@@ -7,7 +7,6 @@ import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../../platform.dart';
-import '../common.dart';
 
 import '../../state/scope.dart';
 import '../nav.dart';
@@ -876,15 +875,18 @@ class _Ratings extends StatelessWidget {
     final floor = scores.isEmpty ? 0.0 : math.max(0.0, scores.reduce(math.min) - 1.5);
     return DistinctTints(
       urls: [for (final p in franchise.parts) SeriesArt.poster(p, plex)],
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: ConsoleDensity.inset(context)),
-        child: SizedBox(
-          height: 190,
-          child: HeaderRow(
+      // Always one row, never stacked: on a phone a long series scrolls sideways instead.
+      child: SizedBox(
+        height: 190,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.symmetric(horizontal: ConsoleDensity.inset(context)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               for (final p in parts)
                 ConstrainedBox(
-                  constraints: BoxConstraints.tightFor(width: math.min(112, (MediaQuery.sizeOf(context).width - 96) / parts.length)),
+                  constraints: BoxConstraints.tightFor(width: ((MediaQuery.sizeOf(context).width - 96) / parts.length).clamp(56.0, 112.0)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: ArtTint(
