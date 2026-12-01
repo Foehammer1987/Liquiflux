@@ -53,6 +53,8 @@ $ErrorActionPreference = 'Stop'
 # Emails that may appear as a commit's author or committer on GitHub.
 $AllowedEmails = @(
   '342276654+Foehammer1987@users.noreply.github.com',
+  # The same GitHub account's older no-reply form (some commits up to 1.1.28 use it).
+  'Foehammer1987@users.noreply.github.com',
   'noreply@anthropic.com',
   'noreply@github.com',
   '41898282+github-actions[bot]@users.noreply.github.com'
