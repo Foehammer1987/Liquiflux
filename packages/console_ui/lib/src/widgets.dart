@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'density.dart';
 import 'focusable.dart';
 import 'glass.dart';
 import 'theme.dart';
@@ -219,6 +220,7 @@ class ConsolePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    if (context.fx.glass && OpenPanels.of(context)) return _open(context);
     return GlassSurface(
       radius: context.fx.glass ? Radii.radiusLg : Radii.radiusMd,
       child: Column(
@@ -255,6 +257,58 @@ class ConsolePanel extends StatelessWidget {
       ),
     );
   }
+
+  /// No box: a Home-row heading over the backdrop, then the content.
+  Widget _open(BuildContext context) {
+    final c = context.c;
+    final compact = ConsoleDensity.compactOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (title != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.space2),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              spacing: Space.space3,
+              runSpacing: Space.space2,
+              children: [
+                Text(
+                  title!,
+                  style: ConsoleText.titleLg.copyWith(
+                    fontSize: compact ? 17 : 21,
+                    fontWeight: FontWeight.w700,
+                    color: c.text100,
+                    shadows: Theme.of(context).brightness == Brightness.dark ? const [Shadow(color: Color(0x99000000), blurRadius: 12)] : null,
+                  ),
+                ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Space.space3,
+                  runSpacing: Space.space2,
+                  children: [
+                    ?meta,
+                    ?trailing,
+                    if (onSeeAll != null) ConsoleLink(label: 'See All', onTap: onSeeAll, trailingChevron: true),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        Padding(padding: EdgeInsets.only(top: padding.top, bottom: padding.bottom), child: child),
+      ],
+    );
+  }
+}
+
+/// Under this, Frosted Glass [ConsolePanel]s drop their box and read like Home rows (title pages).
+class OpenPanels extends InheritedWidget {
+  const OpenPanels({super.key, required super.child});
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<OpenPanels>() != null;
+  @override
+  bool updateShouldNotify(OpenPanels old) => false;
 }
 
 Color toneText(BuildContext context, Tone t) => switch (t) {

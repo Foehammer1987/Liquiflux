@@ -9,10 +9,12 @@ import 'theme.dart';
 import 'tokens.dart';
 import 'widgets.dart';
 
-/// "IMDb 7.9", "🍅 94%", "Audience 87%" as a compact chip.
+/// A score: its source's mark, the number and (for the generic marks) a small word. No pill;
+/// with [onTap] it opens the source's page and shows hover and focus.
 class ScoreChip extends StatelessWidget {
-  const ScoreChip(this.score, {super.key});
+  const ScoreChip(this.score, {super.key, this.onTap});
   final Score score;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -21,12 +23,36 @@ class ScoreChip extends StatelessWidget {
     final Widget mark = switch (score.source) {
       ScoreSource.imdb => _wordMark('IMDb', const Color(0xFFF5C518), Colors.black),
       ScoreSource.tmdb => _wordMark('TMDB', const Color(0xFF01B4E4), const Color(0xFF0D253F)),
-      ScoreSource.rtCritic => Icon(score.positive == false ? LucideIcons.droplet : LucideIcons.cherry, size: 14, color: score.positive == false ? const Color(0xFF6AC238) : const Color(0xFFFA320A)),
-      ScoreSource.rtAudience => Icon(LucideIcons.popcorn, size: 14, color: score.positive == false ? const Color(0xFF6AC238) : const Color(0xFFFA320A)),
-      ScoreSource.critic => Icon(LucideIcons.star, size: 14, color: c.warning),
-      ScoreSource.audience => Icon(LucideIcons.users, size: 14, color: c.chartDownload),
+      ScoreSource.rtCritic => Icon(score.positive == false ? LucideIcons.droplet : LucideIcons.cherry, size: 15, color: score.positive == false ? const Color(0xFF6AC238) : const Color(0xFFFA320A)),
+      ScoreSource.rtAudience => Icon(LucideIcons.popcorn, size: 15, color: score.positive == false ? const Color(0xFF6AC238) : const Color(0xFFFA320A)),
+      ScoreSource.critic => Icon(LucideIcons.star, size: 15, color: c.warning),
+      ScoreSource.audience => Icon(LucideIcons.users, size: 15, color: c.chartDownload),
     };
     final showLabel = score.source != ScoreSource.imdb && score.source != ScoreSource.tmdb;
+    final shadow = Theme.of(context).brightness == Brightness.dark ? const [Shadow(color: Color(0x99000000), blurRadius: 8)] : null;
+    Widget chip(bool hover, bool focus) => AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: hover || focus ? fx.controlFill : Colors.transparent,
+        borderRadius: BorderRadius.circular(Radii.radiusFull),
+        border: Border.all(color: focus ? c.text100 : Colors.transparent, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          mark,
+          const SizedBox(width: 6),
+          Text(
+            score.value,
+            style: ConsoleText.body.copyWith(fontWeight: FontWeight.w700, color: c.text100, shadows: shadow, fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+          if (showLabel) ...[const SizedBox(width: 5), Text(score.label, style: ConsoleText.caption.copyWith(color: c.text200, shadows: shadow))],
+          if (onTap != null) ...[const SizedBox(width: 3), Icon(LucideIcons.arrowUpRight, size: 12, color: c.text300)],
+        ],
+      ),
+    );
     return Tooltip(
       message: switch (score.source) {
         ScoreSource.rtCritic => 'Rotten Tomatoes critics',
@@ -35,27 +61,7 @@ class ScoreChip extends StatelessWidget {
         ScoreSource.tmdb => 'TMDB user score',
         _ => '${score.label} rating',
       },
-      child: Container(
-        height: 26,
-        padding: const EdgeInsets.symmetric(horizontal: Space.space2),
-        decoration: BoxDecoration(
-          color: fx.controlFill,
-          borderRadius: BorderRadius.circular(Radii.radiusFull),
-          border: Border.all(color: fx.controlBorder),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            mark,
-            const SizedBox(width: 6),
-            Text(
-              score.value,
-              style: ConsoleText.small.copyWith(fontWeight: FontWeight.w600, color: c.text100, fontFeatures: const [FontFeature.tabularFigures()]),
-            ),
-            if (showLabel) ...[const SizedBox(width: 4), Text(score.label, style: ConsoleText.caption.copyWith(color: c.text300))],
-          ],
-        ),
-      ),
+      child: onTap == null ? chip(false, false) : Focusable(onTap: onTap, reveal: false, builder: (_, hovered, focused) => chip(hovered, focused)),
     );
   }
 
@@ -64,7 +70,7 @@ class ScoreChip extends StatelessWidget {
     decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(3)),
     child: Text(
       word,
-      style: ConsoleText.caption.copyWith(fontSize: 9, height: 1.2, fontWeight: FontWeight.w800, color: fg, letterSpacing: -0.2),
+      style: ConsoleText.caption.copyWith(fontSize: 10, height: 1.2, fontWeight: FontWeight.w800, color: fg, letterSpacing: -0.2),
     ),
   );
 }

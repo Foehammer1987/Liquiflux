@@ -28,6 +28,19 @@ class Score {
   };
 }
 
+/// The web page behind [s] for [d], or null when we can't name one (the generic marks; TMDB
+/// for a season or episode, whose own TMDB id isn't a /tv page). Rotten Tomatoes has no id in
+/// Plex or Seerr, so it opens their search for the title.
+String? scoreUrl(TitleDetail d, Score s) {
+  final tv = d.kind != TitleKind.movie;
+  return switch (s.source) {
+    ScoreSource.imdb => d.imdbId == null ? null : 'https://www.imdb.com/title/${d.imdbId}/',
+    ScoreSource.tmdb => d.tmdbId == null || d.kind == TitleKind.season || d.kind == TitleKind.episode ? null : 'https://www.themoviedb.org/${tv ? 'tv' : 'movie'}/${d.tmdbId}',
+    ScoreSource.rtCritic || ScoreSource.rtAudience => 'https://www.rottentomatoes.com/search?search=${Uri.encodeQueryComponent(d.title)}',
+    ScoreSource.critic || ScoreSource.audience => null,
+  };
+}
+
 /// Someone in Cast & Crew.
 class Credit {
   const Credit({required this.name, this.role, this.photoUrl, this.plexTagId, this.tmdbId, this.crew = false});
@@ -91,6 +104,7 @@ class TitleDetail {
     this.posterUrl,
     this.landscape = false,
     this.backdropUrl,
+    this.logoUrl,
     this.cast = const [],
     this.crew = const [],
     this.facts = const [],
@@ -126,6 +140,9 @@ class TitleDetail {
   /// The art is a 16:9 still (episodes) rather than a 2:3 poster.
   final bool landscape;
   final String? backdropUrl;
+
+  /// The title's transparent logo (Plex's clearLogo), drawn over the banner instead of its name.
+  final String? logoUrl;
   final List<Credit> cast;
   final List<Credit> crew;
 
@@ -155,6 +172,7 @@ class TitleDetail {
     posterUrl: posterUrl,
     landscape: landscape,
     backdropUrl: backdropUrl,
+    logoUrl: logoUrl,
     cast: cast,
     crew: crew,
     facts: facts,
@@ -222,6 +240,7 @@ class TitleDetail {
       posterUrl: kind == TitleKind.episode ? image(item.thumb, 640, 360) : image(item.posterPath, 400, 600),
       landscape: kind == TitleKind.episode,
       backdropUrl: image(item.art ?? show?.art, 1280, 720),
+      logoUrl: image(item.clearLogo ?? show?.clearLogo, 720, 288),
       cast: cast,
       crew: crew,
       facts: facts,
