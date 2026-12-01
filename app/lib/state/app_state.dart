@@ -75,6 +75,10 @@ class AppState extends ChangeNotifier {
   Conn plexConn = Conn.unknown;
   Conn seerrConn = Conn.unknown;
   String? plexError;
+
+  /// The last Plex failure was anything but a refused sign-in (401/403): no answer, a
+  /// timeout, another server at the saved address, or the server failing in some other way.
+  bool plexUnreachable = false;
   String? seerrError;
   String? seerrUser;
 
@@ -584,6 +588,20 @@ class AppState extends ChangeNotifier {
     _seerrRetry?.cancel();
     watchTogether.reset();
     unawaited(openParty.leave());
+    // Once per run (and after a new sign-in): the server's best address from this network,
+    // so a TV signed in at home still finds the server on a hotspot, and back home again.
+    final before = settings;
+    if (before.plexReady && _addressPickedFor != _addressKey(before)) {
+      rememberSecret(before.plexToken);
+      rememberSecret(before.plexAccountToken);
+      final best = await _bestAddress(before);
+      if (gen != _gen) return;
+      if (best != null && settings.plexUrl == before.plexUrl) {
+        settings = settings.copyWith(plexUrl: best);
+        unawaited(_store.save(settings));
+      }
+      _addressPickedFor = _addressKey(settings);
+    }
     final s = settings;
     // Scrubbed from anything logged or shown from here on.
     for (final secret in [s.plexToken, s.plexAccountToken, s.plexHomeToken, s.seerrApiKey, s.traktClientId, s.traktClientSecret]) {
@@ -610,6 +628,7 @@ class AppState extends ChangeNotifier {
     sections = const [];
     seerrUser = null;
     plexError = null;
+    plexUnreachable = false;
     seerrError = null;
     _details.clear();
     _detailsAt.clear();
@@ -694,6 +713,7 @@ class AppState extends ChangeNotifier {
       sections = (r[1] as List<PlexSection>).where((x) => x.isVideo).toList();
       plexConn = Conn.ok;
       plexError = null;
+      plexUnreachable = false;
       // A sign-in from before 0.9.49 didn't keep the server's id: learn it now, so from the
       // next launch the address is checked before the token goes to it.
       final id = server!.machineIdentifier;
@@ -705,9 +725,84 @@ class AppState extends ChangeNotifier {
       if (gen != _gen) return;
       plexConn = Conn.failed;
       plexError = errorText(e);
+      plexUnreachable = !(e is ApiException && (e.status == 401 || e.status == 403));
+      notifyListeners();
+      // The saved address may only work on another network (a TV signed in at home, now on
+      // a phone's hotspot): see whether the server answers somewhere else. Either way
+      // _afterPlex asks again (15 s, doubling to 5 min) and networkBack asks at once when
+      // the network returns, so Home fills in without a restart.
+      await _tryOtherAddress(gen, e);
+      return;
     }
     notifyListeners();
   }
+
+  /// The saved address [_bestAddress] looked at on this run of the app (with the server's
+  /// id), so connects for other reasons (a Seerr change, say) don't ask again.
+  String? _addressPickedFor;
+  DateTime? _otherAddressAt;
+
+  static String _bare(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
+
+  /// Where to reach the Plex server from the network the app is on now, asked once per run
+  /// before anything else goes to Plex: the saved address while it answers and is on this
+  /// network; otherwise the best address plex.tv lists for the server that answers here,
+  /// the same choice a sign-in makes (the LAN address at home, the away-from-home one on a
+  /// phone's hotspot). A typed-in address that answers is kept. Null keeps the saved one.
+  Future<String?> _bestAddress(Settings s, {bool savedFailed = false}) async {
+    if (!s.plexReady || s.plexMachineId.isEmpty || s.plexTvToken.isEmpty) return null;
+    final current = _bare(s.plexUrl);
+    final quick = JsonHttp(timeout: const Duration(seconds: 4));
+    final auth = PlexAuth(clientId: s.clientId, product: appName);
+    try {
+      final listed = auth
+          .servers(s.plexTvToken)
+          .then<PlexServerResource?>((l) => l.where((x) => x.machineIdentifier == s.plexMachineId).firstOrNull, onError: (Object e) {
+            debugPrint('plex addresses: ${errorText(e)}');
+            return null;
+          })
+          .timeout(const Duration(seconds: 6), onTimeout: () => null);
+      final savedOk = !savedFailed && await PlexAuth.answersAs(current, s.plexMachineId, quick);
+      if (savedOk && isPrivateAddress(current)) return null;
+      final me = await listed;
+      if (me == null) return null;
+      final known = {for (final c in me.connections) _bare(c.uri)};
+      if (savedOk && !known.contains(current)) return null;
+      // Never a plain-http internet address the person wasn't already using: on a hotel or
+      // hotspot network that would send the token in the clear without anyone choosing it.
+      final clear = {for (final c in me.connections) if (sendsCredentialsInClear(c.uri) && _bare(c.uri) != current) _bare(c.uri)};
+      final best = await auth.firstReachable(me, skip: {...clear, if (!savedOk) current});
+      if (best == null || _bare(best) == current) return null;
+      debugPrint('plex: ${savedOk ? 'a closer' : 'the saved address doesn\'t answer here; another'} address answers, using it');
+      return best;
+    } catch (e) {
+      debugPrint('plex addresses: ${errorText(e)}');
+      return null;
+    } finally {
+      quick.close();
+      auth.close();
+    }
+  }
+
+  /// The saved Plex address stopped answering while the app runs (the network changed
+  /// under it): moves to another address that answers, as at launch, and connects again.
+  /// For any failure except a refused sign-in (401/403, a sign-in problem that another
+  /// address won't fix), and at most once a minute so the retries don't keep asking plex.tv.
+  Future<void> _tryOtherAddress(int gen, Object error) async {
+    if (error is ApiException && (error.status == 401 || error.status == 403)) return;
+    final now = DateTime.now();
+    if (_otherAddressAt != null && now.difference(_otherAddressAt!) < const Duration(minutes: 1)) return;
+    _otherAddressAt = now;
+    final s = settings;
+    final best = await _bestAddress(s, savedFailed: true);
+    if (best == null || gen != _gen || settings.plexUrl != s.plexUrl) return;
+    settings = settings.copyWith(plexUrl: best);
+    _addressPickedFor = _addressKey(settings);
+    await _store.save(settings);
+    if (gen == _gen) unawaited(connect());
+  }
+
+  static String _addressKey(Settings s) => '${s.plexMachineId}|${_bare(s.plexUrl)}';
 
   Future<void> _checkSeerr(int gen) async {
     final s = seerr;

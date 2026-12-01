@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.28
+
+Finding your Plex server from any network.
+
+- **The best server address on every launch, on every device.** Liquiflux used to try only the address saved when you signed in. A TV that signed in at home and then went on a phone's hotspot (or a hotel's Wi-Fi) kept trying the home address and sat on "Picking something good..." for ever. Now each launch checks the saved address first: if it answers and is on your network it's used right away. Otherwise Liquiflux asks plex.tv for the server's other addresses and uses the first that answers, the same choice a sign-in makes. Back home it moves to the home address again. An address you typed in yourself is kept while it answers.
+- **When the network changes while the app is open**, the same check runs as soon as the server stops answering, and Liquiflux reconnects on its own.
+- **Home says when the server can't be reached** ("Can’t reach <your server's name> from this network. Still trying. You can also sign in to Plex again in Settings."), instead of the endless loading text. The name is the one your Plex server has (the one picked at sign-in), or "your Plex server" when it isn't known.
+- **TVs: the menu is always in reach.** With nothing on the page to focus yet, Left opens the menu and Up goes to search. Before, the remote did nothing there, so Settings couldn't be reached.
+- If the server answers but won't take the sign-in, Home says so and points to Settings, instead of 'can't reach'.
+- The automatic switch never moves to a plain-http address on the internet, so the sign-in is never sent unencrypted over a hotel or hotspot network without you choosing it.
+- Away from home with an away address saved, a launch may wait a few seconds (at most about 10) while the home addresses are tried.
+- For developers: `test/plex_other_address_test.dart`, and new cases in `test/home_empty_test.dart`.
+- Version 1.1.28+105 (Samsung packages 1.1.2800, 1.1.2801, 1.1.2802).
+
 ## 1.1.27
 
 Dolby TrueHD on the device everywhere, and Passthrough that works on Windows and Android (issue #79).

@@ -132,33 +132,36 @@ class PlexAuth {
     }).toList();
   }
 
+  /// Whether [uri] answers as the server [machineId] (any server when it's empty), without a
+  /// token: /identity answers without one, and its machine id shows it's really this server
+  /// and not whatever else has that LAN address on another network.
+  static Future<bool> answersAs(String uri, String machineId, JsonHttp quick) async {
+    try {
+      final body = await quick.send('GET', Uri.parse('${uri.replaceAll(RegExp(r'/+$'), '')}/identity'));
+      final container = body is Map ? body['MediaContainer'] : null;
+      final id = container is Map ? container['machineIdentifier'] : null;
+      return machineId.isEmpty || id == machineId;
+    } on ApiException catch (e) {
+      // A server set to want a token everywhere: an https address's certificate still
+      // vouches for which server this is.
+      return (e.status == 401 || e.status == 403) && uri.startsWith('https://');
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// The best connection of [server] that answers, or null. Every address is tried at
   /// once; the first that works in [PlexServerResource.orderedConnections] order wins.
   ///
-  /// The probe carries no token: /identity answers without one, and its machine id shows
-  /// it's really this server and not whatever else has that LAN address on another network.
-  /// A plain-http address on the internet only wins when nothing else answers. [probe]
-  /// stands in for the network in tests.
-  Future<String?> firstReachable(PlexServerResource server, {JsonHttp? probe}) async {
+  /// The probe carries no token ([answersAs]). A plain-http address on the internet only
+  /// wins when nothing else answers. [skip] leaves out addresses already known not to
+  /// answer. [probe] stands in for the network in tests.
+  Future<String?> firstReachable(PlexServerResource server, {JsonHttp? probe, Set<String> skip = const {}}) async {
     final quick = probe ?? JsonHttp(timeout: const Duration(seconds: 4));
     try {
-      Future<bool> answers(PlexConnection c) async {
-        try {
-          final body = await quick.send('GET', Uri.parse('${c.uri}/identity'));
-          final container = body is Map ? body['MediaContainer'] : null;
-          final id = container is Map ? container['machineIdentifier'] : null;
-          return server.machineIdentifier.isEmpty || id == server.machineIdentifier;
-        } on ApiException catch (e) {
-          // A server set to want a token everywhere: an https address's certificate still
-          // vouches for which server this is.
-          return (e.status == 401 || e.status == 403) && c.uri.startsWith('https://');
-        } catch (_) {
-          return false;
-        }
-      }
-
-      final conns = [...server.orderedConnections.where((c) => !sendsCredentialsInClear(c.uri)), ...server.orderedConnections.where((c) => sendsCredentialsInClear(c.uri))];
-      final probes = conns.map(answers).toList();
+      final usable = server.orderedConnections.where((c) => !skip.contains(c.uri.replaceAll(RegExp(r'/+$'), '')));
+      final conns = [...usable.where((c) => !sendsCredentialsInClear(c.uri)), ...usable.where((c) => sendsCredentialsInClear(c.uri))];
+      final probes = [for (final c in conns) answersAs(c.uri, server.machineIdentifier, quick)];
       for (var i = 0; i < conns.length; i++) {
         if (await probes[i]) return conns[i].uri;
       }

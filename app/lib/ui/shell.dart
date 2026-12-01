@@ -640,6 +640,22 @@ class _ShellState extends State<Shell> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusFirst(scope));
   }
 
+  /// [_toPage] when the page has a control to focus; false (and focus left alone) when it has
+  /// none, such as Home with nothing loaded yet.
+  bool _toPageIfAny() {
+    final FocusScopeNode scope;
+    if (_welcome.context?.mounted == true) {
+      scope = _welcome;
+    } else {
+      final ctx = _pages.current?.subtreeContext;
+      if (ctx == null || !ctx.mounted) return false;
+      scope = FocusScope.of(ctx);
+    }
+    if (_firstIn(scope) == null) return false;
+    _toPage();
+    return true;
+  }
+
   /// Up from the top of a page or the rail: the search pill.
   void _toSearch() => (isTv ? _searchButton : _searchFocus).requestFocus();
 
@@ -755,7 +771,7 @@ class _ShellState extends State<Shell> {
                               padding: isTouch ? touchSides(context).copyWith(bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : touchBarHeight + MediaQuery.paddingOf(context).bottom) : EdgeInsets.zero,
                               child: Actions(
                               // Left from the edge of a page opens the rail; Up from its top goes to search.
-                              actions: {DirectionalFocusIntent: _EdgeAction(left: () => _rail.currentState?.enter(), up: _toSearch, empty: _toPage)},
+                              actions: {DirectionalFocusIntent: _EdgeAction(left: () => _rail.currentState?.enter(), up: _toSearch, empty: _toPageIfAny)},
                               child: FocusTraversalGroup(
                                 policy: TvTraversalPolicy(),
                                 child: BackSwipe(
@@ -1046,7 +1062,9 @@ class _EdgeAction extends DirectionalFocusAction {
   _EdgeAction({required this.left, required this.up, required this.empty});
   final VoidCallback left;
   final VoidCallback up;
-  final VoidCallback empty;
+
+  /// Focuses the page's first control; false when the page has none.
+  final bool Function() empty;
 
   @override
   void invoke(DirectionalFocusIntent intent) {
@@ -1056,7 +1074,11 @@ class _EdgeAction extends DirectionalFocusAction {
     // Nothing on the page has focus (it went with a page that closed): any arrow picks its
     // first control, rather than whatever lies furthest that way.
     if (node is FocusScopeNode && node.focusedChild == null) {
-      empty();
+      // A page with nothing to focus yet (Home while Plex can't be reached) still lets Left
+      // open the rail and Up reach search, so Settings is never out of reach.
+      if (empty()) return;
+      if (intent.direction == TraversalDirection.left) left();
+      if (intent.direction == TraversalDirection.up) up();
       return;
     }
     final moved = node.focusInDirection(intent.direction);

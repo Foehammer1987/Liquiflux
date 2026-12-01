@@ -353,7 +353,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
                 onInfo: _info,
                 onReroll: _reroll,
                 rerolling: _rerolling,
-                emptyNote: _spotNote,
+                // Plex can't be reached, or turned the sign-in away: say so, instead of "Picking something good" for ever.
+                emptyNote: _spotNote ?? (app.plexConn == Conn.failed ? (app.plexUnreachable ? unreachableNote(app.settings.plexServerName) : refusedNote(app.settings.plexServerName)) : null),
               ),
               // Rows ride up over the bottom of the spotlight.
               Transform.translate(
@@ -459,4 +460,17 @@ double phoneSpotlightHeight(Size page, TextScaler text) {
   final card = phoneContinueWidth * ConsoleDensity.compactScale;
   final row = text.scale(22) + 8 + card * 9 / 16 + 6 + text.scale(17) * 2 + 16;
   return (page.height - row).clamp(page.width * 0.9, page.width * 1.3);
+}
+
+/// Home's note while the Plex server doesn't answer. The connection is asked again in the
+/// background (and other addresses for the server tried), so Home fills in once it does.
+String unreachableNote(String serverName) {
+  final name = serverName.trim().isEmpty ? 'your Plex server' : serverName.trim();
+  return 'Can’t reach $name from this network. Still trying. You can also sign in to Plex again in Settings.';
+}
+
+/// Home's note when the Plex server answers but won't take the sign-in (a 401, say).
+String refusedNote(String serverName) {
+  final name = serverName.trim().isEmpty ? 'Your Plex server' : serverName.trim();
+  return '$name didn’t accept the sign-in. Sign in to Plex again in Settings.';
 }
