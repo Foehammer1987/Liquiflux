@@ -5,8 +5,9 @@ through `dependency_overrides` in app/pubspec.yaml. Only `windows/CMakeLists.txt
 in where libmpv comes from:
 
 - Upstream downloads media_kit's libmpv-win32-video-build of 2023-09-24. Its FFmpeg has no Dolby
-  TrueHD or MLP decoder and no spdif muxer, so TrueHD played silently and Passthrough did nothing
-  (issues #75 and #79).
+  TrueHD or MLP decoder and no spdif muxer, so TrueHD played silently, and with Passthrough on,
+  Dolby and DTS titles didn't play (mpv's passthrough decoder fails without the muxer; issues #75
+  and #79).
 - This copy downloads `LIBMPV` from the `LIBMPV_TAG` release of our fork
   forgeadmin/libmpv-win32-video-cmake (branch `liquiflux`): media_kit's 2024-10-21 recipe with
   sources pinned to that date and five FFmpeg flags added (`--enable-decoder=truehd,mlp`,

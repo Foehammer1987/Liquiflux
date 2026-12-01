@@ -1208,11 +1208,14 @@ class PlayerSession extends ChangeNotifier {
     // of memory a low-memory TV doesn't have, for little more than instant short skips back.
     if (isLowMemoryTv) await _set('demuxer-max-back-bytes', '${8 * 1024 * 1024}');
     // Passthrough: mpv wraps these as IEC 61937 with FFmpeg's spdif muxer and the receiver
-    // decodes them. Our libmpv builds for Windows and Android carry that muxer and the TrueHD
-    // decoder since 1.1.27 (issue #79; media_kit's own had neither). Android needs the
-    // AudioTrack output for it (_setAudioOutput). The Mac's and iPhone's libmpv has no muxers,
-    // so Settings doesn't offer Passthrough there and a value saved before is ignored
-    // ([passthroughOffered]); otherwise it would keep CoreAudio in exclusive mode for nothing.
+    // decodes them. mpv only falls back to decoding when the audio output rejects the
+    // bitstream format ("Passthrough format unsupported."); without the spdif muxer its
+    // passthrough decoder fails on the first packet and the sound stops. So Passthrough is
+    // only offered where our libmpv has the muxer ([passthroughOffered]): Windows and Android
+    // since 1.1.27 (issue #79; media_kit's own builds had neither the muxer nor the TrueHD
+    // decoder). Android needs the AudioTrack output for it (_setAudioOutput). The Mac's and
+    // iPhone's libmpv has no muxers, so Settings doesn't offer it there and a value saved
+    // before is ignored (it also kept CoreAudio in exclusive mode).
     final passthrough = p.passthrough && passthroughOffered;
     await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', passthrough ? 'yes' : 'no');
