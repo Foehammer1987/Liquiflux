@@ -77,8 +77,8 @@ HRESULT STDMETHODCALLTYPE CreateForHwnd(IDXGIFactory2* factory, IUnknown* device
 
 constexpr wchar_t kPlaneClass[] = L"LiquifluxVideoPlane";
 
-bool HdrOn(HWND window) {
-  const HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+// |monitor| null: any monitor.
+bool HdrOn(HMONITOR monitor) {
   ComPtr<IDXGIFactory1> factory;
   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return false;
   ComPtr<IDXGIAdapter1> adapter;
@@ -87,8 +87,9 @@ bool HdrOn(HWND window) {
     for (UINT o = 0; adapter->EnumOutputs(o, &output) != DXGI_ERROR_NOT_FOUND; o++) {
       ComPtr<IDXGIOutput6> output6;
       DXGI_OUTPUT_DESC1 desc = {};
-      if (SUCCEEDED(output.As(&output6)) && SUCCEEDED(output6->GetDesc1(&desc)) && desc.Monitor == monitor) {
-        return desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+      if (SUCCEEDED(output.As(&output6)) && SUCCEEDED(output6->GetDesc1(&desc)) &&
+          (!monitor || desc.Monitor == monitor) && desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020) {
+        return true;
       }
     }
   }
@@ -100,6 +101,8 @@ bool HdrOn(HWND window) {
 void InstallFlutterViewAlpha() {
   char off[2] = {};
   if (g_create_for_hwnd || (GetEnvironmentVariableA("LIQUIFLUX_HDR_PLANE", off, 2) && off[0] == '0')) return;
+  // Only when a monitor is in HDR at launch: everyone else keeps Flutter's own swap chain.
+  if (!HdrOn(nullptr)) return;
   ComPtr<IDXGIFactory2> factory;
   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) return;
   // shortcut: patches dxgi's factory vtable (shared by every factory in the process, ANGLE's
@@ -128,7 +131,7 @@ VideoPlaneChannel::VideoPlaneChannel(flutter::BinaryMessenger* messenger, HWND r
                                         std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
     const std::string& method = call.method_name();
     if (method == "hdr") {
-      result->Success(EncodableValue(g_visual != nullptr && HdrOn(root_)));
+      result->Success(EncodableValue(g_visual != nullptr && HdrOn(MonitorFromWindow(root_, MONITOR_DEFAULTTONEAREST))));
     } else if (method == "show") {
       if (!plane_) {
         RECT r;

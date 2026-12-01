@@ -17,6 +17,8 @@
 // Stock Flutter gives its view an opaque swap chain. InstallFlutterViewAlpha() (call it before
 // the FlutterViewController is made) swaps that for a composition swap chain with
 // premultiplied alpha, put on the view with DirectComposition above the view's child windows.
+// It does that only when some monitor is in HDR at launch, so turning Windows HDR on while
+// the app is open needs an app restart before the plane is used.
 //
 // Channel liquiflux/video_plane:
 // - hdr: true when the monitor the window is on is in HDR (Windows "Use HDR" on) and the view
