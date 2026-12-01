@@ -402,12 +402,15 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  /// Home runs to the top edge; other pages leave room for the floating search and window buttons.
+  /// Home runs to the top edge (and title pages in Frosted Glass, under their banner); other
+  /// pages leave room for the floating search and window buttons.
   Widget _pageFor(Dest d) => d is HomeDest || d is CollectionDest
       ? _page(d)
       : Builder(
           // On a phone or tablet the search strip sits below the status bar, and pages below that.
-          builder: (context) => Padding(
+          builder: (context) => (d is ItemDest || d is SeerrDest) && context.fx.glass
+              ? _page(d)
+              : Padding(
             padding: EdgeInsets.only(
               top: (isTouch ? MediaQuery.paddingOf(context).top : 0) + _chromeHeight + Space.space2,
               left: d is TrendingDest || d is MoodsDest || d is CollectionsDest || d is TvCollectionsDest || d is ChannelsDest || ConsoleDensity.compactOf(context) ? 0 : Space.space4,
