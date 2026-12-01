@@ -19,7 +19,6 @@ import 'services/notifier.dart';
 import 'services/probe.dart';
 import 'services/safe_file.dart';
 import 'services/settings_store.dart';
-import 'services/tizen_info.dart';
 import 'services/trusted_roots.dart';
 import 'state/app_state.dart';
 import 'ui/nav.dart' show rootRoutes, rootStack, showHidden;
@@ -70,7 +69,7 @@ Future<void> _main() async {
   await Probe.init();
   // Before anything asks whether this is a low-memory TV.
   if (Probe.has('lowmem')) forceLowMemory = true;
-  if (isTizen) debugPrint('Samsung TV, Tizen ${Platform.environment['TIZEN_API_VERSION']} (platform ${readTizenPlatformVersion()}), ${deviceRamMb ?? '?'} MB RAM');
+  if (isTizen) debugPrint('Samsung TV, Tizen ${Platform.environment['TIZEN_API_VERSION']}, ${deviceRamMb ?? '?'} MB RAM');
   if (Platform.isAndroid) debugPrint('memory: ${deviceRamMb ?? '?'} MB RAM, ${is32BitAndroid ? '32' : '64'}-bit, low-memory mode ${isLowMemoryTv ? 'on' : 'off'}');
   if (Probe.has('blank')) {
     // The engine alone, for measuring what it costs.

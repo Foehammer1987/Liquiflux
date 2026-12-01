@@ -72,15 +72,6 @@ void main() {
       expect(PlayerSession.directNeedsServer(direct: true, audio: s('eac3', 2), video: s('hevc', 1), samsung: true), isFalse);
     });
 
-    test('DTS plays before Tizen 9.0 (2025); TrueHD never; an unknown version keeps both away', () {
-      expect(PlayerSession.samsungUnplayableAudioFor('6.0'), {'truehd', 'mlp'});
-      expect(PlayerSession.samsungUnplayableAudioFor('8.0.0'), {'truehd', 'mlp'});
-      expect(PlayerSession.samsungUnplayableAudioFor('9.0'), containsAll(['dca', 'dts', 'truehd']));
-      expect(PlayerSession.samsungUnplayableAudioFor('10.0'), contains('dca'));
-      expect(PlayerSession.samsungUnplayableAudioFor(null), containsAll(['dca', 'truehd']));
-      expect(PlayerSession.samsungUnplayableAudioFor('junk'), contains('dca'));
-    });
-
     test('Dolby Vision 5 goes through Plex; 7 and 8 play as their HDR10 base', () {
       PlexStream dv(int p) => PlexStream.fromJson({'id': 1, 'streamType': 1, 'codec': 'hevc', 'DOVIPresent': true, 'DOVIProfile': p});
       expect(dv(5).doviProfile, 5);

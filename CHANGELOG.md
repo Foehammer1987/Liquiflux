@@ -2,11 +2,10 @@
 
 ## 1.1.33
 
-Samsung TVs play as the file what they can, by asking the TV which year's Tizen it runs.
+Dolby Vision profile 5 on Samsung TVs.
 
-- **DTS plays on 2021 to 2024 Samsung TVs.** Liquiflux reads the TV's Tizen platform version (6.0 on a 2021 set up to 9.0 on a 2025 one). Before 9.0, DTS sound plays as it is; Samsung dropped DTS from its 2025 sets, so there (and whenever the version can't be read) Plex still converts it. TrueHD always goes through Plex. AV1 plays on the TV as before.
-- **Dolby Vision.** Samsung TVs have no Dolby Vision: profile 7 and 8 files play as their HDR10 base layer, as before, and are never converted to another profile. Profile 5, which has no HDR10 base, now goes through Plex instead of showing wrong colours.
-- If the TV still refuses a file, it reopens through Plex as before.
+- **Dolby Vision 5 goes through Plex on Samsung TVs.** Samsung TVs have no Dolby Vision. Profile 7 and 8 files play as their HDR10 base layer, as before, and are never converted to another profile. Profile 5 has no HDR10 base, so it now goes through Plex instead of showing wrong colours.
+- DTS and TrueHD still go through Plex on Samsung TVs, as before.
 - Version 1.1.33+110.
 
 ## 1.1.29
