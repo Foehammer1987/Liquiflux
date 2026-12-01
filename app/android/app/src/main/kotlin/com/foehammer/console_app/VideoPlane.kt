@@ -48,6 +48,16 @@ class VideoPlane(private val activity: Activity, private val channel: MethodChan
     private var surfaceWidth = 0
     private var surfaceHeight = 0
 
+    /** The plane's surface holder while it is shown, for Android's own player (ExoPlane). */
+    val holder: SurfaceHolder? get() = view?.holder
+
+    /** A view over the picture, under the app (ExoPlane's subtitles); null takes it away. */
+    fun overlay(v: android.view.View?) {
+        val backdrop = box ?: return
+        if (backdrop.childCount > 1) backdrop.removeViewAt(1)
+        if (v != null) backdrop.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
     /** The picture's width over its height; 0 fills the screen (Picture Size: Stretch). */
     private var aspect = 0.0
 

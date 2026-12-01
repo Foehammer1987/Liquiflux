@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.32
+
+Test build: Android's own player on TVs with the Video Plane (the 2019 Shield, Fire TV sticks).
+
+- **Settings > Video > Player: mpv or Android Player.** Android Player is Media3 ExoPlayer. It opens the TV's Dolby Vision decoder for Dolby Vision profile 5 and 8 files (mpv always used the plain HEVC one: profile 5 had the wrong colours and profile 8 played as HDR10). Profile 7 plays as the TV's decoder takes it; nothing converts it to 8.1.
+- **Picture-based subtitles (PGS) without the server.** Android Player draws them itself, so a 4K HDR film with PGS subtitles plays as it is. With mpv, Plex converted the whole title (a 4K HDR film came out as 1080p SDR).
+- It draws on the same Video Plane as mpv there, so the 4K memory fixes still apply. Passthrough sends Dolby and DTS untouched as before; with it off, sound Android can't decode (TrueHD) plays the title in mpv instead. A title Android Player can't open plays in mpv too.
+- Subtitle size, colour and background don't apply to Android Player's subtitles yet. mpv stays the default.
+- For developers: services/exo_player.dart and android/.../ExoPlane.kt; the probe takes `player=exo` or `player=mpv`.
+- Version 1.1.32+109 (Samsung packages 1.1.3200, 1.1.3201, 1.1.3202).
+## 1.1.30
 ## 1.1.38
 
 Skip Intro, Up Next and the player controls show again on 64-bit Android TVs with 3 GB of RAM or less (2015 Shield, newer Fire TV sticks). The video was drawn over them.

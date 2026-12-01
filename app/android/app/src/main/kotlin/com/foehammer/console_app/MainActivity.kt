@@ -117,6 +117,8 @@ class MainActivity : FlutterActivity() {
         val pipChannel = MethodChannel(messenger, PictureInPicture.CHANNEL)
         pip = PictureInPicture(this, pipChannel).also { pipChannel.setMethodCallHandler(it::onMethodCall) }
         MethodChannel(messenger, ScreenBrightness.CHANNEL).setMethodCallHandler(ScreenBrightness(this)::onMethodCall)
+        val exoChannel = MethodChannel(messenger, ExoPlane.CHANNEL)
+        exoChannel.setMethodCallHandler(ExoPlane(this, exoChannel, plane)::onMethodCall)
         MethodChannel(messenger, "liquiflux/probe").setMethodCallHandler { call, result ->
             if (call.method == "flags") result.success(probe) else result.notImplemented()
         }

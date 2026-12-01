@@ -1,0 +1,227 @@
+package com.foehammer.console_app
+
+import android.app.Activity
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioCapabilities
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.ui.SubtitleView
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * Android's own player (Media3 ExoPlayer) for services/exo_player.dart: it draws on the
+ * [VideoPlane]'s surface behind the app, as mpv does there, and its subtitles (text and
+ * PGS) in a SubtitleView over the picture. The platform's MediaCodec renderer picks the
+ * decoder, Dolby Vision's included. One player at a time; each open from Dart carries an
+ * owner [id], so a player closing late (the next episode is already open) lets nothing go.
+ */
+class ExoPlane(private val activity: Activity, private val channel: MethodChannel, private val plane: VideoPlane) : Player.Listener, AnalyticsListener {
+    companion object {
+        const val CHANNEL = "liquiflux/exo"
+        private const val TAG = "ExoPlane"
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var player: ExoPlayer? = null
+    private var subtitles: SubtitleView? = null
+    private var owner = 0
+    private var media: MediaItem? = null
+    private val sidecars = mutableListOf<MediaItem.SubtitleConfiguration>()
+    private var pendingLabel: String? = null
+    private var videoDecoder = ""
+    private var audioDecoder = ""
+
+    private val tick = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            send(mapOf("position" to p.currentPosition, "buffer" to p.bufferedPosition))
+            handler.postDelayed(this, 250)
+        }
+    }
+
+    fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        val id = call.argument<Int>("id") ?: 0
+        if (call.method != "open" && id != owner) return result.success(null)
+        val p = player
+        when (call.method) {
+            "open" -> open(id, call)
+            "play" -> p?.play()
+            "pause" -> p?.pause()
+            "seek" -> p?.seekTo(call.argument<Number>("ms")!!.toLong())
+            "volume" -> p?.volume = call.argument<Number>("volume")!!.toFloat()
+            "rate" -> p?.setPlaybackSpeed(call.argument<Number>("rate")!!.toFloat())
+            "select" -> select(call.argument<Int>("type")!!, call.argument<Int>("group")!!)
+            "sidecar" -> sidecar(call.argument<String>("url")!!, call.argument<String>("mime")!!, call.argument<String>("label"), call.argument<String>("language"))
+            "stats" -> return result.success(stats())
+            "close" -> close()
+            else -> return result.notImplemented()
+        }
+        result.success(null)
+    }
+
+    private fun open(id: Int, call: MethodCall) {
+        close()
+        owner = id
+        val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
+        val passthrough = call.argument<Boolean>("passthrough") ?: false
+        Log.i(TAG, "open, passthrough $passthrough")
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(call.argument<String>("userAgent") ?: "Liquiflux")
+            .setDefaultRequestProperties(headers)
+            .setAllowCrossProtocolRedirects(true)
+        val renderers = object : DefaultRenderersFactory(activity) {
+            // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on.
+            @Suppress("DEPRECATION")
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
+                if (passthrough) super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+                else DefaultAudioSink.Builder(context).setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).build()
+        }.setEnableDecoderFallback(true)
+        val p = ExoPlayer.Builder(activity, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http), DefaultExtractorsFactory()))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), false)
+            .build()
+        p.addListener(this)
+        p.addAnalyticsListener(this)
+        plane.holder?.let { p.setVideoSurfaceHolder(it) }
+        subtitles = SubtitleView(activity).also { plane.overlay(it) }
+        media = MediaItem.fromUri(Uri.parse(call.argument<String>("url")!!))
+        p.setMediaItem(media!!, call.argument<Number>("startMs")?.toLong() ?: 0L)
+        p.playWhenReady = call.argument<Boolean>("play") ?: true
+        p.prepare()
+        player = p
+        handler.post(tick)
+    }
+
+    private fun close() {
+        handler.removeCallbacks(tick)
+        player?.let {
+            it.removeListener(this)
+            it.release()
+        }
+        player = null
+        if (subtitles != null) plane.overlay(null)
+        subtitles = null
+        sidecars.clear()
+        pendingLabel = null
+        videoDecoder = ""
+        audioDecoder = ""
+    }
+
+    /** [group] is an index into the player's track groups; -1 turns that kind of track off. */
+    private fun select(type: Int, group: Int) {
+        val p = player ?: return
+        val groups = p.currentTracks.groups
+        val b = p.trackSelectionParameters.buildUpon().clearOverridesOfType(type)
+        if (group < 0 || group >= groups.size) {
+            b.setTrackTypeDisabled(type, true)
+        } else {
+            val g = groups[group]
+            // Nothing here decodes it (TrueHD without Passthrough): Dart opens the title in mpv.
+            if (type == C.TRACK_TYPE_AUDIO && !g.isSupported) {
+                send(mapOf("unplayable" to "no decoder for ${g.getTrackFormat(0).sampleMimeType}"))
+                return
+            }
+            b.setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, 0))
+        }
+        p.trackSelectionParameters = b.build()
+    }
+
+    /** Adds a subtitle file; the item is prepared again with it, where it plays. */
+    private fun sidecar(url: String, mime: String, label: String?, language: String?) {
+        val p = player ?: return
+        val item = media ?: return
+        sidecars += MediaItem.SubtitleConfiguration.Builder(Uri.parse(url)).setMimeType(mime).setLabel(label).setLanguage(language).build()
+        media = item.buildUpon().setSubtitleConfigurations(sidecars.toList()).build()
+        pendingLabel = label
+        p.setMediaItem(media!!, p.currentPosition)
+        p.prepare()
+    }
+
+    private fun stats(): Map<String, Any?> {
+        val p = player ?: return emptyMap()
+        val v = p.videoFormat
+        val c = p.videoDecoderCounters
+        return mapOf(
+            "videoDecoder" to videoDecoder, "audioDecoder" to audioDecoder,
+            "mime" to v?.sampleMimeType, "codecs" to v?.codecs, "fps" to v?.frameRate?.toDouble(),
+            "width" to v?.width, "height" to v?.height, "color" to v?.colorInfo?.toString(),
+            "audio" to p.audioFormat?.sampleMimeType, "channels" to p.audioFormat?.channelCount,
+            "rendered" to c?.renderedOutputBufferCount, "dropped" to c?.droppedBufferCount, "skipped" to c?.skippedOutputBufferCount,
+        )
+    }
+
+    private fun send(event: Map<String, Any?>) = channel.invokeMethod("event", event + ("id" to owner))
+
+    override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = send(mapOf("playing" to playWhenReady))
+
+    override fun onPlaybackStateChanged(state: Int) {
+        val p = player ?: return
+        when (state) {
+            Player.STATE_BUFFERING -> send(mapOf("buffering" to true))
+            Player.STATE_READY -> send(mapOf("buffering" to false, "duration" to p.duration))
+            Player.STATE_ENDED -> send(mapOf("buffering" to false, "completed" to true))
+        }
+    }
+
+    override fun onPlayerError(error: PlaybackException) {
+        Log.e(TAG, "error ${error.errorCodeName}", error)
+        send(mapOf("error" to "${error.errorCodeName}: ${error.cause?.message ?: error.message}"))
+    }
+
+    override fun onVideoSizeChanged(videoSize: VideoSize) =
+        send(mapOf("width" to videoSize.width, "height" to videoSize.height, "ratio" to videoSize.pixelWidthHeightRatio.toDouble()))
+
+    override fun onCues(cueGroup: CueGroup) {
+        subtitles?.setCues(cueGroup.cues)
+    }
+
+    override fun onTracksChanged(tracks: Tracks) {
+        val list = tracks.groups.mapIndexed { i, g ->
+            val f = g.getTrackFormat(0)
+            mapOf(
+                "group" to i, "type" to g.type, "language" to f.language, "label" to f.label, "mime" to f.sampleMimeType,
+                "codecs" to f.codecs, "channels" to f.channelCount, "width" to f.width, "height" to f.height,
+                "supported" to g.isSupported, "selected" to g.isSelected,
+            )
+        }
+        send(mapOf("tracks" to list))
+        Log.i(TAG, "tracks: " + list.joinToString { "${it["type"]}:${it["mime"]}${if (it["supported"] == true) "" else "(unsupported)"}${if (it["selected"] == true) "*" else ""}" })
+        val want = pendingLabel ?: return
+        val i = tracks.groups.indexOfFirst { it.type == C.TRACK_TYPE_TEXT && it.getTrackFormat(0).label == want }
+        if (i >= 0) {
+            pendingLabel = null
+            select(C.TRACK_TYPE_TEXT, i)
+        }
+    }
+
+    override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+        videoDecoder = decoderName
+        Log.i(TAG, "video decoder $decoderName for ${player?.videoFormat?.sampleMimeType} ${player?.videoFormat?.codecs}")
+    }
+
+    override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+        audioDecoder = decoderName
+        Log.i(TAG, "audio decoder $decoderName for ${player?.audioFormat?.sampleMimeType}")
+    }
+}

@@ -21,6 +21,7 @@ class PlaybackPrefs {
     this.allowDirectStream = true,
     this.hwdec = 'auto-safe',
     this.videoOutput = 'auto',
+    this.player = 'mpv',
     this.skipBack = 10,
     this.skipForward = 30,
     this.skipIntro = SkipMode.button,
@@ -86,6 +87,13 @@ class PlaybackPrefs {
 
   /// Whether the picture goes on the surface behind the app; see [videoOutput].
   bool planeVideo({required bool android, required bool lowMemory}) => android && lowMemory && (videoOutput == 'plane' || videoOutput == 'auto');
+
+  /// Android: 'mpv', or 'exo' for Android's own player (Media3 ExoPlayer, services/exo_player.dart),
+  /// which opens the Dolby Vision decoder and draws picture subtitles itself. It plays where the
+  /// picture is on the video plane ([planeVideo]); mpv everywhere else.
+  final String player;
+
+  static const players = ['mpv', 'exo'];
 
   /// Seconds for the skip back / forward buttons and arrow keys.
   final int skipBack;
@@ -183,6 +191,7 @@ class PlaybackPrefs {
     bool? allowDirectStream,
     String? hwdec,
     String? videoOutput,
+    String? player,
     int? skipBack,
     int? skipForward,
     SkipMode? skipIntro,
@@ -220,6 +229,7 @@ class PlaybackPrefs {
     allowDirectStream: allowDirectStream ?? this.allowDirectStream,
     hwdec: hwdec ?? this.hwdec,
     videoOutput: videoOutput ?? this.videoOutput,
+    player: player ?? this.player,
     skipBack: skipBack ?? this.skipBack,
     skipForward: skipForward ?? this.skipForward,
     skipIntro: skipIntro ?? this.skipIntro,
@@ -264,6 +274,7 @@ class PlaybackPrefs {
     'allowDirectStream': allowDirectStream,
     'hwdec': hwdec,
     'videoOutput': videoOutput,
+    'player': player,
     'skipBack': skipBack,
     'skipForward': skipForward,
     'skipIntro': skipIntro.name,
@@ -318,6 +329,7 @@ class PlaybackPrefs {
       videoOutput: j['videoOutput'] == 'overlay' ? 'plane' : (videoOutputs.contains(j['videoOutput']) ? j['videoOutput'] as String : d.videoOutput),
       // 'external4kApp' (4K in Another App, removed in 0.9.49: it handed the Plex token to
       // whatever video app the TV picked) is ignored in old files and dropped on the next save.
+      player: players.contains(j['player']) ? j['player'] as String : d.player,
       skipBack: n('skipBack', d.skipBack, 1, 600),
       skipForward: n('skipForward', d.skipForward, 1, 600),
       skipIntro: SkipMode.parse(j['skipIntro'], d.skipIntro),

@@ -84,6 +84,9 @@ dependencies {
     // Works around crashes with desugaring on Android 12L and later (flutter_local_notifications README).
     implementation("androidx.window:window:1.0.0")
     implementation("androidx.window:window-java:1.0.0")
+    // Android's own player (ExoPlane.kt, services/exo_player.dart): Dolby Vision and PGS subtitles.
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
 }
 
 flutter {

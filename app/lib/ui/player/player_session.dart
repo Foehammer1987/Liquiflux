@@ -18,6 +18,7 @@ import '../../services/display_match.dart';
 import '../../services/gpu_memory.dart';
 import '../../services/aether_player.dart';
 import '../../services/avplay_player.dart';
+import '../../services/exo_player.dart';
 import '../../services/live_players.dart';
 import '../../services/mpv_tls.dart';
 import '../../services/playback_prefs.dart';
@@ -117,7 +118,9 @@ class PlayerSession extends ChangeNotifier {
     // same API (Samsung's AVPlay, AetherEngine on tvOS).
     final p = Player(
       configuration: config,
-      platformPlayer: isTizen ? AvPlayPlayer(configuration: config) : (isTvOS ? AetherPlayer(configuration: config) : null),
+      platformPlayer: isTizen
+          ? AvPlayPlayer(configuration: config)
+          : (isTvOS ? AetherPlayer(configuration: config) : (exo ? ExoPlayer(configuration: config, passthrough: prefs.passthrough) : null)),
     );
     // Leaving the app lets it go first, if the page hasn't yet (see LivePlayers).
     LivePlayers.add(p, _releasePlayer);
@@ -140,6 +143,14 @@ class PlayerSession extends ChangeNotifier {
   /// itself through [_planeSurface]; there is no media_kit [video] controller then. This is
   /// how Plex's app and Plezy show 4K on the 2019 Shield, where a texture got Liquiflux killed.
   late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv);
+
+  /// Android's own player ([ExoPlayer]) instead of mpv: Settings' Player, or the probe's
+  /// `player=exo` / `player=mpv`. It draws on the plane, so it needs one; a title it couldn't
+  /// play this run ([_exoFailed]) goes to mpv.
+  late final bool exo = plane && (Probe.value('player') ?? prefs.player) == 'exo' && !_exoFailed.contains(item.ratingKey);
+
+  /// Titles Android's player couldn't play since the app started.
+  static final _exoFailed = <String>{};
 
   late final VideoController? video = plane || isTizen || isTvOS
       ? null
@@ -633,7 +644,7 @@ class PlayerSession extends ChangeNotifier {
 
   /// With [direct] output, what the player can't show itself goes through Plex: a
   /// picture-based subtitle (burned in) or a video codec the hardware decoder doesn't take.
-  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
+  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
 
   PlexStream? get _video => streams.where((s) => s.isVideo).firstOrNull;
 
@@ -642,7 +653,7 @@ class PlayerSession extends ChangeNotifier {
   bool get soundNeedsServer => !PlayerDecoders.current.playsAudio(audio?.codec);
 
   /// The sound goes through Plex but nothing about the picture does.
-  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS, appleTv: isTvOS);
+  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS);
 
   /// Whether a track [decoders] can't decode sends the title through Plex. On a Mac, iPhone
   /// or iPad, and on Windows and Android, a film with Dolby TrueHD sound played silently
@@ -704,6 +715,12 @@ class PlayerSession extends ChangeNotifier {
   /// same stream as fatal ones, so only act if nothing has started playing.
   void _onError(String e) {
     debugPrint('player: $e');
+    // Android's player can't play it (it failed to open, or has no decoder for the sound
+    // picked): the same title again, in mpv.
+    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable) && (player.state.duration == Duration.zero || e.contains('no decoder'))) {
+      _exoFailed.add(item.ratingKey);
+      return onPlay(item);
+    }
     final wasTranscoding = transcoding;
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (_disposed || player.state.duration > Duration.zero || transcoding != wasTranscoding) return;
@@ -1134,7 +1151,8 @@ class PlayerSession extends ChangeNotifier {
   /// The order of mpv properties follows media_kit's own Android controller.
   @visibleForTesting
   Future<void> attachSurface(int wid, int width, int height) => _surfaceQueue = _surfaceQueue.then((_) async {
-    if (_disposed || !plane) return;
+    // Android's player takes the plane's surface itself (ExoPlane.kt).
+    if (_disposed || !plane || exo) return;
     if (wid == _wid) {
       if (wid != 0) await _set('android-surface-size', '${width}x$height');
       return;
@@ -1569,6 +1587,7 @@ class PlayerSession extends ChangeNotifier {
 
   /// For the probe's log: how smoothly mpv is getting frames on screen.
   Future<void> _logVideo() async {
+    if (player.platform case final ExoPlayer android when !_disposed) return debugPrint('probe video: exo ${await android.stats()}');
     final n = _native;
     if (n == null || _disposed) return;
     final at = int.tryParse(Probe.value('at') ?? '');
