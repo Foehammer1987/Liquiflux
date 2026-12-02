@@ -134,7 +134,7 @@ Windows and Android builds download libmpv from our forks, and the LGPL wants th
 source reachable by users. Push `forgeadmin/libmpv-android-video-build` and
 `forgeadmin/libmpv-win32-video-cmake` (branch `liquiflux` and their tags) to
 `github.com/foehammer1987/` under the same names, and publish the same release files there
-(tags `v1.1.7-liquiflux3` and `20241021-liquiflux1`, files and SHA256SUMS unchanged). Without
+(tags `v1.1.7-liquiflux3` and `20241021-liquiflux2-rc3`, files and SHA256SUMS unchanged). Without
 them a build on GitHub fails at the libmpv download, and the source links on the
 Open-Source Licenses page lead nowhere.
 

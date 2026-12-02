@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.47
+
+- **Windows: Dolby Vision profile 5 with the right colours.** Our Windows libmpv is now built from mpv of 29 November 2026 (with libplacebo 7.387), whose render API draws with gpu-next, which applies Dolby Vision reshaping. Before: green and purple. Also uses the D3D11 video decoder directly instead of copying frames.
+- Version 1.1.47+125 (Samsung packages 1.1.4700, 1.1.4701, 1.1.4702).
+
 ## 1.1.46
 
 Dolby Vision profile 5 with the right colours on Android devices without a Dolby Vision decoder, where the device can decode it fast enough.
