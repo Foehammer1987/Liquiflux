@@ -50,8 +50,12 @@ void main() {
     }
 
     expect(onRow('library:2'), isTrue, reason: 'focus stays on the TV Shows row');
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await _wait(t, 3);
+    // Down steps through the row's other controls, then on to Movies, now second.
+    for (var i = 0; i < 3 && !onRow('library:1'); i++) {
+      expect(onRow('library:2'), isTrue);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await _wait(t, 3);
+    }
     expect(onRow('library:1'), isTrue, reason: 'Down reaches Movies, now second');
     await t.pumpWidget(const SizedBox());
     await _wait(t, 50);

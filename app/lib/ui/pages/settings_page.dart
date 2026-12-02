@@ -1528,7 +1528,9 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               // No dragging on a TV: the arrows are what the remote can reach.
               if (isTv)
-                for (var i = 0; i < libs.length; i++) lib(i)
+                _Steps(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < libs.length; i++) lib(i)]),
+                )
               else
                 ReorderableListView(
                   shrinkWrap: true,
@@ -2145,6 +2147,47 @@ class _LibraryLine extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// On a TV, Down and Up step through the library lines' arrows and switches one at a time, in
+/// reading order, so the remote reaches every control; past the first or last they move on as usual.
+class _Steps extends StatelessWidget {
+  const _Steps({required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    child: Builder(
+      builder: (outer) => Actions(actions: {DirectionalFocusIntent: _StepAction(Focus.of(outer), outer)}, child: child),
+    ),
+  );
+}
+
+class _StepAction extends Action<DirectionalFocusIntent> {
+  _StepAction(this.group, this.outer);
+  final FocusNode group;
+
+  /// Above this action: where a move that leaves the lines goes.
+  final BuildContext outer;
+
+  @override
+  void invoke(DirectionalFocusIntent intent) {
+    final down = intent.direction == TraversalDirection.down;
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus != null && (down || intent.direction == TraversalDirection.up)) {
+      // Row by row (controls in a row share a centre line), left to right.
+      final stops = group.traversalDescendants.where((n) => n.canRequestFocus && !n.rect.isEmpty).toList()
+        ..sort((a, b) {
+          final dy = a.rect.center.dy - b.rect.center.dy;
+          return dy.abs() > 8 ? dy.sign.toInt() : a.rect.left.compareTo(b.rect.left);
+        });
+      final i = stops.indexOf(focus);
+      final j = down ? i + 1 : i - 1;
+      if (i >= 0 && j >= 0 && j < stops.length) return stops[j].requestFocus();
+    }
+    Actions.maybeInvoke(outer, intent);
   }
 }
 
