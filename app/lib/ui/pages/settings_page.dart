@@ -394,7 +394,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _Tab.playback => _playback(app, s.playback),
     _Tab.audio => _audioSubs(app, s.playback),
     _Tab.video => _video(app, s.playback),
-    _Tab.appearance => _appearance(app, s),
+    _Tab.appearance => [..._appearance(app, s), ..._sidebar(app)],
     _Tab.notifications => s.seerrEnabled ? _notifications(app, s) : const [],
     _Tab.tracking => [TrackingPanels(app: app)],
     _Tab.advanced => _advanced(app, c, s.playback),
@@ -525,7 +525,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _Section.playback => _playback(app, s.playback),
     _Section.audio => _audioSubs(app, s.playback),
     _Section.video => _video(app, s.playback),
-    _Section.appearance => _appearance(app, s),
+    _Section.appearance => [..._appearance(app, s), ..._sidebar(app)],
     _Section.notifications => s.seerrEnabled ? _notifications(app, s) : const [],
     _Section.advanced => _advancedOnly(app, c, s.playback),
     _Section.about => _about(c),
@@ -1456,6 +1456,93 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
   ];
 
+  /// Settings > Appearance > Sidebar: what the rail (on a phone, the More and Library menus) lists, and the
+  /// libraries' order. Kept per server and Plex Home user.
+  List<Widget> _sidebar(AppState app) {
+    final hidden = app.sidebarHidden;
+    void show(String id, bool on) => app.setSidebar(hidden: on ? (hidden..remove(id)) : (hidden..add(id)));
+    Widget page(String id, String label) => _Row(
+      label: label,
+      control: ConsoleSwitch(value: !hidden.contains(id), onChanged: (v) => show(id, v)),
+      last: id == 'channels' && isTouch,
+    );
+    final libs = app.orderedSections;
+    void move(int from, int to) {
+      final keys = libs.map((x) => x.key).toList();
+      keys.insert(to, keys.removeAt(from));
+      app.setSidebar(order: keys);
+    }
+
+    Widget lib(int i) {
+      final x = libs[i];
+      final id = 'library:${x.key}';
+      return _LibraryLine(
+        key: ValueKey(id),
+        index: i,
+        icon: x.type == 'show' ? LucideIcons.tv : LucideIcons.clapperboard,
+        title: x.title,
+        on: !hidden.contains(id),
+        onShow: (v) => show(id, v),
+        up: i == 0 ? null : () => move(i, i - 1),
+        down: i == libs.length - 1 ? null : () => move(i, i + 1),
+        last: i == libs.length - 1,
+      );
+    }
+
+    return [
+      ConsolePanel(
+        title: isTouch ? 'Menu' : 'Sidebar',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isTouch ? 'Which pages the bottom bar and More menu list. Home, Search and Settings always stay.' : 'Which pages the sidebar lists. Home, Search and Settings always stay.',
+              style: ConsoleText.caption.copyWith(color: context.c.text300),
+            ),
+            if (app.trendingShown) page('trending', 'Trending'),
+            page('collections', 'Collections'),
+            if (app.tvNetworks) page('tv-networks', 'TV Networks'),
+            page('moods', 'Moods'),
+            page('shuffle', 'Shuffle Play'),
+            page('channels', 'Channels'),
+            // Only where the rail pops out (TVs, narrow windows); phones have no edge tab.
+            if (!isTouch)
+              _Row(
+                label: 'Pulse the Edge Tab at Launch',
+                help: 'Where the sidebar pops out, the tab on the left edge pulses for a few seconds after Liquiflux opens.',
+                control: ConsoleSwitch(value: app.settings.sidebarPulse, onChanged: (v) => app.tweak((s) => s.copyWith(sidebarPulse: v))),
+                last: true,
+              ),
+          ],
+        ),
+      ),
+      if (libs.isNotEmpty)
+        ConsolePanel(
+          title: isTouch ? 'Libraries' : 'Sidebar Libraries',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                isTv ? 'Turn a library off to leave it out of the sidebar. Use the arrows to change the order.' : 'Turn a library off to leave it out. Drag the handle or use the arrows to change the order.',
+                style: ConsoleText.caption.copyWith(color: context.c.text300),
+              ),
+              // No dragging on a TV: the arrows are what the remote can reach.
+              if (isTv)
+                for (var i = 0; i < libs.length; i++) lib(i)
+              else
+                ReorderableListView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  buildDefaultDragHandles: false,
+                  onReorderItem: move,
+                  children: [for (var i = 0; i < libs.length; i++) lib(i)],
+                ),
+            ],
+          ),
+        ),
+    ];
+  }
+
   List<Widget> _notifications(AppState app, Settings s) => [
     ConsolePanel(
       title: 'Ready to Watch',
@@ -1724,7 +1811,7 @@ enum _Section {
   playback('Playback', 'Watching', LucideIcons.play, 'Quality, skipping, Up Next'),
   audio('Audio & Subtitles', 'Watching', LucideIcons.captions, 'Languages, subtitle style, sound'),
   video('Video', 'Watching', LucideIcons.monitor, 'Decoding, picture size'),
-  appearance('Appearance', 'App', LucideIcons.palette, 'Theme, trailers, spoilers'),
+  appearance('Appearance', 'App', LucideIcons.palette, 'Theme, trailers, spoilers, menus'),
   notifications('Notifications', 'App', LucideIcons.bell, 'When a request is ready'),
   advanced('Advanced', 'App', LucideIcons.slidersHorizontal, 'Updates, mpv, image cache'),
   about('About', 'App', LucideIcons.info, 'Licenses, privacy policy');
@@ -2014,6 +2101,51 @@ class _Warning extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// A library in Settings > Appearance > Sidebar: a drag handle (not on a TV), its name, up and down
+/// arrows and whether the sidebar shows it.
+class _LibraryLine extends StatelessWidget {
+  const _LibraryLine({super.key, required this.index, required this.icon, required this.title, required this.on, required this.onShow, required this.up, required this.down, this.last = false});
+  final int index;
+  final IconData icon;
+  final String title;
+  final bool on;
+  final ValueChanged<bool> onShow;
+  final VoidCallback? up;
+  final VoidCallback? down;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: Space.space2),
+      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: c.border100))),
+      child: Row(
+        children: [
+          if (!isTv)
+            ReorderableDragStartListener(
+              index: index,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Padding(padding: const EdgeInsets.all(Space.space2), child: Icon(LucideIcons.gripVertical, size: 20, color: c.text300)),
+              ),
+            ),
+          Icon(icon, size: 20, color: on ? c.text100 : c.text300),
+          const SizedBox(width: Space.space3),
+          Expanded(
+            child: Text(title, style: ConsoleText.bodyStrong.copyWith(color: on ? c.text100 : c.text300), overflow: TextOverflow.ellipsis),
+          ),
+          ConsoleButton(label: 'Move $title up', icon: LucideIcons.chevronUp, iconOnly: true, onPressed: up),
+          const SizedBox(width: Space.space1),
+          ConsoleButton(label: 'Move $title down', icon: LucideIcons.chevronDown, iconOnly: true, onPressed: down),
+          const SizedBox(width: Space.space3),
+          ConsoleSwitch(value: on, onChanged: onShow),
+        ],
+      ),
+    );
+  }
 }
 
 class _Row extends StatelessWidget {

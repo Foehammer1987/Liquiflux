@@ -67,10 +67,14 @@ class Intro extends StatefulWidget {
     return done.future.timeout(const Duration(seconds: 1), onTimeout: () {});
   }
 
+  /// True once the intro has played (or was skipped) this launch.
+  static final ended = ValueNotifier(false);
+
   /// Once the intro is over (or isn't shown): the images' memory goes, and on Android the
   /// window behind the app goes back from the launch screen to black, which the video plane
   /// needs (see MainActivity.onCreate).
   static Future<void> over() async {
+    ended.value = true;
     for (var i = 0; i < _images.length; i++) {
       _images[i]?.dispose();
       _images[i] = null;

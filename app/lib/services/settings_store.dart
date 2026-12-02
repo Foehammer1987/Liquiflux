@@ -48,6 +48,8 @@ class Settings {
     this.plexUserThumb = '',
     this.askProfile = false,
     this.profiles = const {},
+    this.sidebar = const {},
+    this.sidebarPulse = true,
     required this.clientId,
   });
 
@@ -146,6 +148,13 @@ class Settings {
   /// audio and subtitles), by uuid, kept while someone else is in use. See [profileData].
   final Map<String, Map<String, dynamic>> profiles;
 
+  /// Settings > Appearance > Sidebar, by server and Plex Home user (`<machine id>|<profileKey>`):
+  /// 'hide' = rail ids left out, 'order' = library keys in the order chosen.
+  final Map<String, Map<String, dynamic>> sidebar;
+
+  /// Pulse the sidebar's edge tab for a few seconds after launch.
+  final bool sidebarPulse;
+
   /// Stable per-install id that Plex shows under Authorized Devices.
   final String clientId;
 
@@ -205,6 +214,8 @@ class Settings {
       riptideEnabled: s.riptideEnabled,
       askProfile: s.askProfile,
       profiles: s.profiles,
+      sidebar: s.sidebar,
+      sidebarPulse: s.sidebarPulse,
       clientId: s.clientId,
     );
   }
@@ -264,6 +275,8 @@ class Settings {
     String? plexUserThumb,
     bool? askProfile,
     Map<String, Map<String, dynamic>>? profiles,
+    Map<String, Map<String, dynamic>>? sidebar,
+    bool? sidebarPulse,
   }) => Settings(
     plexHomeToken: plexHomeToken ?? this.plexHomeToken,
     plexOwnerId: plexOwnerId ?? this.plexOwnerId,
@@ -272,6 +285,8 @@ class Settings {
     plexUserThumb: plexUserThumb ?? this.plexUserThumb,
     askProfile: askProfile ?? this.askProfile,
     profiles: profiles ?? this.profiles,
+    sidebar: sidebar ?? this.sidebar,
+    sidebarPulse: sidebarPulse ?? this.sidebarPulse,
     playback: playback ?? this.playback,
     taste: taste ?? this.taste,
     notifyReady: notifyReady ?? this.notifyReady,
@@ -465,10 +480,16 @@ class SettingsStore {
       plexUserName: _str(j, 'plexUserName') ?? '',
       plexUserThumb: (_str(j, 'plexUserThumb') ?? '').startsWith('https://') ? _str(j, 'plexUserThumb')! : '',
       askProfile: _bool(j, 'askProfile') ?? false,
+      sidebarPulse: _bool(j, 'sidebarPulse') ?? true,
       profiles: {
         if (j['profiles'] is Map)
           for (final e in (j['profiles'] as Map).entries)
             if (e.key is String && RegExp(r'^[A-Za-z0-9-]{0,64}$').hasMatch(e.key as String) && e.value is Map<String, dynamic>) e.key as String: e.value as Map<String, dynamic>,
+      },
+      sidebar: {
+        if (j['sidebar'] is Map)
+          for (final e in (j['sidebar'] as Map).entries)
+            if (e.key is String && e.value is Map<String, dynamic>) e.key as String: e.value as Map<String, dynamic>,
       },
       plexServerName: _str(j, 'plexServerName') ?? '',
       plexMachineId: env['CONSOLE_PLEX_URL'] != null ? '' : RegExp(r'^[\w.-]{1,128}$').hasMatch(_str(j, 'plexMachineId') ?? '') ? _str(j, 'plexMachineId')! : '',
@@ -555,6 +576,8 @@ class SettingsStore {
       'plexUserThumb': s.plexUserThumb,
       'askProfile': s.askProfile,
       'profiles': s.profiles,
+      'sidebar': s.sidebar,
+      'sidebarPulse': s.sidebarPulse,
       'clientId': s.clientId,
     };
     final values = {'plexToken': s.plexToken, 'plexAccountToken': s.plexAccountToken, 'plexHomeToken': s.plexHomeToken, 'seerrApiKey': s.seerrApiKey, 'traktClientId': s.traktClientId, 'traktClientSecret': s.traktClientSecret};

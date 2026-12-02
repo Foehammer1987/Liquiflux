@@ -108,7 +108,7 @@ class TouchBar extends StatelessWidget {
   }
 
   void _library(BuildContext context) {
-    final sections = app.sections;
+    final sections = app.sidebarSections;
     if (sections.length == 1) return go(LibraryDest(sections.first.key));
     _sheet(context, 'Your Library', [
       for (final s in sections)
@@ -119,12 +119,12 @@ class TouchBar extends StatelessWidget {
   void _more(BuildContext context) {
     final who = app.profile;
     _sheet(context, 'More', [
-      if (app.trendingShown) _SheetItem(LucideIcons.flame, 'Trending', () => go(const TrendingDest()), on: current == 'trending'),
+      if (app.trendingShown && app.sidebarShows('trending')) _SheetItem(LucideIcons.flame, 'Trending', () => go(const TrendingDest()), on: current == 'trending'),
       // Not in the Samsung store build (AppState.tvNetworks); kept here for the same rule.
-      if (app.tvNetworks) _SheetItem(LucideIcons.satelliteDish, 'TV Networks', () => go(const TvCollectionsDest()), on: current == 'tv-networks'),
-      _SheetItem(LucideIcons.sparkles, 'Moods', () => go(const MoodsDest()), on: current == 'moods'),
-      _SheetItem(LucideIcons.shuffle, 'Shuffle Play', () => showShuffle(context)),
-      _SheetItem(LucideIcons.radioTower, 'Channels', () => go(const ChannelsDest()), on: current == 'channels'),
+      if (app.tvNetworks && app.sidebarShows('tv-networks')) _SheetItem(LucideIcons.satelliteDish, 'TV Networks', () => go(const TvCollectionsDest()), on: current == 'tv-networks'),
+      if (app.sidebarShows('moods')) _SheetItem(LucideIcons.sparkles, 'Moods', () => go(const MoodsDest()), on: current == 'moods'),
+      if (app.sidebarShows('shuffle')) _SheetItem(LucideIcons.shuffle, 'Shuffle Play', () => showShuffle(context)),
+      if (app.sidebarShows('channels')) _SheetItem(LucideIcons.radioTower, 'Channels', () => go(const ChannelsDest()), on: current == 'channels'),
       if (app.settings.seerrReady) _SheetItem(LucideIcons.download, 'Requests', () => go(const RequestsDest()), on: current == 'requests', badge: app.activeRequestCount),
       if ((app.homeList?.length ?? 0) > 1) _SheetItem(LucideIcons.usersRound, who == null ? 'Switch Profile' : 'Switch Profile (${who.name})', profiles),
       _SheetItem(LucideIcons.settings, 'Settings', () => go(const SettingsDest()), on: current == 'settings', alert: app.plexConn == Conn.failed),
@@ -235,8 +235,8 @@ class TouchBar extends StatelessWidget {
         children: [
           item('home', LucideIcons.house, 'Home', () => go(const HomeDest())),
           item('search', LucideIcons.search, 'Search', search),
-          if (app.sections.isNotEmpty) item('library', LucideIcons.clapperboard, 'Library', () => _library(context)),
-          item('collections', LucideIcons.layers, 'Collections', () => go(const CollectionsDest())),
+          if (app.sidebarSections.isNotEmpty) item('library', LucideIcons.clapperboard, 'Library', () => _library(context)),
+          if (app.sidebarShows('collections')) item('collections', LucideIcons.layers, 'Collections', () => go(const CollectionsDest())),
           item('more', LucideIcons.menu, 'More', () => _more(context), badge: moreBadge, alert: moreAlert),
         ],
       ),
