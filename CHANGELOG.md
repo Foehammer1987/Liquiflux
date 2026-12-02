@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.53
+
+Passthrough off on a TV box without Dolby or DTS decoders stays in Android Player (issue #137).
+
+- **Android Player decodes AC3, E-AC3, TrueHD and DTS (including DTS-HD MA) itself** when Passthrough is off and the device has no decoder of its own for them, as on the Shield. Before, those titles went to mpv, so a Dolby Vision profile 5 title lost 1.1.51's colour route. It uses Media3's FFmpeg audio decoder on the FFmpeg already inside the app's libmpv, so the app gets no bigger than a few hundred KB. The device's own decoders still come first, and Passthrough on is unchanged.
+- Version 1.1.53+131 (Samsung packages 1.1.5300, 1.1.5301, 1.1.5302).
+
 ## 1.1.51
 
 Dolby Vision profile 5 with the right colours in Android Player, on TVs, boxes and phones without a Dolby Vision decoder, including the 2019 Shield.

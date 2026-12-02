@@ -49,6 +49,13 @@ android {
         }
     }
 
+    // Android Player's FFmpeg audio decoder (src/main/cpp/ffmpeg/README.md).
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/ffmpeg/CMakeLists.txt")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -89,6 +96,8 @@ dependencies {
     // Plex's conversions are HLS; without it a converted title can't open in Android Player.
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    // For the FFmpeg audio decoder's classes (src/main/java/androidx/media3/decoder/ffmpeg).
+    implementation("androidx.media3:media3-decoder:1.11.1")
     testImplementation("junit:junit:4.13.2")
 }
 

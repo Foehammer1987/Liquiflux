@@ -151,6 +151,11 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
                 if (passthrough) super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
                 else DefaultAudioSink.Builder().setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).build()
         }.setEnableDecoderFallback(true)
+            // Passthrough off: a format the device has no decoder for (the Shield: AC3, E-AC3,
+            // TrueHD, DTS) is decoded with the FFmpeg inside libmpv (cpp/ffmpeg), after the
+            // device's own decoders, so the title stays in Android Player. Passthrough on keeps
+            // the bitstream path only, as before.
+            .setExtensionRendererMode(if (passthrough) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         // Profile 5 goes to the plain HEVC decoder; Dv5Gl colours what it decodes.
         if (dv5) renderers.setMediaCodecSelector { mime, secure, tunneling ->
             MediaCodecSelector.DEFAULT.getDecoderInfos(if (mime == MimeTypes.VIDEO_DOLBY_VISION) MimeTypes.VIDEO_H265 else mime, secure, tunneling)
