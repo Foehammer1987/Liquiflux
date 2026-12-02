@@ -85,7 +85,9 @@ class PlaybackPrefs {
   bool directVideo({required bool android, required bool lowMemory}) =>
       android && (videoOutput == 'direct' || videoOutput == 'plane' || (videoOutput == 'auto' && lowMemory));
 
-  /// Whether the picture goes on the surface behind the app; see [videoOutput].
+  /// Whether the picture goes on the surface behind the app; see [videoOutput]. The session
+  /// passes the see-through window (seeThroughWindow: a low-memory TV, or Android Player) as
+  /// [lowMemory], here and in [directVideo].
   bool planeVideo({required bool android, required bool lowMemory}) => android && lowMemory && (videoOutput == 'plane' || videoOutput == 'auto');
 
   /// Android: 'exo' (the default) for Android's own player (Media3 ExoPlayer, services/exo_player.dart),

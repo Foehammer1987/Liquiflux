@@ -26,6 +26,25 @@ class MainActivity : FlutterActivity() {
         !Process.is64Bit() || (mem.totalMem shr 20) < 3300 || probe.split(',').contains("lowmem")
     }
 
+    /**
+     * The window is see-through, for the VideoPlane: on a low-memory TV, and wherever Android
+     * Player (ExoPlayer) is chosen with Video Output on Auto or Video Plane, read from the
+     * settings Dart saved (both are the default). Dart asks for this (`seeThrough`) and puts
+     * the picture on the plane only then, so the two always agree; a change of Player there
+     * takes effect on the next start.
+     */
+    private val seeThrough by lazy {
+        lowMemory || try {
+            val p = org.json.JSONObject(java.io.File(filesDir, "settings.json").readText()).optJSONObject("playback")
+            p?.optString("player", "exo") != "mpv" && p?.optString("videoOutput", "auto") in setOf(null, "auto", "plane")
+        } catch (e: java.io.FileNotFoundException) {
+            true
+        } catch (e: Exception) {
+            Log.w("MainActivity", "settings: $e")
+            false
+        }
+    }
+
     private var textureView: FlutterTextureView? = null
     private var started = false
     private var reconnectPending = false
@@ -55,11 +74,11 @@ class MainActivity : FlutterActivity() {
     /** The probe's `surface`: Flutter on its own surface as before 0.9.9, to measure the TextureView. */
     private val ownSurface get() = probe.split(',').contains("surface")
 
-    // On 32-bit TVs Flutter draws into a transparent TextureView so the picture's SurfaceView
+    // With the plane (see seeThrough) Flutter draws into a transparent TextureView so the picture's SurfaceView
     // (VideoPlane) can sit underneath it, as Plezy does. Elsewhere Flutter keeps its own surface.
-    override fun getRenderMode(): RenderMode = if (lowMemory && !ownSurface) RenderMode.texture else super.getRenderMode()
+    override fun getRenderMode(): RenderMode = if (seeThrough && !ownSurface) RenderMode.texture else super.getRenderMode()
 
-    override fun getTransparencyMode(): TransparencyMode = if (lowMemory && !ownSurface) TransparencyMode.transparent else super.getTransparencyMode()
+    override fun getTransparencyMode(): TransparencyMode = if (seeThrough && !ownSurface) TransparencyMode.transparent else super.getTransparencyMode()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -123,9 +142,14 @@ class MainActivity : FlutterActivity() {
             if (call.method == "flags") result.success(probe) else result.notImplemented()
         }
         MethodChannel(messenger, "liquiflux/window").setMethodCallHandler { call, result ->
-            if (call.method != "plain") return@setMethodCallHandler result.notImplemented()
-            window.setBackgroundDrawableResource(android.R.color.black)
-            result.success(null)
+            when (call.method) {
+                "plain" -> {
+                    window.setBackgroundDrawableResource(android.R.color.black)
+                    result.success(null)
+                }
+                "seeThrough" -> result.success(seeThrough && !ownSurface)
+                else -> result.notImplemented()
+            }
         }
     }
 

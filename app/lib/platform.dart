@@ -106,6 +106,11 @@ bool forceLowMemory = false;
 /// and close apps in the background when memory runs low.
 final bool isLowMemoryTv = (Platform.isAndroid && (forceLowMemory || is32BitAndroid || lowMemoryRam(deviceRamMb))) || isTizen;
 
+/// Android: the app's window is see-through, so the picture can go on the VideoPlane behind it.
+/// MainActivity decides when the window is made (a low-memory TV, or Android Player chosen) and
+/// main() asks it once, so the two never disagree.
+bool seeThroughWindow = false;
+
 /// Whether a 64-bit device with [ramMb] of RAM counts as low on memory.
 bool lowMemoryRam(int? ramMb) => ramMb != null && ramMb < lowMemoryRamMb;
 

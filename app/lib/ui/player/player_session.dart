@@ -109,7 +109,7 @@ class PlayerSession extends ChangeNotifier {
   /// way, so the player page draws text ones and Plex burns in picture-based ones.
   /// On a Samsung TV, Samsung's player always works this way: it draws on the TV's own
   /// video plane and the app draws the subtitles ([AvPlayPlayer]).
-  late final bool direct = isTizen || isTvOS || prefs.directVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv);
+  late final bool direct = isTizen || isTvOS || prefs.directVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow);
 
   late final Player player = () {
     // Streams may only pull in more over the web, never local files.
@@ -143,7 +143,8 @@ class PlayerSession extends ChangeNotifier {
   /// The picture is on a surface of its own behind the app ([VideoPlane]), which reports
   /// itself through [_planeSurface]; there is no media_kit [video] controller then. This is
   /// how Plex's app and Plezy show 4K on the 2019 Shield, where a texture got Liquiflux killed.
-  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv);
+  // The window decides (seeThroughWindow): a low-memory TV, or Android Player chosen at start.
+  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow);
 
   /// Android's own player ([ExoPlayer]) instead of mpv: Settings' Player, or the probe's
   /// `player=exo` / `player=mpv`. It draws on the plane, so it needs one; a title it couldn't

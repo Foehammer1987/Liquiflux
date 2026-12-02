@@ -69,6 +69,9 @@ Future<void> _main() async {
   await Probe.init();
   // Before anything asks whether this is a low-memory TV.
   if (Probe.has('lowmem')) forceLowMemory = true;
+  if (Platform.isAndroid) {
+    seeThroughWindow = await const MethodChannel('liquiflux/window').invokeMethod<bool>('seeThrough').catchError((Object _) => null) ?? isLowMemoryTv;
+  }
   if (isTizen) debugPrint('Samsung TV, Tizen ${Platform.environment['TIZEN_API_VERSION']}, ${deviceRamMb ?? '?'} MB RAM');
   if (Platform.isAndroid) debugPrint('memory: ${deviceRamMb ?? '?'} MB RAM, ${is32BitAndroid ? '32' : '64'}-bit, low-memory mode ${isLowMemoryTv ? 'on' : 'off'}');
   if (Probe.has('blank')) {

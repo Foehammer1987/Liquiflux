@@ -1393,17 +1393,16 @@ class _SettingsPageState extends State<SettingsPage> {
                   : 'Direct has the TV draw the picture itself, which uses far less memory. Subtitles are then drawn by Liquiflux, and picture-based ones are burned in by the server. Enhanced renders with mpv for HDR tone mapping and the picture options below. Applies to the next title.',
               control: ConsoleDropdown<String>(
                 width: 200,
-                options: [('auto', isLowMemoryTv ? 'Auto (Video Plane)' : 'Auto (Enhanced)'), if (isLowMemoryTv) ('plane', 'Video Plane'), ('direct', 'Direct'), ('mpv', 'Enhanced')],
-                // Video Plane needs a 32-bit TV's window; elsewhere it runs as Direct.
-                value: !isLowMemoryTv && p.videoOutput == 'plane' ? 'direct' : p.videoOutput,
+                options: [('auto', seeThroughWindow ? 'Auto (Video Plane)' : 'Auto (Enhanced)'), if (seeThroughWindow) ('plane', 'Video Plane'), ('direct', 'Direct'), ('mpv', 'Enhanced')],
+                // Video Plane needs the see-through window; elsewhere it runs as Direct.
+                value: !seeThroughWindow && p.videoOutput == 'plane' ? 'direct' : p.videoOutput,
                 onChanged: (v) => _set(app, p.copyWith(videoOutput: v)),
               ),
             ),
-          // Android's player draws on the Video Plane, which only a 32-bit TV's window has so far.
-          if (Platform.isAndroid && isLowMemoryTv)
+          if (Platform.isAndroid)
             _Row(
               label: 'Player',
-              help: 'Android Player is the TV\'s own player: it plays Dolby Vision as Dolby Vision and draws picture-based subtitles itself, so 4K HDR titles with them aren\'t converted by the server. It needs Video Output on Auto or Video Plane. A title it can\'t open plays with mpv; mpv here plays every title with mpv. Applies to the next title.',
+              help: 'Android Player is the TV\'s own player: it plays Dolby Vision as Dolby Vision and draws picture-based subtitles itself, so 4K HDR titles with them aren\'t converted by the server. It needs Video Output on Auto or Video Plane. A title it can\'t open plays with mpv; mpv here plays every title with mpv. Applies to the next title on a low-memory TV, and the next time Liquiflux starts elsewhere.',
               control: ConsoleDropdown<String>(
                 width: 200,
                 options: const [('exo', 'Android Player'), ('mpv', 'mpv')],
