@@ -121,4 +121,14 @@ void main() {
     expect(PlayerDockHost.miniSize(const Size(800, 600)).width, 300);
     expect(PlayerDockHost.miniSize(const Size(3840, 2160)).width, 480);
   });
+
+  test('on a phone, upright or on its side, the mini player fits inside the screen in every corner', () {
+    for (final phone in const [Size(360, 780), Size(412, 915), Size(915, 412), Size(780, 360)]) {
+      for (final c in const [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight]) {
+        final r = PlayerDockHost.miniRect(phone, c);
+        expect(Offset.zero & phone, isA<Rect>().having((s) => s.contains(r.topLeft) && s.contains(r.bottomRight - const Offset(1, 1)), 'contains $c on $phone', isTrue));
+        expect(r.width, greaterThanOrEqualTo(phone.shortestSide * 0.6));
+      }
+    }
+  });
 }

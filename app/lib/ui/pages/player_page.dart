@@ -268,7 +268,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     unawaited(SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     Pip.active.addListener(_pipChanged);
-    _touchPlaying = _s.player.stream.playing.listen((on) => unawaited(Pip.playing(on, aspect: _videoAspect)));
+    _touchPlaying = _s.player.stream.playing.listen((on) => unawaited(Pip.playing(on && !_mini, aspect: _videoAspect)));
   }
 
   void _touchEnd() {
@@ -348,6 +348,13 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     final mini = _mini;
     if (mini == _wasMini) return;
     _wasMini = mini;
+    // A phone: the app turns with the phone while the player is in its corner, with its bars.
+    if (isTouch) {
+      unawaited(SystemChrome.setPreferredOrientations(mini ? const [] : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]));
+      unawaited(SystemChrome.setEnabledSystemUIMode(mini ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky));
+      // Going Home from the mini player doesn't float it over other apps.
+      unawaited(Pip.playing(!mini && _s.player.state.playing, aspect: _videoAspect));
+    }
     if (mini) {
       // Panels, the info and the pause screen don't fit in the corner.
       _pauseTimer?.cancel();
@@ -1055,12 +1062,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                         const SizedBox(width: Space.space2),
                         _RoundButton(icon: LucideIcons.info, label: 'Playback Info (I)', on: _info, tint: tint, onTap: () => setState(() => _info = !_info)),
                         const SizedBox(width: Space.space2),
-                        if (Pip.supported) ...[
+                        // A phone's picture-in-picture button is the in-app mini player (the app stays
+                        // usable around it); the system's PiP is for leaving the app.
+                        if (Pip.supported && !PlayerDock.enabled) ...[
                           _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Picture in Picture', tint: tint, onTap: offer == null ? () => unawaited(Pip.enter(aspect: _videoAspect)) : null),
                           const SizedBox(width: Space.space2),
                         ],
                         if (PlayerDock.enabled) ...[
-                          _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
+                          _RoundButton(icon: LucideIcons.pictureInPicture2, label: isTouch ? 'Picture in Picture' : 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
                           const SizedBox(width: Space.space2),
                         ],
                         if (isDesktop && customTitleBar && !_fullscreen) const Padding(padding: EdgeInsets.only(top: 0), child: WindowButtons(height: 36)) else const SizedBox(width: Space.space4),
@@ -2133,7 +2142,8 @@ class _MiniControlsState extends State<_MiniControls> {
 
   Widget _build(PlayerSession s, bool playing) {
     // Paused, the controls stay up, so it's clear why the picture has stopped.
-    final show = _hover || !playing;
+    // No hover on a touch screen: the buttons stay up (tap the picture to go back to full).
+    final show = _hover || !playing || isTouch;
     return MouseRegion(
         // Clicks between the buttons go on to the picture, which expands it.
         opaque: false,
