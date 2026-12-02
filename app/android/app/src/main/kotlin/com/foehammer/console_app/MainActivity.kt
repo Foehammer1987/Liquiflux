@@ -1,6 +1,7 @@
 package com.foehammer.console_app
 
 import android.annotation.TargetApi
+import android.app.ActivityManager
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.Build
@@ -15,8 +16,15 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    /** A 32-bit app (isLowMemoryTv in platform.dart): the 2019 Shield, Fire TV sticks. */
-    private val lowMemory = !Process.is64Bit()
+    /**
+     * The same rule as isLowMemoryTv in platform.dart (32-bit, under 3300 MB of RAM, or the
+     * `lowmem` probe), which puts the picture on the VideoPlane. If the two disagree, the plane
+     * sits behind an opaque Flutter surface and covers the player's controls (2015 Shield).
+     */
+    private val lowMemory by lazy {
+        val mem = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        !Process.is64Bit() || (mem.totalMem shr 20) < 3300 || probe.split(',').contains("lowmem")
+    }
 
     private var textureView: FlutterTextureView? = null
     private var started = false

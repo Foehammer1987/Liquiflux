@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.38
+
+Skip Intro, Up Next and the player controls show again on 64-bit Android TVs with 3 GB of RAM or less (2015 Shield, newer Fire TV sticks). The video was drawn over them.
+
+- Version 1.1.38+115 (Samsung packages 1.1.3800, 1.1.3801, 1.1.3802).
+
 ## 1.1.29
 
 Home hero art fills the screen on TVs and desktops (issue #88).
