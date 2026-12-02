@@ -41,6 +41,15 @@ void main() {
     expect(PlayerSession.reshapesDv(video: dv8, dvDecoder: false, lowMemory: false), isFalse);
   });
 
+  test('a second of dropped frames 25 s in marks the device too slow for it, and that is saved', () {
+    expect(PlayerSession.tooSlowToReshape(dropped: 23, fps: 23.976), isFalse);
+    expect(PlayerSession.tooSlowToReshape(dropped: 24, fps: 23.976), isTrue);
+    expect(PlayerSession.tooSlowToReshape(dropped: 30, fps: 59.94), isFalse);
+    expect(PlayerSession.tooSlowToReshape(dropped: 24), isTrue);
+    expect(const PlaybackPrefs().dvReshapeSlow, isFalse);
+    expect(PlaybackPrefs.fromJson(const PlaybackPrefs().copyWith(dvReshapeSlow: true).toJson()).dvReshapeSlow, isTrue);
+  });
+
   test('Player is saved, and a value it does not know reads as the default, Android Player', () {
     expect(const PlaybackPrefs().player, 'exo');
     expect(PlaybackPrefs.fromJson(const PlaybackPrefs().copyWith(player: 'mpv').toJson()).player, 'mpv');

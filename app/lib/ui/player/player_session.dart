@@ -158,6 +158,33 @@ class PlayerSession extends ChangeNotifier {
   static bool reshapesDv({PlexStream? video, required bool dvDecoder, required bool lowMemory}) =>
       (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory;
 
+  Timer? _reshapeCheck;
+
+  /// Shown by the next session (this one closes for it).
+  static String? _handOverNote;
+
+  /// 25 s into a [_reshape] title: if the software decoder dropped a second's worth of frames
+  /// or more (the Galaxy S25 drops half of a 4K film's), this device plays profile 5 the
+  /// hardware way from now on (wrong colours, smooth), starting with this title, from here.
+  Future<void> _checkReshape() async {
+    final n = _native;
+    if (n == null || _disposed) return;
+    final dropped = int.tryParse(await n.getProperty('frame-drop-count')) ?? 0;
+    if (_disposed || !tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate)) return;
+    debugPrint('player: software Dolby Vision too slow here ($dropped frames dropped), hardware from now on');
+    // Saved now, not after the usual pause: the next session reads it as it starts.
+    _saveTimer?.cancel();
+    onPrefs(prefs = prefs.copyWith(dvReshapeSlow: true));
+    _dvReshape.remove(item.ratingKey);
+    if (_resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
+    _handOverNote = 'Too slow for Dolby Vision colours here: playing the faster way';
+    return onPlay(item);
+  }
+
+  /// A second's worth of dropped frames (24 when the rate is unknown).
+  @visibleForTesting
+  static bool tooSlowToReshape({required int dropped, double? fps}) => dropped >= ((fps ?? 0) > 0 ? fps!.round() : 24);
+
   /// Android's own player ([ExoPlayer]) instead of mpv: Settings' Player, or the probe's
   /// `player=exo` / `player=mpv`. It draws on the plane, so it needs one; a title it couldn't
   /// play this run ([_exoFailed]) goes to mpv.
@@ -174,7 +201,7 @@ class PlayerSession extends ChangeNotifier {
       ? null
       : VideoController(
           player,
-          configuration: direct ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec') : VideoControllerConfiguration(vo: Platform.isAndroid ? 'gpu-next' : null, hwdec: _reshape ? 'no' : prefs.hwdec),
+          configuration: direct ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec') : VideoControllerConfiguration(vo: _reshape ? 'gpu-next' : null, hwdec: _reshape ? 'no' : prefs.hwdec),
         );
   NativePlayer? get _native => player.platform is NativePlayer ? player.platform as NativePlayer : null;
 
@@ -341,6 +368,8 @@ class PlayerSession extends ChangeNotifier {
   Future<void> start() async {
     // Taken before the first await: the session handing over disposes after this starts.
     final carried = _exoStoppedAt.remove(item.ratingKey);
+    final note = _handOverNote;
+    _handOverNote = null;
     sleep.addListener(_sleepChanged);
     if (TvSleep.supported) unawaited(TvSleep.check());
     _sleepCheck = Timer.periodic(const Duration(seconds: 1), (_) => _checkSleep());
@@ -368,6 +397,8 @@ class PlayerSession extends ChangeNotifier {
         player.stream.duration.listen((d) {
           if (d > Duration.zero && !ready) {
             ready = true;
+            if (note != null) flash(note);
+            if (_reshape) _reshapeCheck = Timer(const Duration(seconds: 25), () => unawaited(_checkReshape()));
             _scrobbleState(player.state.playing);
             notifyListeners();
           }
@@ -395,7 +426,7 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
-    if (Platform.isAndroid && !_reshape && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv)) {
+    if (Platform.isAndroid && !_reshape && !prefs.dvReshapeSlow && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv)) {
       if (_disposed) return;
       _dvReshape.add(item.ratingKey);
       return onPlay(item);
@@ -487,6 +518,7 @@ class PlayerSession extends ChangeNotifier {
     _exoStoppedAt.remove(item.ratingKey);
     _report?.cancel();
     _probeVideo?.cancel();
+    _reshapeCheck?.cancel();
     _toastTimer?.cancel();
     _countdownTimer?.cancel();
     _sleepCheck?.cancel();
@@ -1321,6 +1353,10 @@ class PlayerSession extends ChangeNotifier {
     await _set('ytdl', 'no');
     for (final (name, value) in p.mpvOptionPairs) {
       if (mpvOptionAllowed(name) && !(direct && name == 'hwdec')) await _set(name, value);
+    }
+    // Probe `mpv=name~value/name~value`: mpv options for one measuring launch.
+    for (final o in (Probe.value('mpv') ?? '').split('/').where((o) => o.contains('~'))) {
+      await _set(o.substring(0, o.indexOf('~')), o.substring(o.indexOf('~') + 1));
     }
   }
 

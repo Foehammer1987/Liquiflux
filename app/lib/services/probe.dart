@@ -50,6 +50,7 @@ import 'gpu_memory.dart';
 /// * `playat=T`: `play` starts T seconds after launch instead of 30.
 /// * `full`: on Windows, `play` puts the window full screen first.
 /// * `at=T`: the title `play` starts plays from T seconds in.
+/// * `mpv=NAME~VALUE/NAME~VALUE`: mpv options set after the saved ones, for this launch.
 /// * `quit=T`: on Windows, the app closes T seconds after launch.
 /// * `mini=T`: on a desktop, T seconds after `play` starts the title, the player goes to the
 ///   mini player, the app behind it scrolls down and back, the mini player moves to the
