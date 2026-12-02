@@ -909,6 +909,9 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           PlayerDock.instance.expand();
         } else if (_sheet != null || _together) {
           _closePanels();
+        } else if (_paused) {
+          // A tap beside the pause screen (in a phone's camera strip) lands here: resume, as on it.
+          _toggle();
         } else if (isTouch) {
           _touchTap(showChrome);
         } else {
@@ -1053,37 +1056,37 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
               child: SizedBox(
                 height: 120,
                 child: Stack(
-                children: [
-                  if (isDesktop && customTitleBar && !_fullscreen) const Positioned.fill(child: DragToMoveArea(child: SizedBox.expand())),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Space.space4, Space.space4, 0, 0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _RoundButton(icon: LucideIcons.arrowLeft, label: 'Back', onTap: _exit),
-                        const SizedBox(width: Space.space3),
-                        Expanded(
-                          child: _TitleBlock(item: it, session: _s, tint: tint, accent: accent),
-                        ),
-                        _TogetherButton(tint: tint, ratingKey: it.ratingKey, open: _together, focusNode: _togetherFocus, onTap: _toggleTogether),
-                        const SizedBox(width: Space.space2),
-                        _RoundButton(icon: LucideIcons.info, label: 'Playback Info (I)', on: _info, tint: tint, onTap: () => setState(() => _info = !_info)),
-                        const SizedBox(width: Space.space2),
-                        if (Pip.supported) ...[
-                          _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Picture in Picture', tint: tint, onTap: offer == null ? () => unawaited(Pip.enter(aspect: _videoAspect)) : null),
+                  children: [
+                    if (isDesktop && customTitleBar && !_fullscreen) const Positioned.fill(child: DragToMoveArea(child: SizedBox.expand())),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.space4, Space.space4, 0, 0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _RoundButton(icon: LucideIcons.arrowLeft, label: 'Back', onTap: _exit),
+                          const SizedBox(width: Space.space3),
+                          Expanded(
+                            child: _TitleBlock(item: it, session: _s, tint: tint, accent: accent),
+                          ),
+                          _TogetherButton(tint: tint, ratingKey: it.ratingKey, open: _together, focusNode: _togetherFocus, onTap: _toggleTogether),
                           const SizedBox(width: Space.space2),
-                        ],
-                        if (PlayerDock.enabled) ...[
-                          _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
+                          _RoundButton(icon: LucideIcons.info, label: 'Playback Info (I)', on: _info, tint: tint, onTap: () => setState(() => _info = !_info)),
                           const SizedBox(width: Space.space2),
+                          if (Pip.supported) ...[
+                            _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Picture in Picture', tint: tint, onTap: offer == null ? () => unawaited(Pip.enter(aspect: _videoAspect)) : null),
+                            const SizedBox(width: Space.space2),
+                          ],
+                          if (PlayerDock.enabled) ...[
+                            _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
+                            const SizedBox(width: Space.space2),
+                          ],
+                          if (isDesktop && customTitleBar && !_fullscreen) const Padding(padding: EdgeInsets.only(top: 0), child: WindowButtons(height: 36)) else const SizedBox(width: Space.space4),
                         ],
-                        if (isDesktop && customTitleBar && !_fullscreen) const Padding(padding: EdgeInsets.only(top: 0), child: WindowButtons(height: 36)) else const SizedBox(width: Space.space4),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             ),
           ),
         ),
@@ -1173,37 +1176,37 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                 gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [playerShade(tint, 0.75), Colors.transparent]),
               ),
               child: Container(
-              padding: const EdgeInsets.fromLTRB(Space.space5, Space.space10, Space.space5, Space.space5),
-              child: MouseRegion(
-                onEnter: (_) => _overControls = true,
-                onExit: (_) {
-                  _overControls = false;
-                  // The pause screen hiding the bar isn't the pointer moving.
-                  if (!_paused) _poke();
-                },
-                child: _BottomBar(
-                  session: _s,
-                  tint: tint,
-                  accent: accent,
-                  showRemaining: _showRemaining,
-                  fullscreen: _fullscreen,
-                  sheet: _sheet,
-                  hasCast: _riptide.cast.isNotEmpty,
-                  onToggleRemaining: () => setState(() => _showRemaining = !_showRemaining),
-                  onPlayPause: _toggle,
-                  onFullscreen: _toggleFullscreen,
-                  onSheet: _openSheet,
-                  onScrub: (v) {
-                    _scrubbing = v;
-                    // The hide timer may have run out mid-scrub; start it again.
-                    if (!v && isTv) _poke();
+                padding: const EdgeInsets.fromLTRB(Space.space5, Space.space10, Space.space5, Space.space5),
+                child: MouseRegion(
+                  onEnter: (_) => _overControls = true,
+                  onExit: (_) {
+                    _overControls = false;
+                    // The pause screen hiding the bar isn't the pointer moving.
+                    if (!_paused) _poke();
                   },
-                  playFocus: _playFocus,
-                  seekFocus: _seekFocus,
-                  sheetFocus: _sheetButtons,
+                  child: _BottomBar(
+                    session: _s,
+                    tint: tint,
+                    accent: accent,
+                    showRemaining: _showRemaining,
+                    fullscreen: _fullscreen,
+                    sheet: _sheet,
+                    hasCast: _riptide.cast.isNotEmpty,
+                    onToggleRemaining: () => setState(() => _showRemaining = !_showRemaining),
+                    onPlayPause: _toggle,
+                    onFullscreen: _toggleFullscreen,
+                    onSheet: _openSheet,
+                    onScrub: (v) {
+                      _scrubbing = v;
+                      // The hide timer may have run out mid-scrub; start it again.
+                      if (!v && isTv) _poke();
+                    },
+                    playFocus: _playFocus,
+                    seekFocus: _seekFocus,
+                    sheetFocus: _sheetButtons,
+                  ),
                 ),
               ),
-            ),
             ),
           ),
         ),
@@ -1564,7 +1567,7 @@ class _BottomBar extends StatelessWidget {
                 builder: (context, _) {
                   final pos = s.position;
                   final left = s.duration - pos;
-                  final ends = DateTime.now().add(Duration(milliseconds: (left.inMilliseconds / (s.rate <= 0 ? 1 : s.rate)).round()));
+                  final ends = PlayerSession.now().add(Duration(milliseconds: (left.inMilliseconds / (s.rate <= 0 ? 1 : s.rate)).round()));
                   final chapter = s.chapterAt(pos);
                   final sleep = s.sleep.left;
                   return Text(

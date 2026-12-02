@@ -70,7 +70,12 @@ Future<void> openPause(WidgetTester t, PlexItem item) async {
 
 /// A player with no mpv: opening "plays" at once, an hour and 40 minutes long.
 class NoMpv extends PlatformPlayer {
-  NoMpv(PlayerConfiguration config) : super(configuration: config);
+  NoMpv(PlayerConfiguration config) : super(configuration: config) {
+    last = this;
+  }
+
+  /// The player the page opened last.
+  static NoMpv? last;
 
   void _playing(bool on) {
     state = state.copyWith(playing: on);
@@ -118,7 +123,11 @@ class NoMpv extends PlatformPlayer {
 /// [paused]) on its pause screen.
 Future<void> openPlayer(WidgetTester t, PlexItem item, {bool paused = false}) async {
   PlayerSession.testPlayer = NoMpv.new;
-  addTearDown(() => PlayerSession.testPlayer = null);
+  PlayerSession.now = () => DateTime(2026, 1, 1, 20);
+  addTearDown(() {
+    PlayerSession.testPlayer = null;
+    PlayerSession.now = DateTime.now;
+  });
   final nav = t.state<NavigatorState>(find.byType(Navigator).first);
   nav.push(MaterialPageRoute<void>(builder: (_) => PlayerPage(item: item, resume: false, choose: false)));
   await goldenSettle(t);

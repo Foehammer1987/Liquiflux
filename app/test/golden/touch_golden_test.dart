@@ -60,6 +60,33 @@ void main() {
       await openPause(t, pauseItem());
       await expectScreen(t, 'phone_wide_pause');
     }, skip: skip);
+
+    // The camera on the left: tints and the pause screen reach the screen's edges, controls keep clear.
+    testWidgets('player on its side, camera on the left', (t) async {
+      await touchApp(t, size: const Size(874, 402), padding: const EdgeInsets.only(left: 62, right: 24, bottom: 21));
+      goldenScale(t, ratio: 2);
+      await openPlayer(t, pauseItem());
+      await expectScreen(t, 'phone_wide_player');
+    }, skip: skip);
+
+    testWidgets('player paused on its side, camera on the left', (t) async {
+      await touchApp(t, size: const Size(874, 402), padding: const EdgeInsets.only(left: 62, right: 24, bottom: 21));
+      goldenScale(t, ratio: 2);
+      await openPlayer(t, pauseItem(), paused: true);
+      await expectScreen(t, 'phone_wide_player_paused');
+    }, skip: skip);
+
+    testWidgets('a tap in the camera strip resumes from the pause screen', (t) async {
+      await touchApp(t, size: const Size(874, 402), padding: const EdgeInsets.only(left: 62, right: 24, bottom: 21));
+      await openPlayer(t, pauseItem(), paused: true);
+      expect(NoMpv.last!.state.playing, isFalse);
+      await t.tapAt(const Offset(20, 200));
+      await t.pump(const Duration(milliseconds: 400)); // past the double-tap wait
+      expect(NoMpv.last!.state.playing, isTrue);
+      debugNetworkImageHttpClientProvider = null;
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(minutes: 1));
+    }, skip: skip);
   });
 
   group('tablet', () {

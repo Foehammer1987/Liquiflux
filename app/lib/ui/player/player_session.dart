@@ -113,6 +113,9 @@ class PlayerSession extends ChangeNotifier {
   @visibleForTesting
   static PlatformPlayer Function(PlayerConfiguration config)? testPlayer;
 
+  /// The clock "Ends at" reads (tests fix it).
+  static DateTime Function() now = DateTime.now;
+
   late final Player player = () {
     // Streams may only pull in more over the web, never local files.
     // A low-memory TV gets half the read-ahead: Android kills the app outright when memory runs low.

@@ -58,7 +58,7 @@ class _PauseScreenState extends State<PauseScreen> {
     final side = mq.size.width > mq.size.height;
     final room = mq.size.width - pad.horizontal;
     final width = phone ? (side ? min(480.0, room * 0.6) : room - 48) : 620.0;
-    final faceWidth = phone ? 64.0 : 88.0;
+    final faceWidth = phone ? 80.0 : 88.0;
     final faceGap = phone ? Space.space2 : Space.space4;
     final faces = phone ? ((width + faceGap) / (faceWidth + faceGap)).floor().clamp(1, 6) : 6;
     final director = (it.directors.isNotEmpty ? it.directors : (show?.directors ?? const <PlexTag>[])).map((d) => d.tag).take(2).join(', ');
@@ -154,7 +154,7 @@ class _PauseScreenState extends State<PauseScreen> {
                       Wrap(
                         spacing: faceGap,
                         runSpacing: Space.space3,
-                        children: [for (final r in cast.take(faces)) _Face(name: r.tag, role: r.role, photo: _photo(r.thumb), tint: tint, width: faceWidth)],
+                        children: [for (final r in cast.take(faces)) _Face(name: r.tag, role: r.role, photo: _photo(r.thumb), tint: tint, width: faceWidth, photoSize: phone ? 44 : 56)],
                       ),
                       // A phone or tablet has no R key: Riptide is the people button in the controls.
                       if (!isTouch) ...[
@@ -220,19 +220,19 @@ class _Title extends StatelessWidget {
 }
 
 class _Face extends StatelessWidget {
-  const _Face({required this.name, required this.role, required this.photo, required this.tint, required this.width});
+  const _Face({required this.name, required this.role, required this.photo, required this.tint, required this.width, required this.photoSize});
   final String name;
   final String? role;
   final String? photo;
   final Color tint;
 
-  /// 88 on TVs, tablets and desktops (a 56 photo), 64 on phones (a 40 photo).
+  /// 88 on TVs, tablets and desktops (a 56 photo), 80 on phones (a 44 photo): room for a name.
   final double width;
+  final double photoSize;
 
   @override
   Widget build(BuildContext context) {
     final initials = name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join();
-    final photoSize = width - 32;
     return SizedBox(
       width: width,
       child: Column(
