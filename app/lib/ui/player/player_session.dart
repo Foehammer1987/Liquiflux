@@ -784,17 +784,20 @@ class PlayerSession extends ChangeNotifier {
     await _open(resume ? at : Duration.zero);
   }
 
+  /// The same title again in mpv, from where Android's player is (no notice: it just carries on).
+  void _exoToMpv() {
+    _exoFailed.add(item.ratingKey);
+    if (player.state.duration > Duration.zero && _resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
+    onPlay(item);
+  }
+
   /// mpv reports recoverable problems (a hardware decoder it skipped, a bad packet) on the
   /// same stream as fatal ones, so only act if nothing has started playing.
   void _onError(String e) {
     debugPrint('player: $e');
     // Android's player can't play it (it failed to open, has no decoder for a track picked,
     // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
-    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) {
-      _exoFailed.add(item.ratingKey);
-      if (player.state.duration > Duration.zero && _resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
-      return onPlay(item);
-    }
+    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) return _exoToMpv();
     final wasTranscoding = transcoding;
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
       if (_disposed || player.state.duration > Duration.zero || transcoding != wasTranscoding) return;
@@ -1074,6 +1077,18 @@ class PlayerSession extends ChangeNotifier {
     subtitle = s;
     notifyListeners();
     _remember(subtitleId: s?.id ?? 0);
+    // Styled ASS picked while Android's player plays: mpv draws those (libass), from here.
+    if (exo && !_disposed && exoUnfit(subtitle: s, dvDecoder: true)) {
+      // The next session reads the choice as it starts, so it is saved first, not after a pause.
+      if (_saveTimer?.isActive ?? false) {
+        _saveTimer!.cancel();
+        onPrefs(prefs);
+      }
+      final p = part;
+      if (p != null) await plex.selectStreams(p.id, subtitleStreamId: s!.id).catchError((Object e) => debugPrint('select streams: $e'));
+      if (!_disposed) _exoToMpv();
+      return;
+    }
     // A transcode burns subtitles in, and direct output hands picture-based ones to Plex.
     if (transcoding || needsServer) return _reopen();
     await _applySubtitle();
