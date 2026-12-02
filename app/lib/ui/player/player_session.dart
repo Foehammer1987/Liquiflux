@@ -161,12 +161,16 @@ class PlayerSession extends ChangeNotifier {
 
   Timer? _reshapeCheck;
   int _droppedBefore = 0;
+  int _slowWindows = 0;
+
+  /// Titles handed to the hardware way this run (so one can't go back and forth).
+  static final _dvTooSlow = <String>{};
 
   /// Shown by the next session (this one closes for it).
   static String? _handOverNote;
 
   /// Every 5 s of a [_reshape] title: if the software decoder dropped a second's worth of frames
-  /// in that time (the Galaxy S25 drops half of a 4K film's once a busy scene comes), this device
+  /// in that time, two windows in a row (the Galaxy S25 drops half of a 4K film's once a busy scene comes), this device
   /// plays profile 5 this tall the hardware way from now on (wrong colours, smooth), starting
   /// with this title, from here.
   Future<void> _checkReshape() async {
@@ -175,12 +179,20 @@ class PlayerSession extends ChangeNotifier {
     final total = int.tryParse(await n.getProperty('frame-drop-count')) ?? 0;
     final dropped = total - _droppedBefore;
     _droppedBefore = total;
-    if (_disposed || !player.state.playing || !tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate)) return;
+    if (_disposed || !player.state.playing) return;
+    // Two heavy windows in a row: one alone can be a seek, a turn of the phone or picture-in-picture.
+    _slowWindows = tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate) ? _slowWindows + 1 : 0;
+    if (_slowWindows < 2) return;
     _reshapeCheck?.cancel();
-    debugPrint('player: software Dolby Vision too slow here at ${_video?.height}p ($dropped frames dropped), hardware from now on at that size');
-    // Saved now, not after the usual pause: the next session reads it as it starts.
-    _saveTimer?.cancel();
-    onPrefs(prefs = prefs.copyWith(dvReshapeSlowHeight: _video?.height ?? 1));
+    final height = _video?.height;
+    debugPrint('player: software Dolby Vision too slow here at ${height}p ($dropped frames dropped), hardware from now on at that size');
+    // Saved now, not after the usual pause: the next session reads it as it starts. Without a
+    // height only this title (this run) goes the hardware way.
+    if (height != null && height > 0) {
+      _saveTimer?.cancel();
+      onPrefs(prefs = prefs.copyWith(dvReshapeSlowHeight: height));
+    }
+    _dvTooSlow.add(item.ratingKey);
     _dvReshape.remove(item.ratingKey);
     if (_resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
     _handOverNote = 'Too slow for Dolby Vision colours here: playing the faster way';
@@ -432,7 +444,7 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
-    if (Platform.isAndroid && !_reshape && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv, slowHeight: prefs.dvReshapeSlowHeight)) {
+    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv, slowHeight: prefs.dvReshapeSlowHeight)) {
       if (_disposed) return;
       _dvReshape.add(item.ratingKey);
       return onPlay(item);
@@ -807,9 +819,18 @@ class PlayerSession extends ChangeNotifier {
     final wasTranscoding = transcoding;
     // A track this build has no decoder for (MPEG-2 on a phone without a hardware one: sound,
     // no picture) is fatal even once playing: Plex converts it.
+    // mpv also says it when a hardware decoder fails and software takes over, so only if no
+    // picture is coming 1.5 s later.
     final noDecoder = e == 'Could not open codec.';
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
-      if (_disposed || (player.state.duration > Duration.zero && !noDecoder) || transcoding != wasTranscoding) return;
+    Future<void>.delayed(const Duration(milliseconds: 1500), () async {
+      if (noDecoder && player.state.duration > Duration.zero && !_disposed) {
+        final n = _native;
+        final w = n == null ? '' : await n.getProperty('video-params/w').catchError((Object _) => '');
+        if (w.isNotEmpty || player.state.tracks.video.length <= 2) return; // a picture, or no video at all
+      } else if (player.state.duration > Duration.zero) {
+        return;
+      }
+      if (_disposed || transcoding != wasTranscoding) return;
       if (!transcoding) {
         _directFailed = true;
         unawaited(_open(_resumeAt));
