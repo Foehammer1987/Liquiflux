@@ -459,18 +459,18 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
-    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv && !Probe.has('reshape'), slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
-      if (_disposed) return;
+    final dvDecoder = !Platform.isAndroid || !(_video?.dolbyVisionOnly ?? false) || await ExoPlayer.dolbyVision;
+    if (_disposed) return;
+    // Android Player colours profile 5 itself (ExoPlayer.dv5); mpv reshapes it when mpv plays.
+    if (Platform.isAndroid && !exo && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: dvDecoder, lowMemory: isLowMemoryTv && !Probe.has('reshape'), slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
       _dvReshape.add(item.ratingKey);
       return onPlay(item);
     }
-    if (_disposed) return;
-    if (exo && exoUnfit(video: _video, subtitle: subtitle, dvDecoder: await ExoPlayer.dolbyVision)) {
-      if (_disposed) return;
+    if (exo && exoUnfit(subtitle: subtitle)) {
       _exoFailed.add(item.ratingKey);
       return onPlay(item);
     }
-    if (_disposed) return;
+    if (player.platform case final ExoPlayer ex) ex.dv5 = exoShadesDv(video: _video, dvDecoder: dvDecoder);
     // An old save could hold 0 from muting; never start a title silent.
     final volume = prefs.volume.clamp(0, prefs.volumeBoost ? 200 : 100).toDouble();
     // A title the probe starts by itself plays silent.
@@ -747,12 +747,14 @@ class PlayerSession extends ChangeNotifier {
 
   PlexStream? get _video => streams.where((s) => s.isVideo).firstOrNull;
 
-  /// Titles Android's player can't show right, so mpv plays them: Dolby Vision with no
-  /// HDR10/SDR picture under it (profile 5) and no DV decoder here (Galaxy S25: sound over
-  /// black, and Plex refuses to convert it, so mpv's wrong colours beat an error), and styled
-  /// ASS/SSA subtitles (anime Signs & Songs), which only mpv's libass places and styles.
-  static bool exoUnfit({PlexStream? video, PlexStream? subtitle, required bool dvDecoder}) =>
-      ((video?.dolbyVisionOnly ?? false) && !dvDecoder) || subtitle?.codec == 'ass' || subtitle?.codec == 'ssa';
+  /// Titles Android's player can't show right, so mpv plays them: styled ASS/SSA subtitles
+  /// (anime Signs & Songs), which only mpv's libass places and styles.
+  static bool exoUnfit({PlexStream? subtitle}) => subtitle?.codec == 'ass' || subtitle?.codec == 'ssa';
+
+  /// Dolby Vision with no HDR10/SDR picture under it (profile 5) and no DV decoder here (Galaxy
+  /// S25, a TV without Dolby Vision): Android Player decodes it as plain HEVC and colours each
+  /// frame from its Dolby Vision metadata itself (Dv5Gl.kt). Plex refuses to convert profile 5.
+  static bool exoShadesDv({PlexStream? video, required bool dvDecoder}) => (video?.dolbyVisionOnly ?? false) && !dvDecoder;
 
   /// Only the sound has to go through Plex (this platform's player has no decoder for it, see
   /// [PlayerDecoders]): Plex converts the sound and sends the picture as it is (see [_open]).
@@ -1123,7 +1125,7 @@ class PlayerSession extends ChangeNotifier {
     notifyListeners();
     _remember(subtitleId: s?.id ?? 0);
     // Styled ASS picked while Android's player plays: mpv draws those (libass), from here.
-    if (exo && !_disposed && exoUnfit(subtitle: s, dvDecoder: true)) {
+    if (exo && !_disposed && exoUnfit(subtitle: s)) {
       // The next session reads the choice as it starts, so it is saved first, not after a pause.
       if (_saveTimer?.isActive ?? false) {
         _saveTimer!.cancel();

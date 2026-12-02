@@ -11,6 +11,8 @@ import android.util.Log
 import android.view.Display
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -27,12 +29,18 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ConcurrentSkipListMap
 
 /**
  * Android's own player (Media3 ExoPlayer) for services/exo_player.dart: it draws on the
@@ -107,6 +115,9 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         result.success(null)
     }
 
+    /** Colours Dolby Vision profile 5 while one plays with no Dolby Vision decoder here. */
+    private var dv5Gl: Dv5Gl? = null
+
     private fun open(id: Int, call: MethodCall) {
         close()
         owner = id
@@ -116,13 +127,22 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(call.argument<String>("userAgent") ?: "Liquiflux")
             .setDefaultRequestProperties(headers)
+        val dv5 = call.argument<Boolean>("dv5") == true
         val renderers = object : DefaultRenderersFactory(activity) {
+            override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>) {
+                if (!dv5) return super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+                out.add(Dv5Renderer(context, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback, eventHandler, eventListener))
+            }
             // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on.
             @Suppress("DEPRECATION")
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
                 if (passthrough) super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
                 else DefaultAudioSink.Builder(context).setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).build()
         }.setEnableDecoderFallback(true)
+        // Profile 5 goes to the plain HEVC decoder; Dv5Gl colours what it decodes.
+        if (dv5) renderers.setMediaCodecSelector { mime, secure, tunneling ->
+            MediaCodecSelector.DEFAULT.getDecoderInfos(if (mime == MimeTypes.VIDEO_DOLBY_VISION) MimeTypes.VIDEO_H265 else mime, secure, tunneling)
+        }
         val p = ExoPlayer.Builder(activity, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http), DefaultExtractorsFactory()))
             // The app's read-ahead (32 MB on a low-memory TV), not ExoPlayer's 131 MB default for video.
@@ -138,7 +158,23 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             send(mapOf("unplayable" to "no video plane"))
             return
         }
-        p.setVideoSurfaceHolder(holder)
+        if (dv5) {
+            @Suppress("DEPRECATION")
+            val hdr = call.argument<Boolean>("dv5Sdr") != true && activity.windowManager.defaultDisplay.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true
+            val grabs = (call.argument<String>("dv5Grab") ?: "").split('~').mapNotNull { it.toDoubleOrNull()?.let { s -> (s * 1e6).toLong() } }.toMutableList()
+            val gl = try {
+                Dv5Gl(holder, hdr, grabs, activity.getExternalFilesDir(null))
+            } catch (e: Throwable) {
+                Log.e(TAG, "dv5 renderer", e)
+                p.release()
+                send(mapOf("unplayable" to "Dolby Vision renderer: ${e.message}"))
+                return
+            }
+            dv5Gl = gl
+            p.setVideoSurface(gl.input)
+        } else {
+            p.setVideoSurfaceHolder(holder)
+        }
         subtitles = SubtitleView(activity).also { plane.overlay(it) }
         applyStyle()
         media = MediaItem.fromUri(Uri.parse(call.argument<String>("url")!!))
@@ -171,6 +207,8 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             it.release()
         }
         player = null
+        dv5Gl?.release()
+        dv5Gl = null
         if (subtitles != null) plane.overlay(null)
         subtitles = null
         sidecars.clear()
@@ -296,5 +334,45 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
     override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
         audioDecoder = decoderName
         Log.i(TAG, "audio decoder $decoderName for ${player?.audioFormat?.sampleMimeType}")
+    }
+
+    /**
+     * The HEVC renderer for profile 5: keeps each access unit's Dolby Vision RPU (parsed in
+     * decode order, as a later RPU can build on an earlier one) by sample time, and tells [dv5Gl]
+     * which one goes with each frame it releases.
+     */
+    private inner class Dv5Renderer(context: Context, selector: MediaCodecSelector, joiningMs: Long, fallback: Boolean, eventHandler: Handler, listener: VideoRendererEventListener) :
+        MediaCodecVideoRenderer(context, selector, joiningMs, fallback, eventHandler, listener, 50) {
+        private val parser = DoviRpuParser()
+        private val byTime = ConcurrentSkipListMap<Long, DoviRpu>()
+        private var last: DoviRpu? = null
+        private var failures = 0
+
+        override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
+            super.onQueueInputBuffer(buffer)
+            val raw = buffer.data?.let { Dv5Rpu.extract(it) } ?: return
+            val rpu = parser.parse(raw)
+            if (rpu == null) {
+                if (failures++ < 10) Log.w(TAG, "dv5 rpu at ${buffer.timeUs}: ${parser.lastError}")
+                return
+            }
+            byTime[buffer.timeUs] = rpu
+            while (byTime.size > 64) byTime.pollFirstEntry()
+        }
+
+        override fun onOutputFormatChanged(format: Format, mediaFormat: android.media.MediaFormat?) {
+            super.onOutputFormatChanged(format, mediaFormat)
+            val m = mediaFormat ?: return
+            fun int(key: String) = if (m.containsKey(key)) m.getInteger(key) else 0
+            dv5Gl?.source(int(android.media.MediaFormat.KEY_COLOR_STANDARD), int(android.media.MediaFormat.KEY_COLOR_RANGE))
+        }
+
+        override fun renderOutputBufferV21(codec: MediaCodecAdapter, index: Int, presentationTimeUs: Long, releaseTimeNs: Long) {
+            // A frame whose RPU didn't parse keeps the scene's last one.
+            val rpu = byTime[presentationTimeUs + outputStreamOffsetUs] ?: last
+            last = rpu
+            dv5Gl?.queue(releaseTimeNs, rpu, presentationTimeUs)
+            super.renderOutputBufferV21(codec, index, presentationTimeUs, releaseTimeNs)
+        }
     }
 }

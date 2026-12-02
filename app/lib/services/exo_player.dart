@@ -27,6 +27,10 @@ class ExoPlayer extends mk.PlatformPlayer {
   /// Send Dolby and DTS untouched (Settings' Passthrough); off decodes them to PCM.
   final bool passthrough;
 
+  /// The next title is Dolby Vision profile 5 with no Dolby Vision decoder here: decoded as
+  /// HEVC and coloured from its Dolby Vision metadata (Dv5Gl.kt), HDR10 out on an HDR screen.
+  bool dv5 = false;
+
   static const _channel = MethodChannel('liquiflux/exo');
   static const unplayable = 'Android player can’t play this title';
 
@@ -85,6 +89,9 @@ class ExoPlayer extends mk.PlatformPlayer {
       'play': play,
       'passthrough': passthrough,
       'bufferBytes': configuration.bufferSize,
+      'dv5': dv5,
+      'dv5Sdr': Probe.has('dv5sdr'),
+      'dv5Grab': Probe.value('dv5grab'),
       'id': _id,
     };
     // An open that throws (a stream this build can't read) goes to mpv like any title it can't play.

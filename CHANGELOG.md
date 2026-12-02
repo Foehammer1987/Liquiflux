@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.51
+
+Dolby Vision profile 5 with the right colours in Android Player, on TVs, boxes and phones without a Dolby Vision decoder, including the 2019 Shield.
+
+- **Android Player colours profile 5 itself.** It decodes the picture as plain HEVC in hardware, reads the Dolby Vision metadata of every frame (the RPU, which can change each scene), and redraws each frame on the GPU with libplacebo's Dolby Vision maths: the reshaping curves, the colour matrices and the PQ curve. Before, these titles went to mpv.
+- **HDR10 out on an HDR screen**, tone-mapped SDR (BT.2390, 203 nits, BT.1886 as libplacebo does it) otherwise.
+- Fast enough for 4K on a 2019 Shield (about 3-5 ms a frame, no dropped frames), so low-memory TVs get the right colours too.
+- mpv (Settings > Video > Player: mpv) still reshapes profile 5 with gpu-next as in 1.1.50; a title Android Player can't open this way goes there too.
+- Version 1.1.51+129 (Samsung packages 1.1.5100, 1.1.5101, 1.1.5102).
+
 ## 1.1.50
 
 Dolby Vision profile 5 with the right colours using the hardware decoder, on phones and boxes without a Dolby Vision decoder.

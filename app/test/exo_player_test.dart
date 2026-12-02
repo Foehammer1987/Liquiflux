@@ -20,16 +20,17 @@ void main() {
     expect(exoPictureLabel(const {}), 'SDR');
   });
 
-  test('mpv plays DV5 where there is no Dolby Vision decoder, and styled ASS subtitles', () {
+  test('mpv plays styled ASS subtitles; Android Player colours DV5 itself where there is no Dolby Vision decoder', () {
     final dv5 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 5, 'DOVIBLCompatID': 0});
     final dv8 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 8, 'DOVIBLCompatID': 1});
     PlexStream sub(String codec) => PlexStream.fromJson({'streamType': 3, 'codec': codec});
-    expect(PlayerSession.exoUnfit(video: dv5, dvDecoder: false), isTrue);
-    expect(PlayerSession.exoUnfit(video: dv5, dvDecoder: true), isFalse);
-    expect(PlayerSession.exoUnfit(video: dv8, dvDecoder: false), isFalse);
-    expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('ass'), dvDecoder: true), isTrue);
-    expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('ssa'), dvDecoder: true), isTrue);
-    expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('srt'), dvDecoder: true), isFalse);
+    expect(PlayerSession.exoUnfit(subtitle: sub('ass')), isTrue);
+    expect(PlayerSession.exoUnfit(subtitle: sub('ssa')), isTrue);
+    expect(PlayerSession.exoUnfit(subtitle: sub('srt')), isFalse);
+    expect(PlayerSession.exoUnfit(), isFalse);
+    expect(PlayerSession.exoShadesDv(video: dv5, dvDecoder: false), isTrue);
+    expect(PlayerSession.exoShadesDv(video: dv5, dvDecoder: true), isFalse);
+    expect(PlayerSession.exoShadesDv(video: dv8, dvDecoder: false), isFalse);
   });
 
   test('DV5 with no Dolby Vision decoder goes to gpu-next, except on a low-memory TV', () {
