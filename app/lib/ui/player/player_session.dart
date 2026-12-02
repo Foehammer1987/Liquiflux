@@ -1261,7 +1261,7 @@ class PlayerSession extends ChangeNotifier {
     // decoder). Android needs the AudioTrack output for it (_setAudioOutput). The Mac's and
     // iPhone's libmpv has no muxers, so Settings doesn't offer it there and a value saved
     // before is ignored (it also kept CoreAudio in exclusive mode).
-    final passthrough = _passthroughOn = (p.passthrough || Probe.has('passthrough')) && passthroughOffered && !_noBitstream.contains(p.audioDevice);
+    final passthrough = _passthroughOn = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(p.audioDevice);
     await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', passthrough ? 'yes' : 'no');
     if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
