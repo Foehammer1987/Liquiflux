@@ -58,9 +58,9 @@ task downloadDependencies(type: Exec) {
 
         // Download all *.jar dependencies & verify their SHA-256 checksums (Liquiflux: upstream checks MD5).
         // Liquiflux: our own build of libmpv (media_kit's v1.1.7 sources + TrueHD/MLP decoders and the
-        // spdif muxer, libplacebo for gpu-next), tag v1.1.7-liquiflux3 of libmpv-android-video-build. See LIQUIFLUX.md for where
+        // spdif muxer, libplacebo for gpu-next), tag v1.1.7-liquiflux5 of libmpv-android-video-build. See LIQUIFLUX.md for where
         // the jars are downloaded from.
-        def libmpvTag = "v1.1.7-liquiflux4-rc4"
+        def libmpvTag = "v1.1.7-liquiflux5"
         def libmpvRepo = "libmpv-android-video-build/releases/download/${libmpvTag}"
         def forgejo = System.getenv("FORGEJO_URL") ?: {
             def server = System.getenv("GITHUB_SERVER_URL") // set by Forgejo Actions to the Forgejo address
