@@ -206,7 +206,9 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
       if (!mounted) return;
       final box = _frame.currentContext?.findRenderObject() as RenderBox?;
       Rect? at;
-      if (inCorner && !_moving && box != null && box.hasSize) {
+      // Read once the frame has settled (not mid-animation): moving between full window and the
+      // corner and gliding into a corner after a drag each end with a rebuild that places it.
+      if (inCorner && !_moving && !_glide && box != null && box.hasSize) {
         final dpr = MediaQuery.devicePixelRatioOf(context);
         final r = box.localToGlobal(Offset.zero) & box.size;
         at = Rect.fromLTWH(r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr);
