@@ -51,6 +51,8 @@ import 'gpu_memory.dart';
 /// * `full`: on Windows, `play` puts the window full screen first.
 /// * `at=T`: the title `play` starts plays from T seconds in.
 /// * `mpv=NAME~VALUE/NAME~VALUE`: mpv options set after the saved ones, for this launch.
+/// * `passthrough` / `nopassthrough`: Android Player sends Dolby and DTS untouched (or decodes them) for this
+///   launch, whatever Settings says (tools/passthrough-check.ps1).
 /// * `dv5sdr`: Android Player's own profile 5 colours (no Dolby Vision decoder) go out tone-mapped to SDR
 ///   even on an HDR screen.
 /// * `dv5grab=S~S`: Android Player's own profile 5 colours: the drawn frame at each of those seconds saved as

@@ -121,7 +121,7 @@ class PlayerSession extends ChangeNotifier {
       configuration: config,
       platformPlayer: isTizen
           ? AvPlayPlayer(configuration: config)
-          : (isTvOS ? AetherPlayer(configuration: config) : (exo ? ExoPlayer(configuration: config, passthrough: prefs.passthrough) : null)),
+          : (isTvOS ? AetherPlayer(configuration: config) : (exo ? ExoPlayer(configuration: config, passthrough: (prefs.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough')) : null)),
     );
     // Leaving the app lets it go first, if the page hasn't yet (see LivePlayers).
     LivePlayers.add(p, _releasePlayer);
