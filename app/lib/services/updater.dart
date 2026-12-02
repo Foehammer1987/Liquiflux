@@ -157,9 +157,6 @@ class Updater extends ChangeNotifier {
   final Abi _abi;
   final MethodChannel _channel;
 
-  /// How often the automatic check runs at most.
-  static const interval = Duration(hours: 12);
-
   UpdateStage stage = UpdateStage.idle;
   UpdateInfo? available;
   String? error;
@@ -182,6 +179,7 @@ class Updater extends ChangeNotifier {
   final found = StreamController<UpdateInfo>.broadcast();
 
   bool _loaded = false;
+  bool _launchChecked = false;
 
   Future<File> _file() async => File('${(await _folder()).path}${Platform.pathSeparator}update.json');
 
@@ -246,11 +244,13 @@ class Updater extends ChangeNotifier {
     await _save();
   }
 
-  /// The launch check: at most every [interval], and only if [auto].
-  Future<void> checkInBackground({DateTime? now}) async {
+  /// The launch check: once each time the app starts, and only if [auto]. Quiet when offline,
+  /// and on Android when a store installed the app (the store updates it, so no nagging).
+  Future<void> checkInBackground() async {
+    if (_launchChecked) return;
+    _launchChecked = true;
     await load();
-    final t = now ?? DateTime.now();
-    if (!auto || (_checkedAt != null && t.difference(_checkedAt!) < interval && !t.isBefore(_checkedAt!))) return;
+    if (!auto || (_os == 'android' && !selfUpdate)) return;
     final info = await check();
     if (info != null && info.version != _skipped) found.add(info);
   }

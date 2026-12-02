@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.39
+
+Update notices every time Liquiflux starts.
+
+- **Liquiflux looks for a new version each time it opens** (Android TV, Android phones and tablets, and Windows), instead of at most twice a day. When there is one, the Update card comes up a few seconds after launch with **Update** and **Not Now**, and a TV remote can reach both. **Not Now** keeps that version quiet; the next version gets its own card. Nothing shows when you are offline, and launch never waits on the check.
+- A copy installed from an app store (Google Play, Amazon) never shows the card: the store updates it. Store builds have no updater at all, as before.
+- Settings > Advanced > Updates on a phone or tablet no longer calls the app "the portable copy".
+- Version 1.1.39+116 (Samsung packages 1.1.3900, 1.1.3901, 1.1.3902).
+
 ## 1.1.30
 
 Collection pages fit a phone.
