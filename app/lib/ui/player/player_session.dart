@@ -154,6 +154,10 @@ class PlayerSession extends ChangeNotifier {
   /// Titles Android's player couldn't play since the app started.
   static final _exoFailed = <String>{};
 
+  /// Where Android's player stopped mid-title, for mpv to carry on from there rather than
+  /// from the last place Plex was told (up to 10 s back) or the resume question.
+  static final _exoStoppedAt = <String, Duration>{};
+
   late final VideoController? video = plane || isTizen || isTvOS
       ? null
       : VideoController(
@@ -407,7 +411,8 @@ class PlayerSession extends ChangeNotifier {
     await applyMpvPrefs();
     if (_disposed) return;
     _displayReady = _matchDisplay(stream: _videoStream?.frameRate);
-    final start = startPoint(viewOffsetMs: item.viewOffset, durationMs: item.duration, resume: resume && !bumper, choose: choose && !bumper, mode: prefs.resumeMode);
+    final carried = _exoStoppedAt.remove(item.ratingKey);
+    final start = carried != null ? (from: carried, ask: false) : startPoint(viewOffsetMs: item.viewOffset, durationMs: item.duration, resume: resume && !bumper, choose: choose && !bumper, mode: prefs.resumeMode);
     if (start.ask) {
       resumeOffer = start.from;
       notifyListeners();
@@ -734,6 +739,7 @@ class PlayerSession extends ChangeNotifier {
     // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
     if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) {
       _exoFailed.add(item.ratingKey);
+      if (player.state.duration > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
       return onPlay(item);
     }
     final wasTranscoding = transcoding;
