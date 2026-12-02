@@ -964,6 +964,8 @@ class PlayerSession extends ChangeNotifier {
     if (transcoding || needsServer) return _reopen();
     final k = _inFile(audioStreams).indexWhere((x) => x.id == s.id);
     if (k >= 0) await player.setAudioTrack(AudioTrack('${k + 1}', null, null));
+    // Another track (maybe another codec) has to open its own output: watch it again.
+    if (_passthroughOn) _armPassthroughCheck();
   }
 
   Future<void> selectSubtitle(PlexStream? s) async {
@@ -1263,6 +1265,7 @@ class PlayerSession extends ChangeNotifier {
     // iPhone's libmpv has no muxers, so Settings doesn't offer it there and a value saved
     // before is ignored (it also kept CoreAudio in exclusive mode).
     final passthrough = _passthroughOn = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(bitstreamKey(p.audioDevice, audio?.codec));
+    if (Probe.on && (p.passthrough || Probe.has('passthrough'))) debugPrint('passthrough: ${passthrough ? 'on' : 'off'} for ${audio?.codec} on "${p.audioDevice}"');
     await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', passthrough ? 'yes' : 'no');
     if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
@@ -1764,11 +1767,12 @@ String mpvCodecLabel(String codec) => codec.replaceAll(RegExp(r'\s*\(*\(null\)\)
 /// hw-pixelformat ("p010", "nv12"), which is what's worth showing.
 String mpvPixelFormat(String pixelformat, String hwPixelformat) => hwPixelformat.isNotEmpty ? hwPixelformat : pixelformat;
 
-/// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
 /// What [PlayerSession] remembers a failed Passthrough by: the output and the sound's codec.
+/// Plex names DTS and DTS-HD MA both "dts", so those two share it.
 @visibleForTesting
 String bitstreamKey(String device, String? codec) => '$device|${codec?.toLowerCase() ?? ''}';
 
+/// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
 @visibleForTesting
 bool passthroughStalled({required String currentAo, required String aid}) => currentAo.isEmpty && aid.isNotEmpty && aid != 'no';
 

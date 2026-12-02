@@ -48,6 +48,7 @@ import 'gpu_memory.dart';
 ///   (`play=way_of_water`, underscores for spaces).
 /// * `nointro`: no logo animation at launch.
 /// * `playat=T`: `play` starts T seconds after launch instead of 30.
+/// * `play=KEY~KEY~KEY` with `playfor=T`: plays each title in turn for T seconds, in one run of the app.
 /// * `full`: on Windows, `play` puts the window full screen first.
 /// * `at=T`: the title `play` starts plays from T seconds in.
 /// * `quit=T`: on Windows, the app closes T seconds after launch.
@@ -178,8 +179,10 @@ abstract final class Probe {
     final key = value('play');
     if (key != null) {
       await _until(int.tryParse(value('playat') ?? '') ?? 30);
-      if (!context.mounted) return;
-      await _play(context, key, openTitle);
+      for (final k in key.split('~')) {
+        if (!context.mounted) return;
+        await _play(context, k, openTitle);
+      }
     }
   }
 
@@ -338,7 +341,17 @@ abstract final class Probe {
     if (!context.mounted) return;
     final mini = int.tryParse(value('mini') ?? '');
     if (mini != null && PlayerDock.enabled) unawaited(_mini(mini));
-    await playTitle(context, item, resume: false);
+    final played = playTitle(context, item, resume: false);
+    final playFor = int.tryParse(value('playfor') ?? '');
+    if (playFor != null) {
+      await Future<void>.delayed(Duration(seconds: playFor));
+      if (PlayerDock.enabled) {
+        PlayerDock.instance.close();
+      } else if (context.mounted) {
+        await Navigator.of(context, rootNavigator: true).maybePop();
+      }
+    }
+    await played;
     _playing = false;
     _phase = 'home';
   }
