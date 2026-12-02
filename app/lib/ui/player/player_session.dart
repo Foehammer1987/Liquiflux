@@ -178,14 +178,15 @@ class PlayerSession extends ChangeNotifier {
     if (n == null || _disposed) return;
     final total = int.tryParse(await n.getProperty('frame-drop-count')) ?? 0;
     final dropped = total - _droppedBefore;
+    final behind = (double.tryParse(await n.getProperty('avsync').catchError((Object _) => '')) ?? 0).abs();
     _droppedBefore = total;
     if (_disposed || !player.state.playing) return;
     // Two heavy windows in a row: one alone can be a seek, a turn of the phone or picture-in-picture.
-    _slowWindows = tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate) ? _slowWindows + 1 : 0;
+    _slowWindows = tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate, behind: behind) ? _slowWindows + 1 : 0;
     if (_slowWindows < 2) return;
     _reshapeCheck?.cancel();
     final height = _video?.height;
-    debugPrint('player: software Dolby Vision too slow here at ${height}p ($dropped frames dropped), hardware from now on at that size');
+    debugPrint('player: software Dolby Vision too slow here at ${height}p ($dropped frames dropped, picture ${behind.toStringAsFixed(1)} s behind), hardware from now on at that size');
     // Saved now, not after the usual pause: the next session reads it as it starts. Without a
     // height only this title (this run) goes the hardware way.
     if (height != null && height > 0) {
@@ -199,9 +200,11 @@ class PlayerSession extends ChangeNotifier {
     return onPlay(item);
   }
 
-  /// A second's worth of dropped frames (24 when the rate is unknown).
+  /// A second's worth of dropped frames (24 when the rate is unknown), or the picture a second behind
+  /// the sound (a slow decoder that mostly shows frames late, as on the 2019 Shield, drops few).
   @visibleForTesting
-  static bool tooSlowToReshape({required int dropped, double? fps}) => dropped >= ((fps ?? 0) > 0 ? fps!.round() : 24);
+  static bool tooSlowToReshape({required int dropped, double? fps, double behind = 0}) =>
+      behind >= 1 || dropped >= ((fps ?? 0) > 0 ? fps!.round() : 24);
 
   /// Android's own player ([ExoPlayer]) instead of mpv: Settings' Player, or the probe's
   /// `player=exo` / `player=mpv`. It draws on the plane, so it needs one; a title it couldn't

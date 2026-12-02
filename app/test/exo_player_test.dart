@@ -46,6 +46,9 @@ void main() {
     expect(PlayerSession.tooSlowToReshape(dropped: 24, fps: 23.976), isTrue);
     expect(PlayerSession.tooSlowToReshape(dropped: 30, fps: 59.94), isFalse);
     expect(PlayerSession.tooSlowToReshape(dropped: 24), isTrue);
+    // The Shield shows frames late rather than dropping them: 18 drops but 1.5 s behind.
+    expect(PlayerSession.tooSlowToReshape(dropped: 18, fps: 23.976, behind: 1.5), isTrue);
+    expect(PlayerSession.tooSlowToReshape(dropped: 18, fps: 23.976, behind: 0.2), isFalse);
     expect(const PlaybackPrefs().dvReshapeSlowHeight, 0);
     expect(PlaybackPrefs.fromJson(const PlaybackPrefs().copyWith(dvReshapeSlowHeight: 1606).toJson()).dvReshapeSlowHeight, 1606);
     // Too slow at 1606 rows: a 4K title goes the hardware way, a 1080p one still gets the colours.
