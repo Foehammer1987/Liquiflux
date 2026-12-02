@@ -270,8 +270,9 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         send(mapOf("tracks" to list))
         Log.i(TAG, "tracks: " + list.joinToString { "${it["type"]}:${it["mime"]}${if (it["supported"] == true) "" else "(unsupported)"}${if (it["selected"] == true) "*" else ""}" })
         // No decoder takes the picture (Dolby Vision without a Dolby Vision decoder): Dart reopens the title.
+        // A decoder that doesn't list the profile still counts: profile 7 opens the Shield's DV decoder that way.
         val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
-        if (!videoRefused && video.isNotEmpty() && video.none { it.isSupported }) {
+        if (!videoRefused && video.isNotEmpty() && video.none { it.isSupported(true) }) {
             videoRefused = true
             send(mapOf("unplayable" to "no decoder for ${video[0].getTrackFormat(0).sampleMimeType}"))
         }
