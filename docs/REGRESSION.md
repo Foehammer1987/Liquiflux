@@ -1,0 +1,45 @@
+# Regression passes
+
+What to run before a release, besides the unit tests. CI runs the first group on every pull
+request (see [CI.md](CI.md)); the rest need real devices and are run by hand.
+
+## In CI
+
+- **Golden screenshots** (`tools/goldens.sh`): whole screens at phone, tablet, TV and desktop
+  sizes compared with `app/test/golden/goldens/`.
+- **House rules** (`dart tools/house_rules.dart`): no LAN address or one-PC path, links only
+  through `openExternal`.
+- **Kotlin unit tests** (`./gradlew :app:testDebugUnitTest`): Android Player's code, the Dolby
+  Vision RPU parser and its colour maths.
+- **Passthrough rules** (`app/test/passthrough_fallback_test.dart`): when Windows/mpv decides
+  Passthrough got no output and falls back to decoded sound, and when it waits (paused,
+  buffering, seeking).
+
+## On devices
+
+### Passthrough (`tools/passthrough-check.ps1`)
+
+Plays one title per bitstream format (AC3, E-AC3, DTS, DTS-HD, TrueHD) with Passthrough on and
+off, through the probe, so Settings stay as they are. Prints a pass/fail table and writes a log
+(and each run's AudioFlinger dump or probe log) to a folder in `%TEMP%`, or `-Out`.
+
+```powershell
+# Android TV box or phone over adb (Android Player; -Player mpv for mpv)
+powershell -File tools/passthrough-check.ps1 -Platform android -Serial <adb serial> -Titles 'ac3=<key>,eac3=<key>,dts=<key>,dtshd=<key>,truehd=<key>'
+# Windows, the Release build (or -Exe <path>)
+powershell -File tools/passthrough-check.ps1 -Platform windows -Titles 'ac3=<key>,eac3=<key>,dts=<key>,dtshd=<key>,truehd=<key>'
+```
+
+`<key>` is the title's Plex rating key (the number in its web app URL), on the server the app is
+signed in to.
+
+- **Android, on:** a DIRECT audio output opens with that format (or IEC61937) and keeps going,
+  stops while paused, and carries on after resume and after a seek forward. A format the TV or
+  receiver doesn't take shows as PCM and fails: the log lists what the HDMI sink says it takes.
+- **Android, off:** a PCM output plays in real time; no bitstream output.
+- **Windows, on:** the bitstream output opens, or (a virtual device, or Windows refusing
+  exclusive mode) the app falls back to decoded sound after about 6 seconds; either way the
+  picture moves and stays in sync. Run once from the start and once from 10 minutes in.
+- **Windows, off:** plays, in sync.
+
+The exit code is 1 if anything failed.

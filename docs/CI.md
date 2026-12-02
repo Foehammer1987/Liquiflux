@@ -13,6 +13,9 @@ Forgejo only reads `.forgejo/workflows` once that folder exists, and GitHub neve
 the same repository works on both without either running the other's workflows. Keep both
 sets building the same way: a change to how the app is built goes into both files.
 
+The passes to run on real devices before a release (passthrough and others) are in
+[REGRESSION.md](REGRESSION.md).
+
 ## Forgejo workflows
 
 - `build.yml`: on every pull request, push to `main`, and Run workflow. Runs the
