@@ -12,7 +12,6 @@ Android's own player on TVs with the Video Plane (the 2019 Shield, Fire TV stick
 - For developers: services/exo_player.dart and android/.../ExoPlane.kt; the probe takes `player=exo` or `player=mpv`.
 - Version 1.1.32+109 (Samsung packages 1.1.3200, 1.1.3201, 1.1.3202).
 
-## 1.1.30
 ## 1.1.38
 
 Skip Intro, Up Next and the player controls show again on 64-bit Android TVs with 3 GB of RAM or less (2015 Shield, newer Fire TV sticks). The video was drawn over them.
