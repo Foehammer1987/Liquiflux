@@ -79,12 +79,13 @@ Future<void> goldenGo(WidgetTester t, Dest d) async {
   await goldenSettle(t);
 }
 
-/// Compares the whole screen with goldens/[name].png.
-Future<void> expectScreen(WidgetTester t, String name) async {
+/// Checks that the screen fits (no layout error, no text cut off) and, with [picture],
+/// compares it with goldens/[name].png.
+Future<void> expectScreen(WidgetTester t, String name, {bool picture = true}) async {
   await goldenSettle(t, rounds: 4);
   final problems = [?_layoutError(t.takeException()), ...clippedText(t)];
   try {
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    if (picture) await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
   } finally {
     debugNetworkImageHttpClientProvider = null;
   }

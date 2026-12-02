@@ -8,7 +8,8 @@ import 'screens.dart';
 
 /// The harness's window resized to [size] logical pixels, drawn at [ratio] (smaller pictures).
 OpenApp _window(Size size, double ratio) => (t, {before}) async {
-  await tvApp(t, before: before);
+  // No TvCanvas: the desktop app lays out at the window's own size (main.dart).
+  await tvApp(t, before: before, canvas: false);
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   goldenScale(t, ratio: ratio);

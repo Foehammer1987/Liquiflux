@@ -1,7 +1,7 @@
 // Every screen and overlay the golden tests draw, at every size and in both looks (Frosted
-// Glass and Flat). Each picture also fails on a layout overflow or text cut off without an
-// ellipsis (expectScreen), so a screen that doesn't fit a size fails CI without anyone
-// comparing pictures. A new page or overlay gets a line in [screens].
+// Glass as stored pictures, Flat checked only). Each one fails on a layout overflow or text
+// cut off without an ellipsis (expectScreen), so a screen that doesn't fit a size fails CI
+// without anyone comparing pictures. A new page or overlay gets a line in [screens].
 import 'dart:async';
 
 import 'package:console_app/platform.dart';
@@ -27,7 +27,8 @@ typedef OpenApp = Future<void> Function(WidgetTester t, {void Function(AppState)
 /// One size the app is drawn at: its name in the pictures' file names and how to open it.
 typedef ScreenSize = ({String name, OpenApp open});
 
-/// The two looks (Settings > Appearance).
+/// The two looks (Settings > Appearance). Only Frosted Glass is stored as pictures; Flat is
+/// checked for fit at every size (fewer pictures in git, his call).
 const looks = {'glass': true, 'flat': false};
 
 final _film = PlexItem(ratingKey: '1', key: '/library/metadata/1', type: 'movie', title: 'Film 1', year: 1991, duration: 6000000, thumb: '/library/metadata/1/thumb/1', art: '/library/metadata/1/art/1');
@@ -102,7 +103,7 @@ Map<String, Future<void> Function(WidgetTester)> get screens => {
   'licenses': _dialog(showLicenses),
 };
 
-/// One test per screen, size and look, drawn to goldens/SIZE_LOOK_SCREEN.png.
+/// One test per screen, size and look; Frosted Glass is drawn to goldens/SIZE_SCREEN.png.
 void screenTests(List<ScreenSize> sizes, {required bool skip}) {
   goldenSetUp();
   for (final size in sizes) {
@@ -112,7 +113,7 @@ void screenTests(List<ScreenSize> sizes, {required bool skip}) {
           testWidgets(s.key, (t) async {
             await size.open(t, before: (a) => a.settings = a.settings.copyWith(glass: look.value));
             await s.value(t);
-            await expectScreen(t, '${size.name}_${look.key}_${s.key}');
+            await expectScreen(t, '${size.name}_${s.key}', picture: look.value);
           }, skip: skip);
         }
       });

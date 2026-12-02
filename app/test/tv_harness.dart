@@ -244,7 +244,7 @@ class _NoSecrets implements SecretStore {
 /// [brandRows] false is the Apple one (no streaming-service rows on Trending). [samsung] is
 /// the Samsung store build: no brand rows, "Popular on" rows from Seerr's services, and
 /// Trending and outside rows only while Seerr answers.
-Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)? before, bool tvNetworks = true, bool brandRows = true, bool samsung = false}) async {
+Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)? before, bool tvNetworks = true, bool brandRows = true, bool samsung = false, bool canvas = true}) async {
   t.view.physicalSize = const Size(1920, 1080);
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
@@ -266,7 +266,7 @@ Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)
         darkTheme: ConsoleTheme.dark(),
         themeMode: ThemeMode.dark,
         navigatorObservers: [rootRoutes, rootStack],
-        builder: (context, child) => FocusTraversalGroup(policy: TvTraversalPolicy(), child: TvCanvas(child: child!)),
+        builder: (context, child) => FocusTraversalGroup(policy: TvTraversalPolicy(), child: canvas ? TvCanvas(child: child!) : child!),
         home: const Shell(),
       ),
     ),
