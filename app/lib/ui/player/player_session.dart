@@ -377,7 +377,7 @@ class PlayerSession extends ChangeNotifier {
     // Dolby Vision with no HDR10/SDR picture under it (profile 5) and no Dolby Vision decoder
     // here (Galaxy S25): Android's player gives sound over black and mpv's direct output wrong
     // colours, so Plex converts it (it tone-maps it).
-    final dvOnly = Platform.isAndroid && (_video?.dolbyVisionOnly ?? false) && !await ExoPlayer.dolbyVisionDecoder;
+    final dvOnly = Platform.isAndroid && (_video?.dolbyVisionOnly ?? false) && !await ExoPlayer.dolbyVision;
     if (_disposed) return;
     if (exo && dvOnly) {
       _exoFailed.add(item.ratingKey);
@@ -730,9 +730,9 @@ class PlayerSession extends ChangeNotifier {
   /// same stream as fatal ones, so only act if nothing has started playing.
   void _onError(String e) {
     debugPrint('player: $e');
-    // Android's player can't play it (it failed to open, or has no decoder for the sound
-    // picked): the same title again, in mpv.
-    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable) && (player.state.duration == Duration.zero || e.contains('no decoder'))) {
+    // Android's player can't play it (it failed to open, has no decoder for a track picked,
+    // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
+    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) {
       _exoFailed.add(item.ratingKey);
       return onPlay(item);
     }

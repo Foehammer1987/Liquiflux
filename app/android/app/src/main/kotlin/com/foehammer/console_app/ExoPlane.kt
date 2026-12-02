@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Display
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -57,6 +58,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
     private var videoDecoder = ""
     private var audioDecoder = ""
     private var videoRefused = false
+    private var retries = 0
 
     private val tick = object : Runnable {
         override fun run() {
@@ -74,9 +76,14 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             applyStyle()
             return result.success(null)
         }
-        // Some phones (Galaxy S25) have none, so a profile 5 title would be sound over black.
-        if (call.method == "dolbyVisionDecoder") {
-            return result.success(MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { !it.isEncoder && it.supportedTypes.any { t -> t.equals("video/dolby-vision", true) } })
+        // A Dolby Vision decoder and a screen that shows it. Some phones (Galaxy S25) have no
+        // decoder, so a profile 5 title would be sound over black; a box on an HDR10 or SDR TV
+        // has the decoder but nothing to show profile 5's colours on.
+        if (call.method == "dolbyVision") {
+            val decoder = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { !it.isEncoder && it.supportedTypes.any { t -> t.equals("video/dolby-vision", true) } }
+            @Suppress("DEPRECATION")
+            val screen = activity.windowManager.defaultDisplay.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION) == true
+            return result.success(decoder && screen)
         }
         if (call.method != "open" && id != owner) return result.success(null)
         val p = player
@@ -105,7 +112,6 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(call.argument<String>("userAgent") ?: "Liquiflux")
             .setDefaultRequestProperties(headers)
-            .setAllowCrossProtocolRedirects(true)
         val renderers = object : DefaultRenderersFactory(activity) {
             // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on.
             @Suppress("DEPRECATION")
@@ -121,7 +127,14 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             .build()
         p.addListener(this)
         p.addAnalyticsListener(this)
-        plane.holder?.let { p.setVideoSurfaceHolder(it) }
+        // Dart shows the plane before it opens a title; without it there'd be sound over black.
+        val holder = plane.holder
+        if (holder == null) {
+            p.release()
+            send(mapOf("unplayable" to "no video plane"))
+            return
+        }
+        p.setVideoSurfaceHolder(holder)
         subtitles = SubtitleView(activity).also { plane.overlay(it) }
         applyStyle()
         media = MediaItem.fromUri(Uri.parse(call.argument<String>("url")!!))
@@ -147,7 +160,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         v.setApplyEmbeddedStyles(s["restyle"] != true)
     }
 
-    private fun close() {
+    fun close() {
         handler.removeCallbacks(tick)
         player?.let {
             it.removeListener(this)
@@ -161,6 +174,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         videoDecoder = ""
         audioDecoder = ""
         videoRefused = false
+        retries = 0
     }
 
     /** [group] is an index into the player's track groups; -1 turns that kind of track off. */
@@ -172,8 +186,9 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             b.setTrackTypeDisabled(type, true)
         } else {
             val g = groups[group]
-            // Nothing here decodes it (TrueHD without Passthrough): Dart opens the title in mpv.
-            if (type == C.TRACK_TYPE_AUDIO && !g.isSupported) {
+            // Nothing here decodes it (TrueHD without Passthrough, a picture subtitle Media3 can't
+            // draw): Dart opens the title in mpv, where Plex converts what mpv can't.
+            if (type != C.TRACK_TYPE_VIDEO && !g.isSupported) {
                 send(mapOf("unplayable" to "no decoder for ${g.getTrackFormat(0).sampleMimeType}"))
                 return
             }
@@ -214,13 +229,25 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         val p = player ?: return
         when (state) {
             Player.STATE_BUFFERING -> send(mapOf("buffering" to true))
-            Player.STATE_READY -> send(mapOf("buffering" to false, "duration" to p.duration))
+            Player.STATE_READY -> {
+                retries = 0
+                send(mapOf("buffering" to false, "duration" to p.duration))
+            }
             Player.STATE_ENDED -> send(mapOf("buffering" to false, "completed" to true))
         }
     }
 
     override fun onPlayerError(error: PlaybackException) {
         Log.e(TAG, "error ${error.errorCodeName}", error)
+        val p = player
+        // Mid-title (Wi-Fi drop, server restart): ExoPlayer stops in IDLE, so prepare again where
+        // it stopped, 3 times (1, 2, 4 s), before Dart reopens the title in mpv.
+        if (p != null && p.duration > 0 && retries < 3) {
+            val wait = 1000L shl retries++
+            Log.i(TAG, "retry $retries in $wait ms")
+            handler.postDelayed({ if (player === p) p.prepare() }, wait)
+            return
+        }
         send(mapOf("error" to "${error.errorCodeName}: ${error.cause?.message ?: error.message}"))
     }
 

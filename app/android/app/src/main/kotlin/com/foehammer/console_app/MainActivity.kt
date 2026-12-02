@@ -51,6 +51,7 @@ class MainActivity : FlutterActivity() {
     private var updater: AppUpdater? = null
     private var displayModes: DisplayModes? = null
     private var pip: PictureInPicture? = null
+    private var exo: ExoPlane? = null
 
     /**
      * Measuring switches for one launch, from adb (services/probe.dart):
@@ -137,7 +138,7 @@ class MainActivity : FlutterActivity() {
         pip = PictureInPicture(this, pipChannel).also { pipChannel.setMethodCallHandler(it::onMethodCall) }
         MethodChannel(messenger, ScreenBrightness.CHANNEL).setMethodCallHandler(ScreenBrightness(this)::onMethodCall)
         val exoChannel = MethodChannel(messenger, ExoPlane.CHANNEL)
-        exoChannel.setMethodCallHandler(ExoPlane(this, exoChannel, plane)::onMethodCall)
+        exo = ExoPlane(this, exoChannel, plane).also { exoChannel.setMethodCallHandler(it::onMethodCall) }
         MethodChannel(messenger, "liquiflux/probe").setMethodCallHandler { call, result ->
             if (call.method == "flags") result.success(probe) else result.notImplemented()
         }
@@ -165,6 +166,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        // Leaving the app before Dart has let go: the decoder and the sound stop with it.
+        exo?.close()
+        exo = null
         pip = null
         updater?.dispose()
         updater = null

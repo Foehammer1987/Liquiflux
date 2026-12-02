@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.32
+## 1.1.44
 
 Android's own player on every Android TV, phone and tablet: Dolby Vision as Dolby Vision, and picture subtitles without the server.
 
@@ -11,8 +11,9 @@ Android's own player on every Android TV, phone and tablet: Dolby Vision as Dolb
 - On low-memory TVs it draws on the same Video Plane as mpv, so the 4K memory work still applies, and it reads ahead no more than mpv does there. A title it can't open, or whose sound has no decoder on the TV, plays in mpv.
 - **A phone with no Dolby Vision decoder (Galaxy S25)**: a Dolby Vision profile 5 title played sound over a black screen. Android Player now leaves it to Plex, which converts it with the right colours; and if the player ever finds no decoder for the picture, the title reopens in mpv.
 - **Sound that has no decoder on the device** (Yellowstone's TrueHD on a phone): Android Player starts with a same-language track it plays (the AC3 5.1 beside it), as mpv does since 1.1.26, instead of handing the title to mpv and Plex.
+- If the connection drops mid-title, Android Player tries again where it stopped (3 times) before reopening the title in mpv.
 - For developers: services/exo_player.dart and android/.../ExoPlane.kt; the probe takes `player=exo` or `player=mpv`.
-- Version 1.1.32+109 (Samsung packages 1.1.3200, 1.1.3201, 1.1.3202).
+- Version 1.1.44+121 (Samsung packages 1.1.4400, 1.1.4401, 1.1.4402).
 
 ## 1.1.38
 

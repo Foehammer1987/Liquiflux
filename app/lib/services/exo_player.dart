@@ -29,8 +29,9 @@ class ExoPlayer extends mk.PlatformPlayer {
   static const _channel = MethodChannel('liquiflux/exo');
   static const unplayable = 'Android player can’t play this title';
 
-  /// Whether this device has a Dolby Vision decoder (a Galaxy S25 has none). Asked once.
-  static final Future<bool> dolbyVisionDecoder = _channel.invokeMethod<bool>('dolbyVisionDecoder').then((v) => v ?? true, onError: (Object _) => true);
+  /// Whether this device has a Dolby Vision decoder (a Galaxy S25 has none) and a screen that
+  /// shows Dolby Vision. Asked once.
+  static final Future<bool> dolbyVision = _channel.invokeMethod<bool>('dolbyVision').then((v) => v ?? true, onError: (Object _) => true);
 
   /// Whether ExoPlayer plays each audio track here, in file order (decoder or Passthrough).
   List<bool> get audioSupported => [for (final a in _audio) a['supported'] == true];
