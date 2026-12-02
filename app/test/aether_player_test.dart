@@ -33,6 +33,9 @@ void main() {
     await old.open(Media('https://plex/1'));
     final next = AetherPlayer();
     await next.open(Media('https://plex/2'));
+    await old.pause();
+    await old.seek(Duration.zero);
+    await old.stop();
     await old.dispose();
     expect(calls, ['open', 'open']);
     await next.dispose();

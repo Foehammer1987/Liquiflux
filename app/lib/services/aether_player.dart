@@ -22,7 +22,8 @@ class AetherPlayer extends mk.PlatformPlayer {
   bool _disposed = false;
 
   /// The player that opened the engine last. Next episode makes the new page's player before
-  /// the old page goes, so the old one must not stop the engine (or read its events) then:
+  /// the old page goes, so the old one must not stop, pause or seek the engine (or read its
+  /// events) then:
   /// its stop cancelled the next episode's load and left it spinning (1.1.43).
   static AetherPlayer? _owner;
   bool get _owns => identical(_owner, this) || _owner == null;
@@ -172,22 +173,24 @@ class AetherPlayer extends mk.PlatformPlayer {
   }
 
   @override
-  Future<void> play() => Aether.play();
+  Future<void> play() async => _owns ? Aether.play() : null;
 
   @override
-  Future<void> pause() => Aether.pause();
+  Future<void> pause() async => _owns ? Aether.pause() : null;
 
   @override
   Future<void> playOrPause() => state.playing ? pause() : play();
 
   @override
   Future<void> stop() async {
+    if (!_owns) return;
     await Aether.stop();
     _set(playing: false, position: Duration.zero, duration: Duration.zero);
   }
 
   @override
   Future<void> seek(Duration duration) async {
+    if (!_owns) return;
     final to = duration < Duration.zero ? Duration.zero : duration;
     _set(position: to);
     await Aether.seek(to.inMicroseconds / 1e6);
