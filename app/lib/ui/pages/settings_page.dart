@@ -1403,10 +1403,10 @@ class _SettingsPageState extends State<SettingsPage> {
           if (Platform.isAndroid && isLowMemoryTv)
             _Row(
               label: 'Player',
-              help: 'Android Player is the TV\'s own player: it plays Dolby Vision as Dolby Vision and draws picture-based subtitles itself, so 4K HDR titles with them aren\'t converted by the server. It needs Video Output on Auto or Video Plane. A title it can\'t open plays with mpv. Applies to the next title.',
+              help: 'Android Player is the TV\'s own player: it plays Dolby Vision as Dolby Vision and draws picture-based subtitles itself, so 4K HDR titles with them aren\'t converted by the server. It needs Video Output on Auto or Video Plane. A title it can\'t open plays with mpv; mpv here plays every title with mpv. Applies to the next title.',
               control: ConsoleDropdown<String>(
                 width: 200,
-                options: const [('mpv', 'mpv'), ('exo', 'Android Player')],
+                options: const [('exo', 'Android Player'), ('mpv', 'mpv')],
                 value: p.player,
                 onChanged: (v) => _set(app, p.copyWith(player: v)),
               ),

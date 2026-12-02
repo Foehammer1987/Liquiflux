@@ -21,7 +21,7 @@ class PlaybackPrefs {
     this.allowDirectStream = true,
     this.hwdec = 'auto-safe',
     this.videoOutput = 'auto',
-    this.player = 'mpv',
+    this.player = 'exo',
     this.skipBack = 10,
     this.skipForward = 30,
     this.skipIntro = SkipMode.button,
@@ -88,9 +88,10 @@ class PlaybackPrefs {
   /// Whether the picture goes on the surface behind the app; see [videoOutput].
   bool planeVideo({required bool android, required bool lowMemory}) => android && lowMemory && (videoOutput == 'plane' || videoOutput == 'auto');
 
-  /// Android: 'mpv', or 'exo' for Android's own player (Media3 ExoPlayer, services/exo_player.dart),
+  /// Android: 'exo' (the default) for Android's own player (Media3 ExoPlayer, services/exo_player.dart),
   /// which opens the Dolby Vision decoder and draws picture subtitles itself. It plays where the
-  /// picture is on the video plane ([planeVideo]); mpv everywhere else.
+  /// picture is on the video plane ([planeVideo]); mpv everywhere else, and for a title it can't play.
+  /// 'mpv' keeps mpv on the plane too.
   final String player;
 
   static const players = ['mpv', 'exo'];

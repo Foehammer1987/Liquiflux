@@ -2,6 +2,7 @@ package com.foehammer.console_app
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +27,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -46,6 +48,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
     private val handler = Handler(Looper.getMainLooper())
     private var player: ExoPlayer? = null
     private var subtitles: SubtitleView? = null
+    private var style: Map<*, *>? = null
     private var owner = 0
     private var media: MediaItem? = null
     private val sidecars = mutableListOf<MediaItem.SubtitleConfiguration>()
@@ -63,6 +66,12 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
 
     fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         val id = call.argument<Int>("id") ?: 0
+        // The look is the app's, kept for the next player too (it is set before the first open).
+        if (call.method == "style") {
+            style = call.arguments as Map<*, *>
+            applyStyle()
+            return result.success(null)
+        }
         if (call.method != "open" && id != owner) return result.success(null)
         val p = player
         when (call.method) {
@@ -108,12 +117,28 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         p.addAnalyticsListener(this)
         plane.holder?.let { p.setVideoSurfaceHolder(it) }
         subtitles = SubtitleView(activity).also { plane.overlay(it) }
+        applyStyle()
         media = MediaItem.fromUri(Uri.parse(call.argument<String>("url")!!))
         p.setMediaItem(media!!, call.argument<Number>("startMs")?.toLong() ?: 0L)
         p.playWhenReady = call.argument<Boolean>("play") ?: true
         p.prepare()
         player = p
         handler.post(tick)
+    }
+
+    /** The app's subtitle settings on text cues: colour, outline / shadow / box, size, height. */
+    private fun applyStyle() {
+        val v = subtitles ?: return
+        val s = style ?: return
+        val (back, edge) = when (s["background"]) {
+            "box" -> 0xB0000000.toInt() to CaptionStyleCompat.EDGE_TYPE_NONE
+            "shadow" -> Color.TRANSPARENT to CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+            else -> Color.TRANSPARENT to CaptionStyleCompat.EDGE_TYPE_OUTLINE
+        }
+        v.setStyle(CaptionStyleCompat((s["color"] as Number).toInt(), back, Color.TRANSPARENT, edge, Color.BLACK, null))
+        v.setFractionalTextSize((s["size"] as Number).toFloat())
+        v.setBottomPaddingFraction((s["bottom"] as Number).toFloat())
+        v.setApplyEmbeddedStyles(s["restyle"] != true)
     }
 
     private fun close() {

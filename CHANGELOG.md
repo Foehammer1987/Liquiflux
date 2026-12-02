@@ -2,14 +2,16 @@
 
 ## 1.1.32
 
-Test build: Android's own player on TVs with the Video Plane (the 2019 Shield, Fire TV sticks).
+Android's own player on TVs with the Video Plane (the 2019 Shield, Fire TV sticks): Dolby Vision as Dolby Vision, and picture subtitles without the server.
 
-- **Settings > Video > Player: mpv or Android Player.** Android Player is Media3 ExoPlayer. It opens the TV's Dolby Vision decoder for Dolby Vision profile 5 and 8 files (mpv always used the plain HEVC one: profile 5 had the wrong colours and profile 8 played as HDR10). Profile 7 plays as the TV's decoder takes it; nothing converts it to 8.1.
+- **Android Player is the new default there** (Settings > Video > Player; mpv is still there to pick). It is Media3 ExoPlayer and opens the TV's Dolby Vision decoder: profile 5 files had the wrong colours with mpv (it sent them as SDR) and profile 8 and 7 played as HDR10; now the TV switches to Dolby Vision. Nothing converts profile 7 to 8.1.
 - **Picture-based subtitles (PGS) without the server.** Android Player draws them itself, so a 4K HDR film with PGS subtitles plays as it is. With mpv, Plex converted the whole title (a 4K HDR film came out as 1080p SDR).
-- It draws on the same Video Plane as mpv there, so the 4K memory fixes still apply. Passthrough sends Dolby and DTS untouched as before; with it off, sound Android can't decode (TrueHD) plays the title in mpv instead. A title Android Player can't open plays in mpv too.
-- Subtitle size, colour and background don't apply to Android Player's subtitles yet. mpv stays the default.
+- Text subtitles follow Subtitle Size, Colour, Background and Height, and move up over the controls, as before.
+- Playback Info shows the decoder, the picture (Dolby Vision profile, HDR10, SDR, bit depth) and dropped frames.
+- It draws on the same Video Plane as mpv, so the 4K memory work still applies, and reads ahead no more than mpv does there. A title it can't open, or whose sound has no decoder on the TV, plays in mpv.
 - For developers: services/exo_player.dart and android/.../ExoPlane.kt; the probe takes `player=exo` or `player=mpv`.
 - Version 1.1.32+109 (Samsung packages 1.1.3200, 1.1.3201, 1.1.3202).
+
 ## 1.1.30
 ## 1.1.38
 

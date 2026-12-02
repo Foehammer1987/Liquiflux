@@ -271,6 +271,12 @@ class ExoPlayer extends mk.PlatformPlayer {
     }
   }
 
+  /// The look of text subtitles (picture ones keep their own): [color] ARGB, [background]
+  /// 'outline', 'shadow' or 'box', [size] and [bottom] as fractions of the screen's height,
+  /// [restyle] also over the file's own styling (ASS colours).
+  Future<void> setSubtitleStyle({required int color, required String background, required double size, required double bottom, required bool restyle}) =>
+      _call('style', {'color': color, 'background': background, 'size': size, 'bottom': bottom, 'restyle': restyle});
+
   /// What the probe logs each second: the decoder in use and its frame counts.
   Future<Map<Object?, Object?>> stats() async => (await _call('stats') as Map<Object?, Object?>?) ?? const {};
 
@@ -285,6 +291,18 @@ class ExoPlayer extends mk.PlatformPlayer {
 
   /// Errors can carry the stream's address, which holds the Plex token.
   static String _short(Object e) => e.toString().replaceAll(RegExp(r'https?://\S+'), '<address>');
+}
+
+/// Playback Info's Colour line from ExoPlayer's [stats]: Dolby Vision (with its profile),
+/// HDR10, HLG or SDR, and the bit depth.
+String exoPictureLabel(Map<Object?, Object?> stats) {
+  final color = stats['color'] as String? ?? '';
+  final codecs = stats['codecs'] as String?;
+  final kind = stats['mime'] == 'video/dolby-vision'
+      ? ['Dolby Vision', ?codecs].join(' ')
+      : (color.contains('ST2084') ? 'HDR10 / PQ' : (color.contains('HLG') ? 'HLG' : 'SDR'));
+  final bits = RegExp(r'(\d+)bit Luma').firstMatch(color)?.group(1);
+  return [kind, if (bits != null) '$bits-bit'].join(' · ');
 }
 
 /// The MIME type ExoPlayer needs for a subtitle file starting with [head]: WebVTT, SSA/ASS,

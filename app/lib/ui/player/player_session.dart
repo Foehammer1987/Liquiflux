@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app_info.dart';
 import '../../platform.dart';
+import 'app_subtitles.dart' show subtitleLook;
 import 'audio_output.dart';
 import 'decoders.dart';
 import 'keep_awake.dart';
@@ -1293,6 +1294,11 @@ class PlayerSession extends ChangeNotifier {
 
   /// Size, height, colour and background of text subtitles (libass draws them in mpv).
   Future<void> applySubtitleStyle() async {
+    // Android's player draws them (ExoPlane.kt): the same look as the app's own ([AppSubtitles]).
+    if (player.platform case final ExoPlayer android) {
+      final look = subtitleLook(height: 1, size: subtitleSize, raise: subtitleRaise, controlsShown: _controlsShown);
+      return android.setSubtitleStyle(color: subtitleSwatch.toARGB32(), background: subtitleBackground, size: look.fontSize, bottom: look.bottom, restyle: prefs.restyleSubtitles);
+    }
     await _set('sub-scale', (subtitleSize / 100).toStringAsFixed(2));
     await _set('sub-pos', '${100 - subtitleRaise - (_controlsShown ? 12 : 0)}');
     await _set('sub-color', _hex(subtitleSwatch));
@@ -1327,6 +1333,7 @@ class PlayerSession extends ChangeNotifier {
     if (shown == _controlsShown) return;
     _controlsShown = shown;
     unawaited(_set('sub-pos', '${100 - subtitleRaise - (shown ? 12 : 0)}'));
+    if (player.platform is ExoPlayer) unawaited(applySubtitleStyle());
     // With direct output the player page draws the subtitles, so it needs to move them.
     if (direct) notifyListeners();
   }
@@ -1617,6 +1624,7 @@ class PlayerSession extends ChangeNotifier {
 
   /// What mpv is actually doing, for the info overlay.
   Future<List<(String, String)>> stats() async {
+    if (player.platform case final ExoPlayer android) return exoStats(await android.stats());
     final n = _native;
     if (n == null) return playerStats();
     Future<String> g(String p) async {
@@ -1673,11 +1681,20 @@ extension on PlayerSession {
       ('Video', [up(v?.codec ?? m?.videoCodec), if (v?.width != null && v?.height != null) '${v!.width}×${v.height}', if (v?.frameRate != null) '${v!.frameRate!.toStringAsFixed(3)} fps'].where((s) => s.isNotEmpty).join(' · ')),
       ('Picture', st.width != null && st.height != null && st.width! > 0 ? '${st.width}×${st.height}' : ''),
       ('Audio', a == null ? '' : [a.label, if (a.channels != null) '${a.channels} ch', if (a.bitrate != null) '${a.bitrate} kbps'].join(' · ')),
-      ('Subtitles', sub == null ? 'Off' : [sub.label, if (sub.isImageSubtitle || transcoding) 'burned in by the server'].join(' · ')),
+      // Only a transcode burns them in: on direct play the player draws them or Plex was asked.
+      ('Subtitles', sub == null ? 'Off' : [sub.label, if (transcoding) 'burned in by the server'].join(' · ')),
       if (rate != 1) ('Speed', '$rate×'),
-      ('Player', isTizen ? 'Samsung TV player' : 'System player'),
+      ('Player', isTizen ? 'Samsung TV player' : (player.platform is ExoPlayer ? 'Android Player' : 'System player')),
     ];
   }
+
+  /// Playback Info for Android's player: Plex's view of the file, then what ExoPlayer reports.
+  List<(String, String)> exoStats(Map<Object?, Object?> x) => [
+    ...playerStats(),
+    ('Decoder', [x['videoDecoder'], if (x['audio'] != null) 'sound ${x['audio']}, ${x['channels']} ch'].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
+    ('Colour', exoPictureLabel(x)),
+    ('Dropped', '${x['dropped'] ?? 0} of ${x['rendered'] ?? 0} frames'),
+  ];
 }
 
 /// A deep shade of the title's colour for frosted panels and fades, at [alpha].
