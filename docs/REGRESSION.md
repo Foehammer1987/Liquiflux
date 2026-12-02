@@ -33,10 +33,20 @@ powershell -File tools/passthrough-check.ps1 -Platform windows -Titles 'ac3=<key
 `<key>` is the title's Plex rating key (the number in its web app URL), on the server the app is
 signed in to.
 
+It needs a build with the `passthrough`/`nopassthrough` probe switches: Android Player's from
+#109, mpv's and Windows' from #132. Merge those before this pass means anything; this tool itself
+only reads what the app does. The app reads the switches each time the probe starts it, warm or
+cold, so the runs need no restart in between.
+
+- **Android, off, "player error":** Android Player had no decoder for the format and handed the
+  title to mpv (the Shield has none for AC3, E-AC3 and TrueHD, issue #137). The sound is still
+  PCM, so read it against that issue rather than as a bitstream leak.
+
 - **Android, on:** a DIRECT audio output opens with that format (or IEC61937) and keeps going,
   stops while paused, and carries on after resume and after a seek forward. A format the TV or
   receiver doesn't take shows as PCM and fails: the log lists what the HDMI sink says it takes.
-- **Android, off:** a PCM output plays in real time; no bitstream output.
+- **Android, off:** a PCM output plays in real time, and no output (any of them) is a bitstream,
+  before or after the pause and the seek.
 - **Windows, on:** the bitstream output opens, or (a virtual device, or Windows refusing
   exclusive mode) the app falls back to decoded sound after about 6 seconds; either way the
   picture moves and stays in sync. Run once from the start and once from 10 minutes in.

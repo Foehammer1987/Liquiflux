@@ -68,16 +68,18 @@ function Outputs([string]$dump) {
 function Bitstream($t) { $t.Type -eq 'DIRECT' -and $t.Format -and $t.Format -notmatch 'PCM' }
 function Snap { $d = (Adb shell dumpsys media.audio_flinger) -join "`n"; @{ At = Get-Date; Outputs = @(Outputs $d); Raw = $d } }
 # The busy output (not in standby, frames advancing) between two snapshots, with its rate of play.
-function Flowing($a, $b) {
-  foreach ($t in $b.Outputs) {
+# Every output that is awake and advancing between two snapshots; a bitstream one first.
+function FlowingAll($a, $b) {
+  $all = foreach ($t in $b.Outputs) {
     if ($t.Standby) { continue }
     $before = $a.Outputs | Where-Object { $_.Name -eq $t.Name } | Select-Object -First 1
     if (-not $before -or $t.Frames -le $before.Frames -or $t.Rate -le 0) { continue }
     $real = ($t.Frames - $before.Frames) / $t.Rate / ($b.At - $a.At).TotalSeconds
-    return [pscustomobject]@{ T = $t; Real = [math]::Round($real, 2) }
+    [pscustomobject]@{ T = $t; Real = [math]::Round($real, 2) }
   }
-  $null
+  @($all | Sort-Object { -not (Bitstream $_.T) })
 }
+function Flowing($a, $b) { FlowingAll $a $b | Select-Object -First 1 }
 
 function Run-Android($fmt, $key, [bool]$on) {
   $mode = if ($on) { 'on' } else { 'off' }
@@ -89,12 +91,13 @@ function Run-Android($fmt, $key, [bool]$on) {
   Start-Sleep 30
   $s1 = Snap; Start-Sleep 5; $s2 = Snap
   Set-Content (Join-Path $Out "$tag-audioflinger.txt") $s2.Raw
-  $play = Flowing $s1 $s2
+  $flows = FlowingAll $s1 $s2
+  $play = $flows | Select-Object -First 1
   $notes = @()
   $ok = $true
   if (-not $play) { $ok = $false; $notes += 'no output playing' }
   elseif ($on -and -not (Bitstream $play.T)) { $ok = $false; $notes += "PCM output ($($play.T.Format), $($play.T.Type)), no bitstream" }
-  elseif (-not $on -and (Bitstream $play.T)) { $ok = $false; $notes += "bitstream output ($($play.T.Format)) with Passthrough off" }
+  elseif (-not $on -and (Bitstream $play.T)) { $ok = $false; $notes += "bitstream output ($(($flows | Where-Object { Bitstream $_.T } | ForEach-Object { $_.T.Format }) -join ', ')) with Passthrough off" }
   if ($play) {
     $notes += "$($play.T.Type) $($play.T.Format) $($play.T.Rate) Hz mask $($play.T.Mask), frames x$($play.Real) of real time"
     # PCM frames are samples, so they must keep pace with the clock. A bitstream's are counted
@@ -110,17 +113,19 @@ function Run-Android($fmt, $key, [bool]$on) {
   $r1 = Snap; Start-Sleep 4; $r2 = Snap
   $resumed = Flowing $r1 $r2
   if (-not $resumed -or ($on -and -not (Bitstream $resumed.T))) { $ok = $false; $notes += 'no bitstream/sound after resume' }
+  elseif (-not $on -and (Bitstream $resumed.T)) { $ok = $false; $notes += 'bitstream after resume with Passthrough off' }
   foreach ($i in 1..3) { Adb shell input keyevent KEYCODE_MEDIA_FAST_FORWARD | Out-Null; Start-Sleep 1 }
   Start-Sleep 6
   $k1 = Snap; Start-Sleep 4; $k2 = Snap
   $sought = Flowing $k1 $k2
   if (-not $sought -or ($on -and -not (Bitstream $sought.T))) { $ok = $false; $notes += 'no bitstream/sound after seek' }
+  elseif (-not $on -and (Bitstream $sought.T)) { $ok = $false; $notes += 'bitstream after seek with Passthrough off' }
   elseif (-not (Bitstream $sought.T) -and ($sought.Real -lt 0.9 -or $sought.Real -gt 1.1)) { $ok = $false; $notes += "PCM after seek x$($sought.Real)" }
   $lc = (Adb logcat -d -v time flutter:V ExoPlane:V AndroidRuntime:E '*:S') -join "`n"
   Set-Content (Join-Path $Out "$tag-logcat.txt") $lc
   if ($lc -match "can.t play this title|FATAL EXCEPTION") { $ok = $false; $notes += 'player error (see logcat)' }
   # Back out of the player and the app, gently (never force-stop).
-  foreach ($i in 1..4) { Adb shell input keyevent KEYCODE_BACK | Out-Null; Start-Sleep 1.5 }
+  foreach ($i in 1..4) { Adb shell input keyevent KEYCODE_BACK | Out-Null; Start-Sleep -Milliseconds 1500 }
   Adb shell input keyevent KEYCODE_HOME | Out-Null; Start-Sleep 4
   Result $fmt $mode $ok ($notes -join '; ')
 }
@@ -161,7 +166,7 @@ if ($Platform -eq 'android') {
   & $adb connect $Serial | Out-Null
   Adb shell "dumpsys package $app | grep versionName" | ForEach-Object { Log "app: $($_.Trim())" }
   # What the HDMI sink says it takes, to read a PCM-with-Passthrough-on result against.
-  Adb shell 'dumpsys audio | grep -i -E "surround|encoded|hdmi"' | Select-Object -First 20 | ForEach-Object { Add-Content $log "  sink: $_" }
+  Adb shell "dumpsys audio | grep -i -E 'surround|encoded|hdmi'" | Select-Object -First 20 | ForEach-Object { Add-Content $log "  sink: $_" }
   foreach ($t in $pairs) {
     Run-Android $t.Format $t.Key $true
     if (-not $SkipOff) { Run-Android $t.Format $t.Key $false }
