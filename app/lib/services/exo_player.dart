@@ -73,7 +73,7 @@ class ExoPlayer extends mk.PlatformPlayer {
     if (media == null || _disposed) return;
     _sidecars.clear();
     _set(playlist: mk.Playlist([media]), completed: false, buffering: true, position: Duration.zero, duration: Duration.zero);
-    await _call('open', {
+    final args = {
       'url': media.uri,
       'headers': media.httpHeaders ?? const <String, String>{},
       'userAgent': '$appName/$appVersion (Android)',
@@ -81,7 +81,15 @@ class ExoPlayer extends mk.PlatformPlayer {
       'play': play,
       'passthrough': passthrough,
       'bufferBytes': configuration.bufferSize,
-    });
+      'id': _id,
+    };
+    // An open that throws (a stream this build can't read) goes to mpv like any title it can't play.
+    try {
+      await _channel.invokeMethod<Object?>('open', args);
+    } catch (e) {
+      debugPrint('exo open: ${_short(e)}');
+      _error('$unplayable: open failed');
+    }
   }
 
   void _event(Map<Object?, Object?> e) {
