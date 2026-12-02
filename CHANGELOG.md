@@ -21,6 +21,7 @@ Android's own player on every Android TV, phone and tablet: Dolby Vision as Dolb
 - **A phone with no Dolby Vision decoder (Galaxy S25)**: a Dolby Vision profile 5 title played sound over a black screen. Plex can't convert profile 5 (it refuses it), so it plays in mpv: the colours are off, but it plays. And if Android Player ever finds no decoder for the picture, the title reopens in mpv.
 - **Sound that has no decoder on the device** (Yellowstone's TrueHD on a phone): Android Player starts with a same-language track it plays (the AC3 5.1 beside it), as mpv does since 1.1.26, instead of handing the title to mpv and Plex.
 - **Styled ASS/SSA subtitles** (anime Signs & Songs): picking one plays the title in mpv, which places and styles them properly.
+- **Passthrough off means decoded sound**: Android Player sends PCM, not the Dolby or DTS bitstream (Media3 ignored the PCM-only setting otherwise; found by the passthrough check).
 - If the connection drops mid-title, Android Player tries again where it stopped (3 times) before reopening the title in mpv. A title it can't decode at all goes to mpv at once.
 - For developers: services/exo_player.dart and android/.../ExoPlane.kt; the probe takes `player=exo` or `player=mpv`.
 - Version 1.1.44+122 (Samsung packages 1.1.4400, 1.1.4401, 1.1.4402).
