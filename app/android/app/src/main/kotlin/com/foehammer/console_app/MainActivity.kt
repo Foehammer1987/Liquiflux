@@ -34,7 +34,7 @@ class MainActivity : FlutterActivity() {
     private val seeThrough by lazy {
         lowMemory || try {
             val p = org.json.JSONObject(java.io.File(filesDir, "settings.json").readText()).optJSONObject("playback")
-            p?.optString("player", "exo") != "mpv" && p?.optString("videoOutput", "auto") in setOf(null, "auto", "plane")
+            p?.optString("player", "exo") != "mpv" && p?.optString("videoOutput", "auto") in setOf(null, "auto", "plane", "overlay")
         } catch (e: java.io.FileNotFoundException) {
             true
         } catch (e: Exception) {
