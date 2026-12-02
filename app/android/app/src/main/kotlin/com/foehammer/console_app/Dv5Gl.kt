@@ -54,6 +54,10 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
     lateinit var input: Surface
         private set
     private val transform = FloatArray(16)
+
+    /** A frame couldn't be drawn (on the GL thread, after setting up went fine); called once. */
+    @Volatile var onError: ((Throwable) -> Unit)? = null
+    private var failed = false
     private var shown: DoviRpu? = null
     private var frames = 0
     private var missed = 0
@@ -195,7 +199,16 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
 
         GLES30.glGetError().let { check(it == GLES30.GL_NO_ERROR) { "GL error $it setting up (float textures?)" } }
         texture = SurfaceTexture(oes)
-        texture.setOnFrameAvailableListener({ draw() }, handler)
+        texture.setOnFrameAvailableListener({
+            if (failed) return@setOnFrameAvailableListener
+            try {
+                draw()
+            } catch (e: Throwable) {
+                failed = true
+                Log.e(TAG, "draw", e)
+                onError?.invoke(e)
+            }
+        }, handler)
         input = Surface(texture)
         output.addCallback(this)
         attach()
