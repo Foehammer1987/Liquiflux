@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.42
+
+Every screen is checked for fit on every build.
+
+- **The poster long-press menu fits a phone on its side.** Its five choices ran 19 pixels past the bottom of the sheet; the sheet now scrolls.
+- Golden screenshots now cover 28 screens and overlays (every page, every Settings section, Who's Watching, Shuffle, Watch Together, the channel editor, licenses, the poster menu) on a phone, a phone on its side with the camera cutout on the left and on the right, a tablet, a TV, a 1080p desktop and the smallest desktop window, in Frosted Glass and in Flat.
+- Those tests also fail on any layout overflow or text cut off without an ellipsis, so a screen that doesn't fit fails the build without anyone comparing pictures.
+- Version 1.1.42+119 (Samsung packages 1.1.4200, 1.1.4201, 1.1.4202).
+
 ## 1.1.30
 
 Collection pages fit a phone.

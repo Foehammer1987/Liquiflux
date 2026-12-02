@@ -57,7 +57,8 @@ Future<void> showPosterMenu(BuildContext context, PlexItem item) async {
     backgroundColor: c.surface100,
     useRootNavigator: true,
     builder: (sheet) => SafeArea(
-      child: Padding(
+      // Scrolls on a phone on its side, where the sheet is shorter than its five choices.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: Space.space3),
         child: Column(
           mainAxisSize: MainAxisSize.min,

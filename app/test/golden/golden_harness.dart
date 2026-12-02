@@ -18,6 +18,7 @@ import 'package:console_app/ui/nav.dart';
 import 'package:console_app/ui/pages/home_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -81,18 +82,49 @@ Future<void> goldenGo(WidgetTester t, Dest d) async {
 /// Compares the whole screen with goldens/[name].png.
 Future<void> expectScreen(WidgetTester t, String name) async {
   await goldenSettle(t, rounds: 4);
-  // Errors a page threw while it was being laid out belong to that page's own tests; here
-  // they would only hide the picture.
-  t.takeException();
+  final problems = [?_layoutError(t.takeException()), ...clippedText(t)];
   try {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
   } finally {
     debugNetworkImageHttpClientProvider = null;
   }
+  // After the picture, so a failure still leaves it in failures/ to look at.
+  expect(problems, isEmpty, reason: '$name does not fit its screen');
   // Take the app down and let its timers (focus hints, row refreshes) run out, as the test
   // framework wants none left over.
   await t.pumpWidget(const SizedBox());
   await t.pump(const Duration(minutes: 1));
+}
+
+/// A layout error (RenderFlex overflow, an unbounded box...) as one line, or null for none.
+String? _layoutError(Object? e) {
+  if (e == null) return null;
+  final text = e is FlutterError ? e.message.split('\n').first : '$e';
+  return 'layout: $text';
+}
+
+/// Text that is cut off without an ellipsis: it needs more room than its box gives it
+/// (TextOverflow.clip or visible). Ellipsized and faded text is cut on purpose.
+List<String> clippedText(WidgetTester t) {
+  final out = <String>[];
+  void visit(RenderObject o) {
+    if (o is RenderParagraph && o.hasSize && o.overflow != TextOverflow.ellipsis && o.overflow != TextOverflow.fade && _cut(o)) {
+      out.add('text cut off: "${o.text.toPlainText().replaceAll('\n', ' ').trim()}"');
+    }
+    o.visitChildren(visit);
+  }
+
+  t.binding.rootElement?.renderObject?.visitChildren(visit);
+  return out;
+}
+
+/// Whether [o]'s text needs more room than its box has.
+bool _cut(RenderParagraph o) {
+  if (o.didExceedMaxLines) return true;
+  final oneLine = !o.softWrap || o.maxLines == 1;
+  final width = oneLine ? o.getMaxIntrinsicWidth(double.infinity) : o.getMinIntrinsicWidth(double.infinity);
+  final height = o.getDryLayout(BoxConstraints(maxWidth: o.size.width)).height;
+  return width > o.size.width + 0.5 || height > o.size.height + 0.5;
 }
 
 // ---------------------------------------------------------------------------------------
