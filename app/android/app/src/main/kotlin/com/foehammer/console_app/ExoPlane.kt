@@ -135,11 +135,13 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
                 if (!dv5) return super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
                 out.add(Dv5Renderer(context, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback, eventHandler, eventListener))
             }
-            // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on.
+            // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on. The
+            // builder without a Context: given one, Media3 1.11 ignores setAudioCapabilities and
+            // reads the HDMI sink's formats, so Passthrough off still sent the bitstream.
             @Suppress("DEPRECATION")
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
                 if (passthrough) super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
-                else DefaultAudioSink.Builder(context).setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).build()
+                else DefaultAudioSink.Builder().setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).build()
         }.setEnableDecoderFallback(true)
         // Profile 5 goes to the plain HEVC decoder; Dv5Gl colours what it decodes.
         if (dv5) renderers.setMediaCodecSelector { mime, secure, tunneling ->
