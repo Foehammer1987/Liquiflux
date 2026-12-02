@@ -55,8 +55,10 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         private const val TAG = "ExoPlane"
 
         /** Prepare again (3 times) only once the title has played, or on a network/IO error
-         *  (Media3's 2xxx codes); a decoder or format error at open goes to mpv at once. */
-        fun shouldRetry(position: Long, errorCode: Int, retries: Int) = retries < 3 && (position > 0 || errorCode in 2000..2999)
+         *  (Media3's 2xxx codes) or an audio output that failed (5001/5002: on the 2019 Shield the
+         *  audio output can be gone for a moment after the previous title or a picture mode
+         *  change); a decoder or format error at open goes to mpv at once. */
+        fun shouldRetry(position: Long, errorCode: Int, retries: Int) = retries < 3 && (position > 0 || errorCode in 2000..2999 || errorCode == 5001 || errorCode == 5002)
     }
 
     private val handler = Handler(Looper.getMainLooper())
