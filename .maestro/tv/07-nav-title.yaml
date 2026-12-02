@@ -20,8 +20,9 @@ tags: [tv, navigation]
       focused: true
     timeout: 10000
 - pressKey: Remote Dpad Center
+# The Back link is out of view from 1.1.37 (the page opens on Play), so wait for Mark as.
 - extendedWaitUntil:
-    visible: "Back\nBack"
+    visible: "Mark as .*"
     timeout: 20000
 - takeScreenshot: tv-nav-title
 # Down to the first cast member ("Name, Role").
@@ -68,7 +69,7 @@ tags: [tv, navigation]
       - takeScreenshot: tv-nav-title-episodes
       - pressKey: Remote Dpad Center
       - extendedWaitUntil:
-          visible: "Back\nBack"
+          visible: "Mark as .*"
           timeout: 20000
       - takeScreenshot: tv-nav-title-episode
       - pressKey: back
