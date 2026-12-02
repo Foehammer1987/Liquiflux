@@ -109,6 +109,41 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  // The frame's outline (shadow + hairline) and the app's hole, as painted now.
+  ({double shadow, double edge, Rect? hole}) frame(WidgetTester tester) {
+    final box = tester.widget<AnimatedContainer>(find.descendant(of: find.byType(PlayerDockHost), matching: find.byType(AnimatedContainer)).first);
+    final deco = box.decoration! as BoxDecoration;
+    final fore = box.foregroundDecoration! as BoxDecoration;
+    // The app's clip (the frame's own rounded clip is a ClipPath too, with another clipper).
+    final clip = tester.widget<ClipPath>(find.byWidgetPredicate((w) => w is ClipPath && (w.clipper == null || w.clipper is MiniHole), skipOffstage: false));
+    return (shadow: deco.boxShadow!.single.color.a, edge: (fore.border! as Border).top.color.a, hole: (clip.clipper as MiniHole?)?.hole);
+  }
+
+  testWidgets('with the picture on a plane behind the app, the app leaves the mini player see-through; closed, nothing is left', (tester) async {
+    PlayerDockHost.planeBehind = true;
+    addTearDown(() => PlayerDockHost.planeBehind = false);
+    await pumpApp(tester);
+    dock.open((_) => player());
+    await tester.pumpAndSettle();
+    expect(frame(tester).hole, isNull, reason: 'full window: the app is offstage');
+    dock.minimize();
+    await tester.pumpAndSettle();
+    final mini = PlayerDockHost.miniRect(area, Alignment.bottomRight);
+    expect(frame(tester).hole, mini);
+    expect(frame(tester).edge, greaterThan(0));
+    // Closed from the corner (the X, or Back): no hole, no outline over the app.
+    dock.close();
+    await tester.pumpAndSettle();
+    expect(dock.active, isFalse);
+    expect(frame(tester), (shadow: 0.0, edge: 0.0, hole: null));
+    // And after a player left full window the usual way.
+    dock.open((_) => player());
+    await tester.pumpAndSettle();
+    dock.close();
+    await tester.pumpAndSettle();
+    expect(frame(tester), (shadow: 0.0, edge: 0.0, hole: null));
+  });
+
   test("on Android the app leaves a hole where the mini player is, so the picture behind shows", () {
     const hole = Rect.fromLTWH(600, 300, 320, 180);
     final path = const MiniHole(hole, 14).getClip(const Size(1000, 500));
