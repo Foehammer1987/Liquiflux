@@ -327,6 +327,8 @@ class PlayerSession extends ChangeNotifier {
   // ---------------------------------------------------------------- start / stop
 
   Future<void> start() async {
+    // Taken before the first await: the session handing over disposes after this starts.
+    final carried = _exoStoppedAt.remove(item.ratingKey);
     sleep.addListener(_sleepChanged);
     if (TvSleep.supported) unawaited(TvSleep.check());
     _sleepCheck = Timer.periodic(const Duration(seconds: 1), (_) => _checkSleep());
@@ -411,7 +413,6 @@ class PlayerSession extends ChangeNotifier {
     await applyMpvPrefs();
     if (_disposed) return;
     _displayReady = _matchDisplay(stream: _videoStream?.frameRate);
-    final carried = _exoStoppedAt.remove(item.ratingKey);
     final start = carried != null ? (from: carried, ask: false) : startPoint(viewOffsetMs: item.viewOffset, durationMs: item.duration, resume: resume && !bumper, choose: choose && !bumper, mode: prefs.resumeMode);
     if (start.ask) {
       resumeOffer = start.from;
@@ -468,6 +469,8 @@ class PlayerSession extends ChangeNotifier {
   void dispose() {
     _awake.release();
     _disposed = true;
+    // Nobody took the place over (the player closed instead): it mustn't outlive this title.
+    _exoStoppedAt.remove(item.ratingKey);
     _report?.cancel();
     _probeVideo?.cancel();
     _toastTimer?.cancel();
@@ -739,7 +742,7 @@ class PlayerSession extends ChangeNotifier {
     // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
     if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) {
       _exoFailed.add(item.ratingKey);
-      if (player.state.duration > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
+      if (player.state.duration > Duration.zero && _resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
       return onPlay(item);
     }
     final wasTranscoding = transcoding;
