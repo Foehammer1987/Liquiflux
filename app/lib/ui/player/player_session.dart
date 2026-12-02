@@ -162,6 +162,7 @@ class PlayerSession extends ChangeNotifier {
   Timer? _reshapeCheck;
   int _droppedBefore = 0;
   int _slowWindows = 0;
+  int _windows = 0;
 
   /// Titles handed to the hardware way this run (so one can't go back and forth).
   static final _dvTooSlow = <String>{};
@@ -181,6 +182,9 @@ class PlayerSession extends ChangeNotifier {
     final behind = (double.tryParse(await n.getProperty('avsync').catchError((Object _) => '')) ?? 0).abs();
     _droppedBefore = total;
     if (_disposed || !player.state.playing) return;
+    // The first 20 s don't count: starting up drops frames in bursts (the 2019 Shield drops 30-70
+    // in hardware before it settles to none).
+    if (++_windows <= 4) return;
     // Two heavy windows in a row: one alone can be a seek, a turn of the phone or picture-in-picture.
     _slowWindows = tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate, behind: behind) ? _slowWindows + 1 : 0;
     if (_slowWindows < 2) return;
