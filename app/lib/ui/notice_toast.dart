@@ -22,6 +22,7 @@ class NoticeToast extends StatefulWidget {
     required this.primary,
     required this.onPrimary,
     required this.onDismiss,
+    this.onClose,
     this.poster,
     this.art,
     this.primaryIcon = LucideIcons.play,
@@ -44,6 +45,9 @@ class NoticeToast extends StatefulWidget {
   final String? secondary;
   final VoidCallback? onSecondary;
   final VoidCallback onDismiss;
+
+  /// Back or the X, when that should mean more than the card timing out (default [onDismiss]).
+  final VoidCallback? onClose;
   final Duration lifetime;
   final bool takeFocus;
 
@@ -98,7 +102,7 @@ class _NoticeToastState extends State<NoticeToast> with SingleTickerProviderStat
   /// Back closes the card (its key-up too, so it doesn't step a page back as well).
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     if (!backKeys.contains(e.logicalKey)) return KeyEventResult.ignored;
-    if (e is KeyDownEvent) widget.onDismiss();
+    if (e is KeyDownEvent) (widget.onClose ?? widget.onDismiss)();
     return KeyEventResult.handled;
   }
 
@@ -175,7 +179,7 @@ class _NoticeToastState extends State<NoticeToast> with SingleTickerProviderStat
                                   ),
                                   Focusable(
                                     focusNode: _close,
-                                    onTap: widget.onDismiss,
+                                    onTap: widget.onClose ?? widget.onDismiss,
                                     semanticLabel: 'Dismiss',
                                     builder: (_, hover, _) => Icon(LucideIcons.x, size: 16, color: Colors.white.withValues(alpha: hover ? 1 : 0.6)),
                                   ),
