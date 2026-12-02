@@ -136,6 +136,11 @@ class _DockObserver extends NavigatorObserver {
 
 /// The app with the player's layer over it (see [PlayerDock]).
 class PlayerDockHost extends StatefulWidget {
+  /// The picture is on a plane behind the app (Android), not drawn by it: the app leaves a hole
+  /// where the mini player is. Tests turn it on.
+  @visibleForTesting
+  static bool planeBehind = Platform.isAndroid;
+
   const PlayerDockHost({super.key, required this.child});
 
   /// The app: its navigator and everything on it.
@@ -297,6 +302,7 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
       final hideApp = active && !mini && _dock.settled && !_moving;
       final corner = PlayerDockHost.miniRect(area, _dock.corner);
       final inCorner = mini || (!active && _restInCorner);
+      final framed = active && inCorner;
       final rect = !inCorner ? Offset.zero & area : (_drag == null ? corner : corner.shift(_drag!));
       if (active) _placePlane(inCorner);
       return Stack(
@@ -311,7 +317,7 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                   // Android's picture is on a plane behind the app: the app leaves a hole where the
                   // mini player is, or its page covers the picture.
                   child: ClipPath(
-                    clipper: active && inCorner && Platform.isAndroid ? MiniHole(rect, 14) : null,
+                    clipper: active && inCorner && PlayerDockHost.planeBehind ? MiniHole(rect, 14) : null,
                     child: FocusScope(node: _appScope, child: widget.child),
                   ),
                 ),
@@ -357,14 +363,17 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                     duration: const Duration(milliseconds: 320),
                     curve: Curves.easeOutCubic,
                     clipBehavior: Clip.antiAlias,
+                    // The shadow and the hairline edge only while a player is in the corner: closed,
+                    // the frame stays there (so the next one doesn't fly in from full window) but
+                    // draws nothing, or its outline would stay over the app.
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(inCorner ? 14 : 0),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: inCorner ? 0.55 : 0), blurRadius: 40, offset: const Offset(0, 16))],
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: framed ? 0.55 : 0), blurRadius: 40, offset: const Offset(0, 16))],
                     ),
                     // A hairline edge, over the picture so it doesn't inset it.
                     foregroundDecoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(inCorner ? 14 : 0),
-                      border: Border.all(color: Colors.white.withValues(alpha: inCorner ? 0.14 : 0)),
+                      border: Border.all(color: Colors.white.withValues(alpha: framed ? 0.14 : 0)),
                     ),
                     child: HeroControllerScope.none(
                       child: Navigator(
