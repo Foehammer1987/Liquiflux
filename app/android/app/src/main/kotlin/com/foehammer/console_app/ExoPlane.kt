@@ -117,11 +117,13 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             .setUserAgent(call.argument<String>("userAgent") ?: "Liquiflux")
             .setDefaultRequestProperties(headers)
         val renderers = object : DefaultRenderersFactory(activity) {
-            // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on.
+            // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on. The
+            // builder without a Context: given one, Media3 1.11 ignores setAudioCapabilities and
+            // reads the HDMI sink's formats, so Passthrough off still sent the bitstream.
             @Suppress("DEPRECATION")
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
                 if (passthrough) super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
-                else DefaultAudioSink.Builder(context).setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).build()
+                else DefaultAudioSink.Builder().setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES).build()
         }.setEnableDecoderFallback(true)
         val p = ExoPlayer.Builder(activity, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(activity, http), DefaultExtractorsFactory()))
