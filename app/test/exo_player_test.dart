@@ -51,6 +51,8 @@ void main() {
     expect(PlayerSession.tooSlowToReshape(dropped: 18, fps: 23.976, behind: 0.2), isFalse);
     expect(const PlaybackPrefs().dvReshapeSlowHeight, 0);
     expect(PlaybackPrefs.fromJson(const PlaybackPrefs().copyWith(dvReshapeSlowHeight: 1606).toJson()).dvReshapeSlowHeight, 1606);
+    // Saved by 1.1.46 (no decoder build recorded): measured again with the new libmpv.
+    expect(PlaybackPrefs.fromJson({'dvReshapeSlowHeight': 1606}).dvReshapeSlowHeight, 0);
     // Too slow at 1606 rows: a 4K title goes the hardware way, a 1080p one still gets the colours.
     PlexStream dv5(int h) => PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 5, 'DOVIBLCompatID': 0, 'height': h});
     expect(PlayerSession.reshapesDv(video: dv5(1606), dvDecoder: false, lowMemory: false, slowHeight: 1606), isFalse);

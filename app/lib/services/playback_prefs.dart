@@ -104,6 +104,10 @@ class PlaybackPrefs {
   /// or taller plays the hardware way, smaller still gets the right colours.
   final int dvReshapeSlowHeight;
 
+  /// The Android libmpv build a saved [dvReshapeSlowHeight] was measured with; a newer one is
+  /// measured again (liquiflux4's FFmpeg 8.1 decodes 4K where liquiflux3's couldn't).
+  static const dvDecoderBuild = 'v1.1.7-liquiflux4';
+
   /// Seconds for the skip back / forward buttons and arrow keys.
   final int skipBack;
   final int skipForward;
@@ -287,6 +291,7 @@ class PlaybackPrefs {
     'videoOutput': videoOutput,
     'player': player,
     'dvReshapeSlowHeight': dvReshapeSlowHeight,
+    'dvReshapeSlowDecoder': dvDecoderBuild,
     'skipBack': skipBack,
     'skipForward': skipForward,
     'skipIntro': skipIntro.name,
@@ -342,7 +347,8 @@ class PlaybackPrefs {
       // 'external4kApp' (4K in Another App, removed in 0.9.49: it handed the Plex token to
       // whatever video app the TV picked) is ignored in old files and dropped on the next save.
       player: players.contains(j['player']) ? j['player'] as String : d.player,
-      dvReshapeSlowHeight: n('dvReshapeSlowHeight', d.dvReshapeSlowHeight, 0, 100000),
+      // Measured with another software decoder (an older libmpv): measure again.
+      dvReshapeSlowHeight: j['dvReshapeSlowDecoder'] == dvDecoderBuild ? n('dvReshapeSlowHeight', d.dvReshapeSlowHeight, 0, 100000) : 0,
       skipBack: n('skipBack', d.skipBack, 1, 600),
       skipForward: n('skipForward', d.skipForward, 1, 600),
       skipIntro: SkipMode.parse(j['skipIntro'], d.skipIntro),
