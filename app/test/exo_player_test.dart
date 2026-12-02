@@ -41,7 +41,7 @@ void main() {
     expect(PlayerSession.reshapesDv(video: dv8, dvDecoder: false, lowMemory: false), isFalse);
   });
 
-  test('a second of dropped frames 25 s in marks the device too slow for it, and that is saved', () {
+  test('a second of dropped frames within 5 s marks the device too slow for it, and that is saved', () {
     expect(PlayerSession.tooSlowToReshape(dropped: 23, fps: 23.976), isFalse);
     expect(PlayerSession.tooSlowToReshape(dropped: 24, fps: 23.976), isTrue);
     expect(PlayerSession.tooSlowToReshape(dropped: 30, fps: 59.94), isFalse);

@@ -6,7 +6,7 @@ Dolby Vision profile 5 with the right colours on Android devices without a Dolby
 
 - **mpv now has libplacebo** (our libmpv build v1.1.7-liquiflux3), so it can draw with `gpu-next`, mpv's newer renderer. Only the case below uses it; everything else draws as before.
 - **Dolby Vision profile 5 without a Dolby Vision decoder**: plays in mpv with gpu-next, which applies the Dolby Vision colour reshaping, decoded in software (MediaCodec drops the Dolby Vision data). Before: wrong colours, and Plex refuses to convert profile 5. A low-memory TV without a decoder keeps the Video Plane (a 4K picture in the app's memory gets it killed).
-- **If the device can't decode it fast enough** (a 4K film on the Galaxy S25 drops half its frames), it notices 25 seconds in, says so, and carries on from the same place the hardware way (smooth, colours off as before). The device remembers the picture size, so later profile 5 titles that size or larger go straight there; smaller ones (1080p) still get the right colours. MPEG-2 (or any track) mpv has no decoder for, once playing, now goes to a Plex conversion instead of sound with no picture.
+- **If the device can't decode it fast enough** (a 4K film on the Galaxy S25 drops half its frames), it notices within 5 seconds of a second's worth of dropped frames, says so, and carries on from the same place the hardware way (smooth, colours off as before). The device remembers the picture size, so later profile 5 titles that size or larger go straight there; smaller ones (1080p) still get the right colours. MPEG-2 (or any track) mpv has no decoder for, once playing, now goes to a Plex conversion instead of sound with no picture.
 - Version 1.1.46+124 (Samsung packages 1.1.4600, 1.1.4601, 1.1.4602).
 
 ## 1.1.44

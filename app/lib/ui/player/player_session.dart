@@ -160,18 +160,23 @@ class PlayerSession extends ChangeNotifier {
       (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory && (slowHeight == 0 || (video?.height ?? 0) < slowHeight);
 
   Timer? _reshapeCheck;
+  int _droppedBefore = 0;
 
   /// Shown by the next session (this one closes for it).
   static String? _handOverNote;
 
-  /// 25 s into a [_reshape] title: if the software decoder dropped a second's worth of frames
-  /// or more (the Galaxy S25 drops half of a 4K film's), this device plays profile 5 this tall the
-  /// hardware way from now on (wrong colours, smooth), starting with this title, from here.
+  /// Every 5 s of a [_reshape] title: if the software decoder dropped a second's worth of frames
+  /// in that time (the Galaxy S25 drops half of a 4K film's once a busy scene comes), this device
+  /// plays profile 5 this tall the hardware way from now on (wrong colours, smooth), starting
+  /// with this title, from here.
   Future<void> _checkReshape() async {
     final n = _native;
     if (n == null || _disposed) return;
-    final dropped = int.tryParse(await n.getProperty('frame-drop-count')) ?? 0;
-    if (_disposed || !tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate)) return;
+    final total = int.tryParse(await n.getProperty('frame-drop-count')) ?? 0;
+    final dropped = total - _droppedBefore;
+    _droppedBefore = total;
+    if (_disposed || !player.state.playing || !tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate)) return;
+    _reshapeCheck?.cancel();
     debugPrint('player: software Dolby Vision too slow here at ${_video?.height}p ($dropped frames dropped), hardware from now on at that size');
     // Saved now, not after the usual pause: the next session reads it as it starts.
     _saveTimer?.cancel();
@@ -399,7 +404,7 @@ class PlayerSession extends ChangeNotifier {
           if (d > Duration.zero && !ready) {
             ready = true;
             if (note != null) flash(note);
-            if (_reshape) _reshapeCheck = Timer(const Duration(seconds: 25), () => unawaited(_checkReshape()));
+            if (_reshape) _reshapeCheck = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_checkReshape()));
             _scrobbleState(player.state.playing);
             notifyListeners();
           }
