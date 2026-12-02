@@ -212,7 +212,7 @@ class _Title extends StatelessWidget {
       fontSize: size,
       height: 1.05,
       fontWeight: FontWeight.w900,
-      letterSpacing: -size / 46,
+      letterSpacing: -1.2 * size / 56,
       color: Colors.white,
       shadows: [Shadow(color: tint.withValues(alpha: 0.5), blurRadius: 36)],
     ),

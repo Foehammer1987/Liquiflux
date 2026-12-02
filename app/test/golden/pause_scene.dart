@@ -1,6 +1,7 @@
 // The player's pause screen over a stand-in picture, opened on top of the app the way the
 // player page is, so the phone, tablet and TV goldens see the same density and canvas.
 import 'package:console_app/services/playback_prefs.dart';
+import 'package:console_app/ui/pages/player_page.dart';
 import 'package:console_app/ui/player/pause_screen.dart';
 import 'package:console_app/ui/player/player_session.dart';
 import 'package:console_app/ui/player/riptide.dart';
@@ -8,6 +9,7 @@ import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_kit/media_kit.dart';
 
 import '../tv_harness.dart';
 import 'golden_harness.dart';
@@ -64,4 +66,64 @@ Future<void> openPause(WidgetTester t, PlexItem item) async {
     ),
   );
   await goldenSettle(t);
+}
+
+/// A player with no mpv: opening "plays" at once, an hour and 40 minutes long.
+class NoMpv extends PlatformPlayer {
+  NoMpv(PlayerConfiguration config) : super(configuration: config);
+
+  void _playing(bool on) {
+    state = state.copyWith(playing: on);
+    if (!playingController.isClosed) playingController.add(on);
+  }
+
+  @override
+  Future<void> open(Playable playable, {bool play = true}) async {
+    const length = Duration(minutes: 100);
+    state = state.copyWith(duration: length, position: const Duration(minutes: 11), width: 1920, height: 800);
+    durationController.add(length);
+    positionController.add(state.position);
+    _playing(play);
+  }
+
+  @override
+  Future<void> play() async => _playing(true);
+  @override
+  Future<void> pause() async => _playing(false);
+  @override
+  Future<void> playOrPause() async => _playing(!state.playing);
+  @override
+  Future<void> stop() async => _playing(false);
+  @override
+  Future<void> seek(Duration duration) async {}
+  @override
+  Future<void> setVolume(double volume) async {}
+  @override
+  Future<void> setRate(double rate) async {}
+  @override
+  Future<void> setPitch(double pitch) async {}
+  @override
+  Future<void> setAudioTrack(AudioTrack track) async {}
+  @override
+  Future<void> setSubtitleTrack(SubtitleTrack track) async {}
+  @override
+  Future<void> setVideoTrack(VideoTrack track) async {}
+  @override
+  Future<void> setAudioDevice(AudioDevice audioDevice) async {}
+  @override
+  Future<void> setPlaylistMode(PlaylistMode playlistMode) async {}
+}
+
+/// Opens the real player page for [item] on [NoMpv], with its controls showing, or (with
+/// [paused]) on its pause screen.
+Future<void> openPlayer(WidgetTester t, PlexItem item, {bool paused = false}) async {
+  PlayerSession.testPlayer = NoMpv.new;
+  addTearDown(() => PlayerSession.testPlayer = null);
+  final nav = t.state<NavigatorState>(find.byType(Navigator).first);
+  nav.push(MaterialPageRoute<void>(builder: (_) => PlayerPage(item: item, resume: false, choose: false)));
+  await goldenSettle(t);
+  if (paused) {
+    await t.tap(find.byType(PlayerPage), warnIfMissed: false);
+    await goldenSettle(t, rounds: 30);
+  }
 }

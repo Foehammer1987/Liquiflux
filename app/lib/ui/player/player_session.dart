@@ -109,6 +109,10 @@ class PlayerSession extends ChangeNotifier {
   /// video plane and the app draws the subtitles ([AvPlayPlayer]).
   late final bool direct = isTizen || isTvOS || prefs.directVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv);
 
+  /// Widget tests have no libmpv: they stand in a player that plays nothing.
+  @visibleForTesting
+  static PlatformPlayer Function(PlayerConfiguration config)? testPlayer;
+
   late final Player player = () {
     // Streams may only pull in more over the web, never local files.
     // A low-memory TV gets half the read-ahead: Android kills the app outright when memory runs low.
@@ -117,7 +121,7 @@ class PlayerSession extends ChangeNotifier {
     // same API (Samsung's AVPlay, AetherEngine on tvOS).
     final p = Player(
       configuration: config,
-      platformPlayer: isTizen ? AvPlayPlayer(configuration: config) : (isTvOS ? AetherPlayer(configuration: config) : null),
+      platformPlayer: testPlayer?.call(config) ?? (isTizen ? AvPlayPlayer(configuration: config) : (isTvOS ? AetherPlayer(configuration: config) : null)),
     );
     // Leaving the app lets it go first, if the page hasn't yet (see LivePlayers).
     LivePlayers.add(p, _releasePlayer);
@@ -141,7 +145,7 @@ class PlayerSession extends ChangeNotifier {
   /// how Plex's app and Plezy show 4K on the 2019 Shield, where a texture got Liquiflux killed.
   late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv);
 
-  late final VideoController? video = plane || isTizen || isTvOS
+  late final VideoController? video = plane || isTizen || isTvOS || testPlayer != null
       ? null
       : VideoController(
           player,
