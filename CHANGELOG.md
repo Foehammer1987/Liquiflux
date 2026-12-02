@@ -5,7 +5,7 @@
 Home's spotlight no longer redraws the screen every frame while it sits still.
 
 - Its pager fills in quarter-second steps instead of a per-frame animation, so an idle Home draws about 4 frames a second instead of 70-94, which keeps phones cooler. The spotlight looks and rotates the same.
-- Version 1.1.45+122 (Samsung packages 1.1.4500, 1.1.4501, 1.1.4502).
+- Version 1.1.45+123 (Samsung packages 1.1.4500, 1.1.4501, 1.1.4502).
 
 ## 1.1.30
 
