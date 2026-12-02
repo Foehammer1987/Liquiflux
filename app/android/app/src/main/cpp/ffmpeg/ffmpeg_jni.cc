@@ -54,6 +54,25 @@ static const char* liquifluxLoadFfmpeg() {
   void* mpv = dlopen("libmpv.so", RTLD_NOW);
   if (!mpv) return "libmpv.so";
   LIQUIFLUX_FFMPEG(LIQUIFLUX_LOOKUP)
+  // The structs this file reads and writes (AVCodecContext, AVFrame) are laid out as in the
+  // headers in include/. A libmpv with another FFmpeg would resolve every symbol and still be
+  // wrong, so its versions must match theirs: avcodec's major and minor, the others' major.
+  auto version = [&](const char* name) -> unsigned {
+    auto get = reinterpret_cast<unsigned (*)()>(dlsym(mpv, name));
+    return get ? get() : 0;
+  };
+  unsigned codec = version("avcodec_version"), util = version("avutil_version"),
+           resample = version("swresample_version");
+  if (AV_VERSION_MAJOR(codec) != LIBAVCODEC_VERSION_MAJOR ||
+      AV_VERSION_MINOR(codec) != LIBAVCODEC_VERSION_MINOR ||
+      AV_VERSION_MAJOR(util) != LIBAVUTIL_VERSION_MAJOR ||
+      AV_VERSION_MAJOR(resample) != LIBSWRESAMPLE_VERSION_MAJOR) {
+    __android_log_print(ANDROID_LOG_ERROR, "ffmpeg_jni", "libmpv's FFmpeg is avcodec %u.%u, avutil %u, swresample %u; built for %d.%d, %d, %d",
+         AV_VERSION_MAJOR(codec), AV_VERSION_MINOR(codec), AV_VERSION_MAJOR(util),
+         AV_VERSION_MAJOR(resample), LIBAVCODEC_VERSION_MAJOR, LIBAVCODEC_VERSION_MINOR,
+         LIBAVUTIL_VERSION_MAJOR, LIBSWRESAMPLE_VERSION_MAJOR);
+    return "a matching FFmpeg version";
+  }
   return nullptr;
 }
 #define av_channel_layout_default lf_av_channel_layout_default
