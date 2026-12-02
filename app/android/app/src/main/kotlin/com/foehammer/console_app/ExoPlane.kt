@@ -188,6 +188,8 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
                 send(mapOf("unplayable" to "Dolby Vision renderer: ${e.message}"))
                 return
             }
+            // Failing later, on the GL thread: the same way out as failing to start (mpv).
+            gl.onError = { e -> activity.runOnUiThread { if (dv5Gl === gl) send(mapOf("unplayable" to "Dolby Vision renderer: ${e.message}")) } }
             dv5Gl = gl
             p.setVideoSurface(gl.input)
         } else {
