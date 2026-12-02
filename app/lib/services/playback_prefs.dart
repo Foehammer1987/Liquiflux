@@ -106,7 +106,7 @@ class PlaybackPrefs {
 
   /// The Android libmpv build a saved [dvReshapeSlowHeight] was measured with; a newer one is
   /// measured again (liquiflux4's FFmpeg 8.1 decodes 4K where liquiflux3's couldn't).
-  static const dvDecoderBuild = 'v1.1.7-liquiflux4';
+  static const dvDecoderBuild = 'v1.1.7-liquiflux5';
 
   /// Seconds for the skip back / forward buttons and arrow keys.
   final int skipBack;

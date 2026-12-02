@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.50
+ Vision profile 5 with the right colours on TVs without a Dolby Vision decoder.
+
+- **Hardware decoding for the colour fix.** Our libmpv's FFmpeg now reads the Dolby Vision metadata from the stream itself and hands it to each frame the device's hardware decoder returns (MediaCodec drops it), so mpv's gpu-next applies the reshaping with the hardware decoder doing the work. A 2019 Shield with its Dolby Vision decoder left out plays 4K profile 5 in real time with the right colours (it was 0.4x speed in software). Low-memory TVs now use it too: it draws on the video plane.
+- The picture is SDR on these devices: mpv on Android can't send HDR10 to the TV.
+- Version 1.1.50+128 (Samsung packages 1.1.5000, 1.1.5001, 1.1.5002).
+
 ## 1.1.48
 
 Dolby Vision profile 5 with the right colours on phones without a Dolby Vision decoder.

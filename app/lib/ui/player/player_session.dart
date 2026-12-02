@@ -146,18 +146,18 @@ class PlayerSession extends ChangeNotifier {
   // The window decides (seeThroughWindow): a low-memory TV, or Android Player chosen at start.
   late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow);
 
-  /// Dolby Vision profile 5 with no Dolby Vision decoder here (Galaxy S25): mpv on the
-  /// texture with gpu-next (libplacebo) and the software decoder, the one way it gets the
-  /// right colours: MediaCodec drops the Dolby Vision metadata, and Plex refuses to convert it.
+  /// Dolby Vision profile 5 with no Dolby Vision decoder here (Galaxy S25, a TV without one):
+  /// mpv with gpu-next (libplacebo) on the plane, decoding in hardware (mediacodec-copy). Our
+  /// FFmpeg hands each frame its Dolby Vision metadata, which MediaCodec itself drops, so
+  /// libplacebo reshapes to the right colours. Plex refuses to convert profile 5.
   late final bool _reshape = _dvReshape.contains(item.ratingKey);
   static final _dvReshape = <String>{};
 
-  /// Whether [video] is profile 5 that this device can only show right through gpu-next:
-  /// no Dolby Vision decoder, and not a low-memory TV (a 4K texture gets the app killed there,
-  /// so it keeps the plane's wrong colours).
+  /// Whether [video] is profile 5 that this device can only show right through gpu-next: no
+  /// Dolby Vision decoder (low-memory TVs too: it draws on the plane, about 500 MB on the Shield).
   /// [slowHeight]: the height this device was too slow at ([PlaybackPrefs.dvReshapeSlowHeight]).
-  static bool reshapesDv({PlexStream? video, required bool dvDecoder, required bool lowMemory, int slowHeight = 0}) =>
-      (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory && (slowHeight == 0 || (video?.height ?? 0) < slowHeight);
+  static bool reshapesDv({PlexStream? video, required bool dvDecoder, int slowHeight = 0}) =>
+      (video?.dolbyVisionOnly ?? false) && !dvDecoder && (slowHeight == 0 || (video?.height ?? 0) < slowHeight);
 
   Timer? _reshapeCheck;
   int _droppedBefore = 0;
@@ -449,7 +449,7 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
-    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv && !Probe.has('reshape'), slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
+    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
       if (_disposed) return;
       _dvReshape.add(item.ratingKey);
       return onPlay(item);
@@ -1258,7 +1258,7 @@ class PlayerSession extends ChangeNotifier {
   Future<void> _setUpPlane() async {
     await _set('vo', 'null');
     await _set('vid', 'no');
-    await _set('hwdec', _reshape ? 'no' : 'mediacodec');
+    await _set('hwdec', _reshape ? 'mediacodec-copy' : 'mediacodec');
     // media_kit's Android controller's list: mpv's own leaves out MPEG-2 and MPEG-4.
     await _set('hwdec-codecs', 'h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1');
     await _set('force-window', 'yes');
@@ -1361,8 +1361,8 @@ class PlayerSession extends ChangeNotifier {
     final n = _native;
     if (n != null) await MpvTls.apply(n);
     // Direct output only works with the hardware decoder it was set up with.
-    if (!direct && !plane) await _set('hwdec', _reshape ? 'no' : p.hwdec);
-    // The reshape's 4K software frames: the cheap scalers and no extras keep each frame's GPU time even.
+    if (!direct && !plane) await _set('hwdec', _reshape ? 'mediacodec-copy' : p.hwdec);
+    // The reshape's 4K frames: the cheap scalers and no extras keep each frame's GPU time even.
     if (_reshape) {
       for (final (k, v) in const [('scale', 'bilinear'), ('dscale', 'bilinear'), ('correct-downscaling', 'no'), ('linear-downscaling', 'no'), ('sigmoid-upscaling', 'no'), ('dither', 'no'), ('deband', 'no'), ('hdr-compute-peak', 'no')]) {
         await _set(k, v);
