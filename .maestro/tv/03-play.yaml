@@ -1,0 +1,58 @@
+# Plays the spotlight title for a while, pauses, and leaves the player.
+# The picture itself can't be checked from here (the video is on its own layer and screenshots
+# of it may be black): what this proves is that the player opens, runs and closes cleanly.
+appId: com.foehammer.liquiflux
+tags: [tv, playback]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+# A press the moment the spotlight appears can be lost: wait for the rows below it first.
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+# Play is the spotlight's first button and has focus on arrival. On the Shield the first press
+# after launch is sometimes lost, so press again if Home is still showing a few seconds later.
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    notVisible: "More Info.*"
+    timeout: 6000
+    optional: true
+- runFlow:
+    when:
+      visible: "More Info.*"
+    commands:
+      - pressKey: Remote Dpad Center
+# A partly watched title asks first ("Pick up where you left off?"), a moment after the press:
+# wait a little for it, then take whichever choice is focused (Resume from ...).
+- extendedWaitUntil:
+    visible: "Resume from.*|Start from the Beginning.*"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Resume from.*|Start from the Beginning.*"
+    commands:
+      - pressKey: Remote Dpad Center
+# Let it play. (While video plays the screen never settles, so nothing is checked here.)
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: tv-03-playing
+# Pause brings up the pause screen ("You're watching ..."), which shows the player really ran.
+- pressKey: Remote Media Play Pause
+- extendedWaitUntil:
+    visible: "YOU'RE WATCHING.*"
+    timeout: 15000
+- takeScreenshot: tv-03-paused
+# Back leaves the player from the pause screen (once more if the controls took the first press).
+- pressKey: back
+- runFlow:
+    when:
+      notVisible: "More Info.*"
+    commands:
+      - pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000

@@ -1,0 +1,63 @@
+# Used by 06-nav-libraries: opens library ${LIB} from the Library sheet (if the server has it),
+# checks its page, opens its first title, comes back with the title page's Back link, then goes
+# Home with the Home tab.
+# The row above the posters is dropdown filters from 1.1.20 on (Sort, Genre, Decade, Rated,
+# Quality, Status) and sort chips before that (Title, Recently Added, Release Date, Rating);
+# both are accepted, and neither is changed.
+appId: com.foehammer.liquiflux
+---
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "Your Library"
+    timeout: 10000
+- runFlow:
+    when:
+      notVisible: "${LIB}"
+    commands:
+      - tapOn:
+          point: "3%,15%"
+- runFlow:
+    when:
+      visible: "${LIB}"
+    commands:
+      - tapOn: "${LIB}"
+      - extendedWaitUntil:
+          visible: ".* (Titles|Title|Shows|Show)"
+          timeout: 20000
+      - assertVisible: "${LIB}"
+      - assertVisible: "Sort(.|\n)*|Rating.*"
+      # 1.1.20 and later: the row scrolls sideways on a phone, Sort and Genre come first.
+      - runFlow:
+          when:
+            visible: "Sort(.|\n)*"
+          commands:
+            - assertVisible: "Genre(.|\n)*"
+      # Before 1.1.20: the four sort chips.
+      - runFlow:
+          when:
+            visible: "Rating.*"
+          commands:
+            - assertVisible: "Title.*"
+            - assertVisible: "Recently Added.*"
+            - assertVisible: "Release Date.*"
+      - takeScreenshot: nav-library-${LIB}
+      # The first poster, below the filter row.
+      - tapOn:
+          text: "(?!Home$|Back$|Recent apps$|Overview$).+"
+          below: "Sort(.|\n)*|Rating.*"
+          index: 0
+      - extendedWaitUntil:
+          visible: "Back\nBack"
+          timeout: 20000
+      - takeScreenshot: nav-library-${LIB}-title
+      - tapOn: "Back\nBack"
+      - extendedWaitUntil:
+          visible: "Sort(.|\n)*|Rating.*"
+          timeout: 20000
+      - assertVisible: "${LIB}"
+      - tapOn:
+          text: "Home"
+          leftOf: "Search"
+      - extendedWaitUntil:
+          visible: "More Info.*"
+          timeout: 20000

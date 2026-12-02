@@ -1,0 +1,50 @@
+# Remote-control navigation: down into the rows, along a row, into a title and back, then the
+# sidebar and Settings.
+appId: com.foehammer.liquiflux
+tags: [tv]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+# The spotlight shows before the rows below it; a Down pressed before they are built lands on
+# the spotlight's own buttons (Re-roll) instead of the first row.
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+- runFlow: subflows/settle.yaml
+# Into the first row and along it.
+- pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Right
+- pressKey: Remote Dpad Right
+- takeScreenshot: tv-02-row
+# Open the focused title, then come back.
+- pressKey: Remote Dpad Center
+# Home has Play/Resume too, so check for a title-page-only action. (1.1.37: the Back link sits
+# above the banner, off screen until Up is pressed, so it can't be the check any more.)
+- extendedWaitUntil:
+    visible: "Mark as .*"
+    timeout: 20000
+- takeScreenshot: tv-02-title
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
+# Left from the first card opens the sidebar; its items say their names when focused.
+- pressKey: Remote Dpad Left
+- pressKey: Remote Dpad Left
+- pressKey: Remote Dpad Left
+- takeScreenshot: tv-02-sidebar
+# Settings is the sidebar's last item, below the profile button; Down stops there, so a few
+# presses too many are harmless (12 landed on the profile button and opened the picker).
+- repeat:
+    times: 20
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "Plex Media Server"
+    timeout: 20000
+- takeScreenshot: tv-02-settings
+- pressKey: back

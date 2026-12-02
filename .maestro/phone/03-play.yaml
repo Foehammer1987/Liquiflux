@@ -1,0 +1,47 @@
+# Plays the spotlight title on a phone or tablet, then leaves the player.
+# The player's controls are not in the accessibility tree (only "Skip Intro" is), so what this
+# proves is that the player opens over Home, runs for a while, and Back brings Home back.
+appId: com.foehammer.liquiflux
+tags: [phone, playback]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+# Wait for the rows too, so the spotlight is settled before the tap.
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+# Buttons carry their name twice in their label ("Play\nPlay").
+- tapOn: "Play.*"
+# A partly watched title asks first ("Pick up where you left off?"), a moment after the tap.
+- extendedWaitUntil:
+    visible: "Resume from.*|Start from the Beginning.*"
+    timeout: 8000
+    optional: true
+- runFlow:
+    when:
+      visible: "Resume from.*"
+    commands:
+      - tapOn: "Resume from.*"
+# The player covers Home.
+- extendedWaitUntil:
+    notVisible: "More Info.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: phone-03-playing
+# A tap shows the controls (position and "Ends at" in the screenshot); Back leaves.
+- tapOn:
+    point: "50%,40%"
+- takeScreenshot: phone-03-controls
+- pressKey: back
+- runFlow:
+    when:
+      notVisible: "More Info.*"
+    commands:
+      - pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000

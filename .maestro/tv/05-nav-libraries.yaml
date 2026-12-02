@@ -1,0 +1,19 @@
+# Every library from the sidebar: its page, its first title, and back. Back from the title must
+# leave focus in the library (on the poster it came from), and Back again returns to Home on Play.
+# Sort chips are not pressed (that saves a new sort).
+appId: com.foehammer.liquiflux
+tags: [tv, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+- runFlow: subflows/settle.yaml
+- runFlow: {file: subflows/library-title.yaml, env: {DOWNS: "7", SHOT: library-1}}
+- runFlow: {file: subflows/library-title.yaml, env: {DOWNS: "8", SHOT: library-2}}
+- runFlow: {file: subflows/library-title.yaml, env: {DOWNS: "9", SHOT: library-3}}
+- runFlow: {file: subflows/library-title.yaml, env: {DOWNS: "10", SHOT: library-4}}

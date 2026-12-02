@@ -1,0 +1,127 @@
+# Every entry in the More sheet opens its page. Back to Home with the Home tab each time
+# (Android Back is checked in 09-nav-back). Requests shows only with Seerr connected.
+# Switch Profile is left to 09-nav-back: the picker has no cancel button, and choosing a profile
+# would switch for real.
+appId: com.foehammer.liquiflux
+tags: [phone, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+
+# Trending
+- tapOn: "More"
+- tapOn: "Trending"
+- extendedWaitUntil:
+    visible: ".*What people are watching.*"
+    timeout: 20000
+- takeScreenshot: nav-more-trending
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
+
+# TV Networks
+- tapOn: "More"
+- tapOn: "TV Networks"
+- extendedWaitUntil:
+    visible: ".*Shows by the channel.*"
+    timeout: 20000
+- takeScreenshot: nav-more-tv-networks
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
+
+# Moods
+- tapOn: "More"
+- tapOn: "Moods"
+- extendedWaitUntil:
+    visible: ".*Your library by mood.*"
+    timeout: 20000
+- takeScreenshot: nav-more-moods
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
+
+# Shuffle Play: a sheet over Home, closed with its own Close button (no playing).
+- tapOn: "More"
+- tapOn: "Shuffle Play"
+- extendedWaitUntil:
+    visible: "Shuffle Again.*"
+    timeout: 20000
+- takeScreenshot: nav-more-shuffle
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
+
+# Channels
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Channels"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Channels"
+- extendedWaitUntil:
+    visible: ".*Your own TV channels.*"
+    timeout: 20000
+- takeScreenshot: nav-more-channels
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
+
+# Requests (Seerr connected only)
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
+- runFlow:
+    when:
+      visible: "Requests.*"
+    commands:
+      - tapOn: "Requests.*"
+      - extendedWaitUntil:
+          visible: ".*Progress refreshes.*|In Progress.*|No requests.*"
+          timeout: 20000
+      - takeScreenshot: nav-more-requests
+      - tapOn:
+          text: "Home"
+          leftOf: "Search"
+      - extendedWaitUntil:
+          visible: "More Info.*"
+          timeout: 20000
+      - tapOn: "More"
+      - scrollUntilVisible:
+          element: "Settings"
+          direction: DOWN
+          timeout: 10000
+
+# Settings (its sections are walked in 07-nav-settings)
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Plex Media Server"
+    timeout: 20000
+- takeScreenshot: nav-more-settings
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000

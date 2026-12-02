@@ -1,0 +1,87 @@
+# A show's page with the remote, from the first Continue Watching card: down to the cast and
+# into a person, down to the episodes and into one, and Back each time to the exact control it
+# came from; then Back to Home on the same card. Nothing plays, nothing is marked.
+appId: com.foehammer.liquiflux
+tags: [tv, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching"
+    timeout: 30000
+- runFlow: subflows/settle.yaml
+- pressKey: Remote Dpad Down
+- extendedWaitUntil:
+    visible:
+      below: "Continue Watching"
+      focused: true
+    timeout: 10000
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "Back\nBack"
+    timeout: 20000
+- takeScreenshot: tv-nav-title
+# Down to the first cast member ("Name, Role").
+- pressKey: Remote Dpad Down
+- extendedWaitUntil:
+    visible:
+      text: ".+, .+"
+      focused: true
+    timeout: 10000
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: ".* Credits|Known for"
+    timeout: 20000
+- takeScreenshot: tv-nav-title-person
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      text: ".+, .+"
+      focused: true
+    timeout: 15000
+# On to the seasons and the episodes (shows only).
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        text: "Season .*|Episode .*"
+        focused: true
+    commands:
+      - pressKey: Remote Dpad Down
+- runFlow:
+    when:
+      visible:
+        text: "Season .*|Episode .*"
+        focused: true
+    commands:
+      - repeat:
+          times: 3
+          while:
+            notVisible:
+              text: "Episode .*"
+              focused: true
+          commands:
+            - pressKey: Remote Dpad Down
+      - takeScreenshot: tv-nav-title-episodes
+      - pressKey: Remote Dpad Center
+      - extendedWaitUntil:
+          visible: "Back\nBack"
+          timeout: 20000
+      - takeScreenshot: tv-nav-title-episode
+      - pressKey: back
+      - extendedWaitUntil:
+          visible:
+            text: "Episode .*"
+            focused: true
+          timeout: 15000
+# Back to Home, on the card it came from.
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      below: "Continue Watching"
+      focused: true
+    timeout: 15000
+- takeScreenshot: tv-nav-title-back-home

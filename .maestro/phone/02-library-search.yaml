@@ -1,0 +1,40 @@
+# The library sheet, a library page, then search (with the keyboard closing again).
+appId: com.foehammer.liquiflux
+tags: [phone]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "Your Library"
+    timeout: 10000
+- takeScreenshot: phone-02-library-sheet
+# The first library in the sheet. Android's navigation bar (Home, Back, Recent apps) is below the
+# sheet too, so leave its buttons out by name.
+- tapOn:
+    text: "(?!Home$|Back$|Recent apps$|Overview$).+"
+    below: "Your Library"
+    index: 0
+- extendedWaitUntil:
+    visible: ".* Titles"
+    timeout: 20000
+- takeScreenshot: phone-02-library
+- tapOn: "Search"
+- inputText: "the"
+# Enter searches and closes the keyboard. (hideKeyboard presses Back on Android, which here
+# also left the app.)
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".* Results"
+    timeout: 20000
+- takeScreenshot: phone-02-search
+# Android's own navigation bar has a "Home" button too: take the app's tab, left of Search.
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000

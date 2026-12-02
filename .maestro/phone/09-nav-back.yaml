@@ -1,0 +1,93 @@
+# What Android Back (the back gesture or button) does from each top-level place. Expected:
+# a page opened from a tab or from More goes back to Home, and Back on Home is the only one that
+# leaves the app. On 1.1.17 this fails at the first step: Back from these pages closes the app.
+appId: com.foehammer.liquiflux
+tags: [phone, navigation, back]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+# Collections tab
+- tapOn: "Collections"
+- extendedWaitUntil:
+    visible: "Film series you have.*"
+    timeout: 20000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 10000
+# A library
+- tapOn: "Library"
+- tapOn:
+    text: "(?!Home$|Back$|Recent apps$|Overview$).+"
+    below: "Your Library"
+    index: 0
+# The filter row: dropdowns from 1.1.20 on (Sort ...), sort chips before that (... Rating).
+- extendedWaitUntil:
+    visible: "Sort(.|\n)*|Rating.*"
+    timeout: 20000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 10000
+# Each More page
+- tapOn: "More"
+- tapOn: "Trending"
+- extendedWaitUntil:
+    visible: ".*What people are watching.*"
+    timeout: 20000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*|Trending"
+    timeout: 10000
+- tapOn: "More"
+- tapOn: "TV Networks"
+- extendedWaitUntil:
+    visible: ".*Shows by the channel.*"
+    timeout: 20000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*|TV Networks"
+    timeout: 10000
+- tapOn: "More"
+- tapOn: "Moods"
+- extendedWaitUntil:
+    visible: ".*Your library by mood.*"
+    timeout: 20000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*|Moods"
+    timeout: 10000
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Settings"
+# The list of sections from 1.1.22 on (ACCOUNT ...), the Servers tab before that.
+- extendedWaitUntil:
+    visible: "Plex Media Server|ACCOUNT"
+    timeout: 20000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*|Settings"
+    timeout: 10000
+# The profile picker: Back should close the picker only.
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Switch Profile.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Switch Profile.*"
+- extendedWaitUntil:
+    visible: "Who's watching\\?"
+    timeout: 20000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "More Info.*|Switch Profile.*"
+    timeout: 10000

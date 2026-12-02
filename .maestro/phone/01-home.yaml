@@ -1,0 +1,22 @@
+# Starts the app on a phone or tablet and checks Home and the bottom bar. Already signed in.
+appId: com.foehammer.liquiflux
+tags: [phone, smoke]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+# (Android's navigation bar has a "Home" button too; the app's tab is the one left of Search.)
+- assertVisible:
+    text: "Home"
+    leftOf: "Search"
+- assertVisible: "Search"
+- assertVisible: "Library"
+- assertVisible: "More"
+- takeScreenshot: phone-01-home
+- scrollUntilVisible:
+    element: "Continue Watching|Recently Added.*"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: phone-01-rows

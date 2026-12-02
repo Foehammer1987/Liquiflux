@@ -1,0 +1,190 @@
+# Every Settings section opens. Nothing is changed: sections are only opened and looked at.
+# Not opened here: Sign In Again and Use a Link Code (they start signing in again), Enter Address
+# Manually, Switch Profile, and any button that saves or checks something.
+appId: com.foehammer.liquiflux
+tags: [phone, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "Settings"
+# Two layouts. From 1.1.22 a phone lists the sections in groups (ACCOUNT, WATCHING, APP) and a
+# section opens over the whole width; a tablet (or a wide phone on its side) keeps the list
+# beside the open section. Before that, the sections were tabs along the top.
+- extendedWaitUntil:
+    visible: "Plex Media Server|ACCOUNT"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Plex"
+      EXPECT: "Plex Media Server"
+      SHOT: nav-settings-plex
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Add-ons"
+      EXPECT: "Seerr(.|\n)*"
+      SHOT: nav-settings-addons
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Tracking"
+      EXPECT: "Trakt(.|\n)*"
+      SHOT: nav-settings-tracking
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Playback"
+      EXPECT: "Quality(.|\n)*"
+      SHOT: nav-settings-playback
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Audio & Subtitles"
+      EXPECT: "Languages(.|\n)*|Audio Language(.|\n)*"
+      SHOT: nav-settings-audio-subtitles
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Video"
+      EXPECT: "Hardware Decoding(.|\n)*|Picture Size(.|\n)*"
+      SHOT: nav-settings-video
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Appearance"
+      EXPECT: "Theme(.|\n)*"
+      SHOT: nav-settings-appearance
+# The Notifications line is only there while Seerr is connected, so not finding it is fine.
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    commands:
+      - scrollUntilVisible:
+          element: "Notifications(\n(.|\n)*)?"
+          direction: DOWN
+          timeout: 8000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Notifications(\n(.|\n)*)?"
+          file: subflows/settings-section.yaml
+          env:
+            NAME: "Notifications"
+            EXPECT: ".*Request Is Ready(.|\n)*|Ready to Watch(.|\n)*"
+            SHOT: nav-settings-notifications
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "Advanced"
+      EXPECT: "Updates(.|\n)*"
+      SHOT: nav-settings-advanced
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    file: subflows/settings-section.yaml
+    env:
+      NAME: "About"
+      EXPECT: "About|Licenses(.|\n)*"
+      SHOT: nav-settings-about
+# Android Back inside a section goes to the list first, not out of Settings (phone layout only).
+- runFlow:
+    when:
+      visible: "ACCOUNT|WATCHING|APP"
+    commands:
+      - scrollUntilVisible:
+          element: "Playback(\n(.|\n)*)?"
+          direction: UP
+          timeout: 10000
+      - tapOn: "Playback(\n(.|\n)*)?"
+      # Let the section finish opening, or the arrow isn't there yet when it's looked for.
+      - extendedWaitUntil:
+          visible: "Quality(.|\n)*"
+          timeout: 10000
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - runFlow:
+          when:
+            visible: "Back to Settings.*"
+          commands:
+            - pressKey: back
+            - extendedWaitUntil:
+                visible: "ACCOUNT|WATCHING|APP"
+                timeout: 10000
+            - takeScreenshot: nav-settings-back-to-list
+# The tabs before 1.1.22. Tab buttons carry their name twice ("Playback\nPlayback"), which keeps
+# them apart from headings with the same words inside a section.
+- runFlow:
+    when:
+      notVisible: "ACCOUNT|WATCHING|APP"
+    commands:
+      - tapOn: "Playback\nPlayback"
+      - extendedWaitUntil:
+          visible: "Quality"
+          timeout: 10000
+      - takeScreenshot: nav-settings-playback
+      - tapOn: "Audio & Subtitles\nAudio & Subtitles"
+      - extendedWaitUntil:
+          visible: "Audio Language"
+          timeout: 10000
+      - takeScreenshot: nav-settings-audio-subtitles
+      - tapOn: "Video\nVideo"
+      - extendedWaitUntil:
+          visible: "Hardware Decoding"
+          timeout: 10000
+      - takeScreenshot: nav-settings-video
+      - tapOn: "Appearance\nAppearance"
+      - extendedWaitUntil:
+          visible: "Theme"
+          timeout: 10000
+      - takeScreenshot: nav-settings-appearance
+      - tapOn: "Notifications\nNotifications"
+      - extendedWaitUntil:
+          visible: "When a Request Is Ready|Ready to Watch"
+          timeout: 10000
+      - takeScreenshot: nav-settings-notifications
+      - tapOn: "Tracking\nTracking"
+      - extendedWaitUntil:
+          visible: "Trakt"
+          timeout: 10000
+      - takeScreenshot: nav-settings-tracking
+      - tapOn: "Advanced\nAdvanced"
+      - extendedWaitUntil:
+          visible: "Updates"
+          timeout: 10000
+      - takeScreenshot: nav-settings-advanced
+      - tapOn: "Servers\nServers"
+      - extendedWaitUntil:
+          visible: "Plex Media Server"
+          timeout: 10000
+      - takeScreenshot: nav-settings-servers
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000

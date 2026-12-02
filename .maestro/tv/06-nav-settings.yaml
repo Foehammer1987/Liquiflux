@@ -1,0 +1,60 @@
+# Every Settings section with the remote: Down walks the section list and each section shows
+# its own settings. Nothing is changed. Last step: Right into a section's settings, then Back
+# should return to the section list (it went straight to Home before issue #68 was fixed in 1.1.24).
+appId: com.foehammer.liquiflux
+tags: [tv, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+- runFlow: subflows/settle.yaml
+# Settings is the sidebar's last item and Down stops there, so a few presses too many are harmless.
+- pressKey: Remote Dpad Left
+- repeat:
+    times: 20
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible:
+      text: "Servers.*"
+      focused: true
+    timeout: 20000
+- assertVisible: "Plex Media Server"
+- takeScreenshot: tv-nav-settings-servers
+- pressKey: Remote Dpad Down
+- extendedWaitUntil: {visible: "Quality", timeout: 10000}
+- takeScreenshot: tv-nav-settings-playback
+- pressKey: Remote Dpad Down
+- extendedWaitUntil: {visible: "Audio Language.*", timeout: 10000}
+- takeScreenshot: tv-nav-settings-audio-subtitles
+- pressKey: Remote Dpad Down
+- extendedWaitUntil: {visible: "Hardware Decoding.*", timeout: 10000}
+- takeScreenshot: tv-nav-settings-video
+- pressKey: Remote Dpad Down
+- extendedWaitUntil: {visible: "Theme.*", timeout: 10000}
+- takeScreenshot: tv-nav-settings-appearance
+- pressKey: Remote Dpad Down
+- extendedWaitUntil: {visible: "When a Request Is Ready.*|Ready to Watch", timeout: 10000}
+- takeScreenshot: tv-nav-settings-notifications
+- pressKey: Remote Dpad Down
+- extendedWaitUntil: {visible: "Trakt.*", timeout: 10000}
+- takeScreenshot: tv-nav-settings-tracking
+- pressKey: Remote Dpad Down
+- extendedWaitUntil: {visible: "Updates", timeout: 10000}
+- takeScreenshot: tv-nav-settings-advanced
+# Into the Advanced section's settings, then Back.
+- pressKey: Remote Dpad Right
+- takeScreenshot: tv-nav-settings-inside
+- pressKey: back
+# Back lands on the section list, not Home (issue #68).
+- extendedWaitUntil:
+    visible:
+      text: "Advanced.*"
+      focused: true
+    timeout: 10000

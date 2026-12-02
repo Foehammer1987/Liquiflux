@@ -1,0 +1,45 @@
+# Used by 05-nav-libraries: opens the library ${DOWNS} items down the sidebar, moves to its first
+# poster, opens it, and comes back twice.
+# The row above the posters is dropdown filters from 1.1.20 on (Sort, Genre, Decade, Rated,
+# Quality, Status) and sort chips before that; both are accepted, and neither is changed.
+appId: com.foehammer.liquiflux
+---
+- pressKey: Remote Dpad Left
+- repeat:
+    times: ${DOWNS}
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: ".* (Titles|Title|Shows|Show)"
+    timeout: 20000
+- assertVisible: "Sort(.|\n)*|Rating.*"
+- takeScreenshot: tv-nav-${SHOT}
+# Focus may arrive on the filter row or on the first poster: get to the poster. (Down from a
+# closed dropdown moves on; it does not open it.)
+- runFlow:
+    when:
+      visible:
+        text: "Title.*|Recently Added.*|Release Date.*|Rating.*|Sort(.|\n)*|Genre(.|\n)*|Decade(.|\n)*|Rated(.|\n)*|Quality(.|\n)*|Status(.|\n)*|Clear.*"
+        focused: true
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "Mark as .*"
+    timeout: 20000
+- takeScreenshot: tv-nav-${SHOT}-title
+- pressKey: back
+- extendedWaitUntil:
+    visible: "Sort(.|\n)*|Rating.*"
+    timeout: 15000
+# Focus is back in the library (not lost, not in the sidebar).
+- assertNotVisible:
+    text: "Home"
+    focused: true
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      text: "Play.*|Resume.*"
+      focused: true
+    timeout: 15000

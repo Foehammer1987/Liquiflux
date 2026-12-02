@@ -1,0 +1,26 @@
+# Opens one section from the Settings list (1.1.22 and later), looks at it and goes back to the
+# list. NAME is the section's name, EXPECT is something the open section shows, SHOT names the
+# screenshot. On a wide screen (a tablet, perhaps a phone on its side) the list stays beside the
+# section, so there's no arrow to go back with.
+appId: com.foehammer.liquiflux
+---
+# A line in the list reads as its name, or its name and then how it's set on the lines after.
+- scrollUntilVisible:
+    element: "${NAME}(\n(.|\n)*)?"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "${NAME}(\n(.|\n)*)?"
+- extendedWaitUntil:
+    visible: "${EXPECT}"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${SHOT}
+- runFlow:
+    when:
+      visible: "Back to Settings.*"
+    commands:
+      - tapOn: "Back to Settings.*"
+- extendedWaitUntil:
+    visible: "ACCOUNT|WATCHING|APP"
+    timeout: 10000

@@ -1,0 +1,36 @@
+# Every library in the Library sheet opens its page, then a title from it opens and its Back
+# link returns to the library. Library names are this server's; a missing one is skipped.
+# Sort chips (Title, Recently Added, Release Date, Rating) are only checked to be there: tapping
+# one changes the saved sort.
+appId: com.foehammer.liquiflux
+tags: [phone, navigation]
+env:
+  LIB1: Movies
+  LIB2: Movies2
+  LIB3: TV Shows
+  LIB4: TV Shows2
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+- runFlow:
+    file: subflows/open-library.yaml
+    env:
+      LIB: ${LIB1}
+- runFlow:
+    file: subflows/open-library.yaml
+    env:
+      LIB: ${LIB2}
+- runFlow:
+    file: subflows/open-library.yaml
+    env:
+      LIB: ${LIB3}
+- runFlow:
+    file: subflows/open-library.yaml
+    env:
+      LIB: ${LIB4}

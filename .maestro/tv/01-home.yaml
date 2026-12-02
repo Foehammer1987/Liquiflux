@@ -1,0 +1,11 @@
+# Starts the app on a TV and waits for Home. The app must already be signed in.
+appId: com.foehammer.liquiflux
+tags: [tv, smoke]
+---
+- launchApp:
+    stopApp: true
+# The logo intro plays first, then Home loads its spotlight.
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- takeScreenshot: tv-01-home

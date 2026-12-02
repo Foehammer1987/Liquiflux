@@ -1,0 +1,45 @@
+# Every sidebar item opens its page with the remote, and Back returns to Home with focus on the
+# spotlight's Play (or Resume) button. The sidebar order is this server's (libraries sit between
+# Channels and Requests); Requests shows only with Seerr connected.
+appId: com.foehammer.liquiflux
+tags: [tv, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+- runFlow: subflows/settle.yaml
+# The sidebar: Left from Play, and its items say their names.
+- pressKey: Remote Dpad Left
+- extendedWaitUntil:
+    visible:
+      text: "Home"
+      focused: true
+    timeout: 10000
+- assertVisible: "Trending"
+- assertVisible: "Collections"
+- assertVisible: "Settings"
+- takeScreenshot: tv-nav-sidebar
+- pressKey: back
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "1", PAGE: ".*What people are watching.*", SHOT: trending}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "2", PAGE: "Film series you have.*", SHOT: collections}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "3", PAGE: ".*Shows by the channel.*", SHOT: tv-networks}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "4", PAGE: ".*Your library by mood.*", SHOT: moods}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "5", PAGE: "Shuffle Again.*|PICK FROM", SHOT: shuffle}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "6", PAGE: ".*Your own TV channels.*", SHOT: channels}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "7", PAGE: ".* (Titles|Title|Shows|Show)", SHOT: library-1}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "8", PAGE: ".* (Titles|Title|Shows|Show)", SHOT: library-2}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "9", PAGE: ".* (Titles|Title|Shows|Show)", SHOT: library-3}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "10", PAGE: ".* (Titles|Title|Shows|Show)", SHOT: library-4}}
+- runFlow:
+    when:
+      visible: "Requests.*"
+    file: subflows/sidebar-item.yaml
+    env: {DOWNS: "11", PAGE: "In Progress.*|Available.*", SHOT: requests}
+# Switch Profile: the picker opens, Back closes it without switching.
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "12", PAGE: "Who's watching\\?", SHOT: switch-profile}}
+- runFlow: {file: subflows/sidebar-item.yaml, env: {DOWNS: "13", PAGE: "Plex Media Server", SHOT: settings}}

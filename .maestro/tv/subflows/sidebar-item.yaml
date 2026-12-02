@@ -1,0 +1,20 @@
+# Used by 04-nav-sidebar: from Home's Play button, opens the sidebar, walks ${DOWNS} items down,
+# opens it, checks for ${PAGE}, then Back must land on Home with Play (or Resume) focused.
+appId: com.foehammer.liquiflux
+---
+- pressKey: Remote Dpad Left
+- repeat:
+    times: ${DOWNS}
+    commands:
+      - pressKey: Remote Dpad Down
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible: "${PAGE}"
+    timeout: 20000
+- takeScreenshot: tv-nav-${SHOT}
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      text: "Play.*|Resume.*"
+      focused: true
+    timeout: 15000

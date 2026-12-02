@@ -1,0 +1,70 @@
+# 1.1.37 title page banner (Frosted Glass) with the remote.
+appId: com.foehammer.liquiflux
+tags: [tv, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching"
+    timeout: 30000
+- runFlow: subflows/settle.yaml
+- pressKey: Remote Dpad Down
+- extendedWaitUntil:
+    visible:
+      below: "Continue Watching"
+      focused: true
+    timeout: 10000
+- pressKey: Remote Dpad Center
+- extendedWaitUntil:
+    visible:
+      text: "(Play|Resume).*"
+      focused: true
+    timeout: 20000
+- takeScreenshot: tv-title-banner
+- pressKey: Remote Dpad Up
+- extendedWaitUntil:
+    visible:
+      text: "Back.*"
+      focused: true
+    timeout: 10000
+- pressKey: Remote Dpad Down
+- extendedWaitUntil:
+    visible:
+      text: "(Play|Resume).*"
+      focused: true
+    timeout: 10000
+- pressKey: Remote Dpad Right
+- assertNotVisible:
+    text: ".*(IMDb|TMDB|Critics|Audience).*"
+    focused: true
+- pressKey: Remote Dpad Left
+- extendedWaitUntil:
+    visible:
+      text: "(Play|Resume).*"
+      focused: true
+    timeout: 10000
+- pressKey: Remote Dpad Down
+- extendedWaitUntil:
+    visible:
+      text: ".+, .+"
+      focused: true
+    timeout: 10000
+- assertNotVisible:
+    text: ".*(IMDb|TMDB|Critics|Audience).*"
+    focused: true
+- takeScreenshot: tv-title-banner-cast
+- pressKey: Remote Dpad Up
+- extendedWaitUntil:
+    visible:
+      text: "(Play|Resume).*"
+      focused: true
+    timeout: 10000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      below: "Continue Watching"
+      focused: true
+    timeout: 15000

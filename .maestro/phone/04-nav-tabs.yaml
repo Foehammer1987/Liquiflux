@@ -1,0 +1,66 @@
+# Every bottom tab opens its own place. Works upright and on its side.
+# Going back here is done with the Home tab; what Android Back does is checked in 09-nav-back.
+# (Android's own navigation bar has a "Home" button too: the app's tab is the one left of Search.)
+appId: com.foehammer.liquiflux
+tags: [phone, navigation]
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+# All five tabs are there.
+- assertVisible:
+    text: "Home"
+    leftOf: "Search"
+- assertVisible: "Search"
+- assertVisible: "Library"
+- assertVisible: "Collections"
+- assertVisible: "More"
+- takeScreenshot: nav-tabs-home
+# Search: the search box on Home takes the typing.
+- tapOn: "Search"
+- assertVisible: "Search movies and shows.*"
+- takeScreenshot: nav-tabs-search
+- pressKey: Enter
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+# Library: a sheet with the server's libraries.
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible: "Your Library"
+    timeout: 10000
+- takeScreenshot: nav-tabs-library
+# Close the sheet by tapping the dimmed area beside it ("Dismiss" spans the whole screen, so its
+# middle is inside the sheet). The left edge is outside the sheet upright and on its side.
+- tapOn:
+    point: "3%,15%"
+- assertNotVisible: "Your Library"
+# Collections: its own page.
+- tapOn: "Collections"
+- extendedWaitUntil:
+    visible: "Film series you have.*"
+    timeout: 20000
+- takeScreenshot: nav-tabs-collections
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
+# More: a sheet.
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Trending"
+    timeout: 10000
+- takeScreenshot: nav-tabs-more
+# Close the sheet by tapping the dimmed area beside it ("Dismiss" spans the whole screen, so its
+# middle is inside the sheet). The left edge is outside the sheet upright and on its side.
+- tapOn:
+    point: "3%,15%"
+- assertNotVisible: "Trending"
+- assertVisible: "More Info.*"

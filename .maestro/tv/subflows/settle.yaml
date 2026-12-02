@@ -1,0 +1,24 @@
+# On the Shield the first key press after the app starts is sometimes lost. Open the sidebar once
+# (pressing Left again if the first press was swallowed) and close it with Back, so the flow
+# starts on Home with the spotlight's Play (or Resume) focused.
+appId: com.foehammer.liquiflux
+---
+- pressKey: Remote Dpad Left
+- runFlow:
+    when:
+      notVisible:
+        text: "Home"
+        focused: true
+    commands:
+      - pressKey: Remote Dpad Left
+- extendedWaitUntil:
+    visible:
+      text: "Home"
+      focused: true
+    timeout: 10000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      text: "Play.*|Resume.*"
+      focused: true
+    timeout: 10000

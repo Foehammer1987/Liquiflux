@@ -1,0 +1,98 @@
+# Title pages: from Search results into a show, its seasons, a cast member's page, and back with
+# both Android Back and the page's own Back link. No playing, nothing marked.
+# Not tapped: Resume / Play from Start / Play Trailer / extras (they play), Mark as Watched
+# (changes state), Open in Plex (leaves the app), Watch Together (starts a session), Request.
+appId: com.foehammer.liquiflux
+tags: [phone, navigation]
+env:
+  QUERY: the
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Continue Watching|Recently Added.*|Top 10 .*"
+    timeout: 30000
+# Search, then the first result.
+- tapOn: "Search"
+- inputText: ${QUERY}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: ".* Results"
+    timeout: 20000
+- tapOn:
+    text: "(?!Home$|Back$|Recent apps$|Overview$).+"
+    below: ".* Results"
+    index: 0
+- extendedWaitUntil:
+    visible: "Back\nBack"
+    timeout: 20000
+- takeScreenshot: nav-title-from-search
+# Android Back returns to the results, query kept.
+- pressKey: back
+- extendedWaitUntil:
+    visible: ".* Results"
+    timeout: 20000
+- assertVisible: ${QUERY}
+- takeScreenshot: nav-title-back-to-results
+# The first result again; down to its cast, and into the first person.
+- tapOn:
+    text: "(?!Home$|Back$|Recent apps$|Overview$).+"
+    below: ".* Results"
+    index: 0
+- extendedWaitUntil:
+    visible: "Back\nBack"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Cast & Crew"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    text: "(?!Home$|Back$|Recent apps$|Overview$).+"
+    below: "Cast & Crew"
+    index: 1
+- extendedWaitUntil:
+    visible: ".* Credits|Known for"
+    timeout: 20000
+- takeScreenshot: nav-title-person
+# Android Back from the person returns to the title.
+- pressKey: back
+- extendedWaitUntil:
+    visible: "Cast & Crew"
+    timeout: 20000
+# Seasons, if this is a show (further down than the cast).
+- scrollUntilVisible:
+    element: "Season 1.*"
+    direction: DOWN
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Season 1.*"
+    commands:
+      - tapOn: "Season 1.*"
+      # Its episodes are listed under the season buttons.
+      - scrollUntilVisible:
+          element: "Episode 1, .*"
+          direction: DOWN
+          timeout: 20000
+      - takeScreenshot: nav-title-season
+- scrollUntilVisible:
+    element: "Back\nBack"
+    direction: UP
+    timeout: 20000
+# The page's own Back link returns to the results.
+- tapOn: "Back\nBack"
+- extendedWaitUntil:
+    visible: ".* Results"
+    timeout: 20000
+# Home tab ends it.
+- tapOn:
+    text: "Home"
+    leftOf: "Search"
+- extendedWaitUntil:
+    visible: "More Info.*"
+    timeout: 20000
