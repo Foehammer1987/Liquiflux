@@ -168,8 +168,9 @@ class _HomePageState extends State<HomePage> with RouteAware {
     }
   }
 
-  /// A fresh spotlight, steering clear of the titles showing now.
-  Future<void> _reroll() async {
+  /// A fresh spotlight, steering clear of the titles showing now. [top] re-picks Top in Your
+  /// Library with it; not when only Continue Watching moved (after every play).
+  Future<void> _reroll({bool top = true}) async {
     final plex = AppScope.read(context).plex;
     if (plex == null || _rerolling) return;
     final from = _bannerFrom;
@@ -187,12 +188,12 @@ class _HomePageState extends State<HomePage> with RouteAware {
       _spot = [for (var i = 0; i < picks.length; i++) full[i] ?? picks[i]];
       _spotNote = null;
       // Top in Your Library re-rolls with it and never repeats a spotlight title.
-      _top = pickTop(_pool, avoid: {for (final s in _spot) s.ratingKey}, random: _rng);
+      if (top || _top.isEmpty) _top = pickTop(_pool, avoid: {for (final s in _spot) s.ratingKey}, random: _rng);
       _rerolling = false;
       _spotFrom = from;
     });
     // Continue Watching (or the setting) changed while this one loaded.
-    if (_bannerFrom != from) unawaited(_reroll());
+    if (_bannerFrom != from) unawaited(_reroll(top: false));
   }
 
   String get _bannerFrom {
@@ -243,7 +244,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
         unawaited(_reroll());
       } else if (mounted && _bannerFrom != _spotFrom && (r[0].isNotEmpty || _pool.isNotEmpty)) {
         // The Home Banner setting changed, or Continue Watching did and the banner shows it.
-        unawaited(_reroll());
+        unawaited(_reroll(top: false));
       }
     } catch (e) {
       debugPrint('home rows: $e');
@@ -367,7 +368,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
                 focusOnly: !homeTrailersSupported,
                 onPlay: _play,
                 onInfo: _info,
-                onReroll: _reroll,
+                // The dice can't change a banner that is all Continue Watching.
+                onReroll: app.settings.homeBanner == 'continue' && (_onDeck?.isNotEmpty ?? false) ? null : _reroll,
                 rerolling: _rerolling,
                 // Plex can't be reached, or turned the sign-in away: say so, instead of "Picking something good" for ever.
                 emptyNote: _spotNote ?? (app.plexConn == Conn.failed ? (app.plexUnreachable ? unreachableNote(app.settings.plexServerName) : refusedNote(app.settings.plexServerName)) : null),
