@@ -55,12 +55,15 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         private const val TAG = "ExoPlane"
 
         /** Prepare again (3 times) once the title has played, on a network/IO error (Media3's
-         *  2xxx codes), or on an audio output that failed (5001/5002), and keep going once
-         *  retrying: on the 2019 Shield the HDMI output reports PCM only for a moment as it
-         *  switches between PCM and a bitstream, so the next try can fail to find a DTS decoder.
-         *  Otherwise a decoder or format error at open goes to mpv at once. */
-        fun shouldRetry(position: Long, errorCode: Int, retries: Int) =
-            retries < 3 && (position > 0 || retries > 0 || errorCode in 2000..2999 || errorCode == 5001 || errorCode == 5002)
+         *  2xxx codes), or on an audio output that failed (5001/5002). [afterAudio]: the last
+         *  try was for a failed audio output; on the 2019 Shield the HDMI output reports PCM only
+         *  for a moment as it switches between PCM and a bitstream, so that next try can fail to
+         *  find a DTS decoder (4001), and it tries again. Otherwise a decoder or format error at
+         *  open goes to mpv at once. */
+        fun shouldRetry(position: Long, errorCode: Int, retries: Int, afterAudio: Boolean = false) =
+            retries < 3 && (position > 0 || errorCode in 2000..2999 || audioOutputFailed(errorCode) || (afterAudio && errorCode == 4001))
+
+        fun audioOutputFailed(errorCode: Int) = errorCode == 5001 || errorCode == 5002
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -75,6 +78,8 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
     private var audioDecoder = ""
     private var videoRefused = false
     private var retries = 0
+    private var retryingAudio = false
+    private var passthroughOn = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -127,6 +132,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         owner = id
         val headers = call.argument<Map<String, String>>("headers") ?: emptyMap()
         val passthrough = call.argument<Boolean>("passthrough") ?: false
+        passthroughOn = passthrough
         Log.i(TAG, "open, passthrough $passthrough")
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(call.argument<String>("userAgent") ?: "Liquiflux")
@@ -224,6 +230,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         audioDecoder = ""
         videoRefused = false
         retries = 0
+        retryingAudio = false
     }
 
     /** [group] is an index into the player's track groups; -1 turns that kind of track off. */
@@ -240,7 +247,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             if (type != C.TRACK_TYPE_VIDEO && !g.isSupported) {
                 // The HDMI output's formats can be missing for a moment as it switches between PCM
                 // and a bitstream (2019 Shield): look once more before giving up on Passthrough.
-                if (!again && type == C.TRACK_TYPE_AUDIO) {
+                if (!again && passthroughOn && type == C.TRACK_TYPE_AUDIO) {
                     handler.postDelayed({ if (player === p) select(type, group, again = true) }, 1500)
                     return
                 }
@@ -286,6 +293,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             Player.STATE_BUFFERING -> send(mapOf("buffering" to true))
             Player.STATE_READY -> {
                 retries = 0
+                retryingAudio = false
                 send(mapOf("buffering" to false, "duration" to p.duration))
             }
             Player.STATE_ENDED -> send(mapOf("buffering" to false, "completed" to true))
@@ -297,7 +305,8 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         val p = player
         // Mid-title (Wi-Fi drop, server restart): ExoPlayer stops in IDLE, so prepare again where
         // it stopped, 3 times (1, 2, 4 s), before Dart reopens the title in mpv.
-        if (p != null && shouldRetry(p.currentPosition, error.errorCode, retries)) {
+        if (p != null && shouldRetry(p.currentPosition, error.errorCode, retries, retryingAudio)) {
+            retryingAudio = audioOutputFailed(error.errorCode) || (retryingAudio && error.errorCode == 4001)
             val wait = 1000L shl retries++
             Log.i(TAG, "retry $retries in $wait ms")
             handler.postDelayed({ if (player === p) p.prepare() }, wait)
