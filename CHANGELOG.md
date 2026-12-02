@@ -8,6 +8,8 @@ Dolby Vision profile 5 with the right colours in Android Player, on TVs, boxes a
 - **HDR10 out on an HDR screen**, tone-mapped SDR (BT.2390, 203 nits, BT.1886 as libplacebo does it) otherwise.
 - Fast enough for 4K on a 2019 Shield (about 3-5 ms a frame, no dropped frames), so low-memory TVs get the right colours too.
 - mpv (Settings > Video > Player: mpv) still reshapes profile 5 with gpu-next as in 1.1.50; a title Android Player can't open this way goes there too.
+- **Passthrough off in Android Player decodes again.** Since the Media3 update it still sent Dolby and DTS to the TV or receiver as a bitstream; now off means PCM, as the setting says.
+- Android Player tries again when the audio output fails as a title opens (on the 2019 Shield it can be gone for a moment after the previous title or a picture mode change), instead of handing the title to mpv.
 - Version 1.1.51+129 (Samsung packages 1.1.5100, 1.1.5101, 1.1.5102).
 
 ## 1.1.50
