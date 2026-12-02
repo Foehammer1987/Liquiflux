@@ -131,10 +131,13 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             .setDefaultRequestProperties(headers)
         val dv5 = call.argument<Boolean>("dv5") == true
         val renderers = object : DefaultRenderersFactory(activity) {
+<<<<<<< HEAD
             override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>) {
                 if (!dv5) return super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
                 out.add(Dv5Renderer(context, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback, eventHandler, eventListener))
             }
+=======
+>>>>>>> origin/feature/dv5-hwdec-1.1.50
             // Passthrough off: PCM only, so Dolby and DTS are decoded here instead of sent on. The
             // builder without a Context: given one, Media3 1.11 ignores setAudioCapabilities and
             // reads the HDMI sink's formats, so Passthrough off still sent the bitstream.
