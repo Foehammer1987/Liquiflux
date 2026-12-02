@@ -5,6 +5,7 @@
 Dolby Vision profile 5 with the right colours using the hardware decoder, on phones and boxes without a Dolby Vision decoder.
 
 - **Hardware decoding for the colour fix.** Our libmpv's FFmpeg now reads the Dolby Vision metadata from the stream itself and hands it to each frame the device's hardware decoder returns (MediaCodec drops it), so mpv's gpu-next applies the reshaping while the hardware decoder does the decoding: far less CPU than decoding in software.
+- A device whose hardware decoder hands out 10-bit frames in a layout FFmpeg doesn't read (anything but P010) can't open the title this way; it goes through the usual error path (Plex conversion, or the plane).
 - **Not on low-memory TVs yet.** A 2019 Shield copying 4K frames out of its decoder drops 5-20 frames a second in busy scenes, so those TVs keep the previous behaviour until Android Player's colour shader.
 - The picture is SDR on these devices: mpv on Android can't send HDR10 to the display.
 - The speed check that switches to the faster, wrong-coloured way ignores the first 20 seconds of playing, while starting up drops frames in bursts.

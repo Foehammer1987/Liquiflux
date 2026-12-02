@@ -13,7 +13,8 @@ the four libmpv jars come from our own build instead of media_kit's v1.1.7 relea
   profile 5 in software on phones. AAudio output is off (the NDK in use lacks AAUDIO_FORMAT_IEC61937); the app uses AudioTrack.
 - FFmpeg's MediaCodec decoder reads Dolby Vision RPUs from the HEVC packets and attaches them to the output frames
   (liquiflux5, `patches/ffmpeg/liquiflux_mediacodec_dovi.patch`), and maps MediaCodec's P010 output, so
-  `hwdec=mediacodec-copy` + gpu-next reshapes profile 5 with hardware decoding.
+  `hwdec=mediacodec-copy` + gpu-next reshapes profile 5 with hardware decoding. A decoder whose ByteBuffer
+  output is a colour format the patch doesn't map fails to open; mpv reports it and the app's error path takes over.
 - ABIs: arm64-v8a, armeabi-v7a (the 2019 Shield), x86, x86_64. Each jar is checked with SHA-256 (from the release's SHA256SUMS);
   upstream checks MD5.
 - Download address, first match wins: the `liquifluxLibmpvUrl` gradle property, `LIQUIFLUX_LIBMPV_ANDROID_URL`,
