@@ -3,7 +3,7 @@
 Copy of `media_kit_libs_android_video` 1.3.8 from pub.dev. The only change is in `android/build.gradle`:
 the four libmpv jars come from our own build instead of media_kit's v1.1.7 release.
 
-- Source: Forgejo `forgeadmin/libmpv-android-video-build`, branch `liquiflux`, tag `v1.1.7-liquiflux4`
+- Source: Forgejo `forgeadmin/libmpv-android-video-build`, branch `liquiflux`, tag `v1.1.7-liquiflux5`
   (fork of media-kit/libmpv-android-video-build at v1.1.7, same pinned sources; see its LIQUIFLUX.md).
 - Added to FFmpeg: the `truehd` and `mlp` decoders, the `mlp` parser and demuxer, and the `spdif` muxer
   (audio passthrough). Still LGPL.
@@ -18,7 +18,7 @@ the four libmpv jars come from our own build instead of media_kit's v1.1.7 relea
   upstream checks MD5.
 - Download address, first match wins: the `liquifluxLibmpvUrl` gradle property, `LIQUIFLUX_LIBMPV_ANDROID_URL`,
   the Forgejo release (`$FORGEJO_URL`, or `$GITHUB_SERVER_URL` inside Forgejo Actions), else
-  `https://github.com/foehammer1987/libmpv-android-video-build/releases/download/v1.1.7-liquiflux4`.
+  `https://github.com/foehammer1987/libmpv-android-video-build/releases/download/v1.1.7-liquiflux5`.
   That last one doesn't exist yet: when the app is promoted to GitHub, push the fork there (LGPL wants
   the modified source public anyway) and publish the same four jars on that release.
 
