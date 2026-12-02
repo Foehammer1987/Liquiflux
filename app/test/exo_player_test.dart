@@ -32,12 +32,17 @@ void main() {
     expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('srt'), dvDecoder: true), isFalse);
   });
 
-  test('DV5 with no Dolby Vision decoder goes to gpu-next, low-memory TVs too', () {
+  test('DV5 with no Dolby Vision decoder goes to gpu-next, except on a low-memory TV', () {
     final dv5 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 5, 'DOVIBLCompatID': 0});
     final dv8 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 8, 'DOVIBLCompatID': 1});
-    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: false), isTrue);
-    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: true), isFalse);
-    expect(PlayerSession.reshapesDv(video: dv8, dvDecoder: false), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: false, lowMemory: false), isTrue);
+    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: true, lowMemory: false), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: false, lowMemory: true), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv8, dvDecoder: false, lowMemory: false), isFalse);
+  });
+
+  test('the first 20 s of playing (four 5 s windows) never count as too slow', () {
+    expect([for (var w = 1; w <= 6; w++) PlayerSession.countsWindow(w)], [false, false, false, false, true, true]);
   });
 
   test('a second of dropped frames within 5 s marks the device too slow for it, and that is saved', () {
@@ -54,9 +59,9 @@ void main() {
     expect(PlaybackPrefs.fromJson({'dvReshapeSlowHeight': 1606}).dvReshapeSlowHeight, 0);
     // Too slow at 1606 rows: a 4K title goes the hardware way, a 1080p one still gets the colours.
     PlexStream dv5(int h) => PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 5, 'DOVIBLCompatID': 0, 'height': h});
-    expect(PlayerSession.reshapesDv(video: dv5(1606), dvDecoder: false, slowHeight: 1606), isFalse);
-    expect(PlayerSession.reshapesDv(video: dv5(2160), dvDecoder: false, slowHeight: 1606), isFalse);
-    expect(PlayerSession.reshapesDv(video: dv5(1080), dvDecoder: false, slowHeight: 1606), isTrue);
+    expect(PlayerSession.reshapesDv(video: dv5(1606), dvDecoder: false, lowMemory: false, slowHeight: 1606), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv5(2160), dvDecoder: false, lowMemory: false, slowHeight: 1606), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv5(1080), dvDecoder: false, lowMemory: false, slowHeight: 1606), isTrue);
   });
 
   test('Player is saved, and a value it does not know reads as the default, Android Player', () {

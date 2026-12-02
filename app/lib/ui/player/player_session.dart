@@ -154,10 +154,12 @@ class PlayerSession extends ChangeNotifier {
   static final _dvReshape = <String>{};
 
   /// Whether [video] is profile 5 that this device can only show right through gpu-next: no
-  /// Dolby Vision decoder (low-memory TVs too: it draws on the plane, about 500 MB on the Shield).
+  /// Dolby Vision decoder, and not a low-memory TV: a 2019 Shield can't copy 4K frames out of
+  /// its decoder fast enough (5-20 drops a second in busy scenes), so it keeps the plane's wrong
+  /// colours until Android Player's shader route.
   /// [slowHeight]: the height this device was too slow at ([PlaybackPrefs.dvReshapeSlowHeight]).
-  static bool reshapesDv({PlexStream? video, required bool dvDecoder, int slowHeight = 0}) =>
-      (video?.dolbyVisionOnly ?? false) && !dvDecoder && (slowHeight == 0 || (video?.height ?? 0) < slowHeight);
+  static bool reshapesDv({PlexStream? video, required bool dvDecoder, required bool lowMemory, int slowHeight = 0}) =>
+      (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory && (slowHeight == 0 || (video?.height ?? 0) < slowHeight);
 
   Timer? _reshapeCheck;
   int _droppedBefore = 0;
@@ -184,7 +186,7 @@ class PlayerSession extends ChangeNotifier {
     if (_disposed || !player.state.playing) return;
     // The first 20 s don't count: starting up drops frames in bursts (the 2019 Shield drops 30-70
     // in hardware before it settles to none).
-    if (++_windows <= 4) return;
+    if (!countsWindow(++_windows)) return;
     // Two heavy windows in a row: one alone can be a seek, a turn of the phone or picture-in-picture.
     _slowWindows = tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate, behind: behind) ? _slowWindows + 1 : 0;
     if (_slowWindows < 2) return;
@@ -203,6 +205,10 @@ class PlayerSession extends ChangeNotifier {
     _handOverNote = 'Too slow for Dolby Vision colours here: playing the faster way';
     return onPlay(item);
   }
+
+  /// The speed check's 5 s windows from the fifth on: the first 20 s of playing don't count.
+  @visibleForTesting
+  static bool countsWindow(int window) => window > 4;
 
   /// A second's worth of dropped frames (24 when the rate is unknown), or the picture a second behind
   /// the sound (a slow decoder that mostly shows frames late, as on the 2019 Shield, drops few).
@@ -453,7 +459,7 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
-    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
+    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv && !Probe.has('reshape'), slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
       if (_disposed) return;
       _dvReshape.add(item.ratingKey);
       return onPlay(item);
