@@ -372,10 +372,15 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
 
         override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
             super.onQueueInputBuffer(buffer)
-            val raw = buffer.data?.let { Dv5Rpu.extract(it) } ?: return
-            val rpu = parser.parse(raw)
+            // A damaged RPU must never stop playback: that frame keeps the scene's last one.
+            val rpu = try {
+                buffer.data?.let { Dv5Rpu.extract(it) }?.let { parser.parse(it) }
+            } catch (e: Exception) {
+                if (failures++ < 10) Log.w(TAG, "dv5 rpu at ${buffer.timeUs}", e)
+                return
+            }
             if (rpu == null) {
-                if (failures++ < 10) Log.w(TAG, "dv5 rpu at ${buffer.timeUs}: ${parser.lastError}")
+                if (buffer.data != null && failures++ < 10) Log.w(TAG, "dv5 rpu at ${buffer.timeUs}: ${parser.lastError}")
                 return
             }
             byTime[buffer.timeUs] = rpu

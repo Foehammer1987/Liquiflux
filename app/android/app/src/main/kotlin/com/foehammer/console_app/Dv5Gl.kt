@@ -120,9 +120,12 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
         surface = EGL14.EGL_NO_SURFACE
     }
 
+    private fun logStats() = Log.i(TAG, "frames $frames, no rpu match $missed, ${if (frames > 0) drawNs / frames / 1000 else 0} us/frame")
+
     fun release() {
         output.removeCallback(this)
         handler.post {
+            logStats()
             if (::texture.isInitialized) texture.release()
             if (::input.isInitialized) input.release()
             if (display != EGL14.EGL_NO_DISPLAY) {
@@ -190,6 +193,7 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA32F, COEF_W, 3, 0, GLES30.GL_RGBA, GLES30.GL_FLOAT, null)
 
+        GLES30.glGetError().let { check(it == GLES30.GL_NO_ERROR) { "GL error $it setting up (float textures?)" } }
         texture = SurfaceTexture(oes)
         texture.setOnFrameAvailableListener({ draw() }, handler)
         input = Surface(texture)
@@ -239,7 +243,7 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
         EGLExt.eglPresentationTimeANDROID(display, surface, ts)
         if (!EGL14.eglSwapBuffers(display, surface)) Log.w(TAG, "eglSwapBuffers ${EGL14.eglGetError()}")
         drawNs += System.nanoTime() - t0
-        if (++frames % 2400 == 0) Log.i(TAG, "frames $frames, no rpu match $missed, ${drawNs / frames / 1000} us/frame, ${w[0]}x${h[0]}")
+        if (++frames % 2400 == 0) logStats()
     }
 
     /** The probe's dv5grab: the drawn frame (before the app's UI) as a PNG, to compare with libplacebo's. */
@@ -270,7 +274,8 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
                 put(8, 1e9, 1e9, 1e9, 1e9); put(9, 1e9, 1e9, 1e9, 1e9); put(10, 0.0, 1.0, 0.0, 0.0)
                 continue
             }
-            for ((i, p) in curve.pieces.withIndex()) {
+            // The texture has room for 8 pieces (7 inner pivots); Dolby Vision allows no more.
+            for ((i, p) in curve.pieces.take(8).withIndex()) {
                 if (p.mappingIdc == DoviRpu.MAPPING_POLYNOMIAL) {
                     val k = p.polyCoefD
                     put(i, k.getOrElse(0) { 0.0 }, if (p.polyOrder >= 1) k.getOrElse(1) { 0.0 } else 0.0, if (p.polyOrder >= 2) k.getOrElse(2) { 0.0 } else 0.0, 0.0)
@@ -282,7 +287,7 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
                     }
                 }
             }
-            val inner = piv.subList(1, piv.size - 1) + List(7 - (piv.size - 2)) { 1e9 }
+            val inner = (piv.subList(1, piv.size - 1) + List(7) { 1e9 }).take(7)
             put(8, inner[0], inner[1], inner[2], inner[3])
             put(9, inner[4], inner[5], inner[6], 1e9)
             put(10, piv.first(), piv.last(), 0.0, 0.0)

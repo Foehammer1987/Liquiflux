@@ -34,6 +34,9 @@ class ExoPlayer extends mk.PlatformPlayer {
   static const _channel = MethodChannel('liquiflux/exo');
   static const unplayable = 'Android player can’t play this title';
 
+  /// In [unplayable]'s message when Dolby Vision profile 5's renderer (Dv5Gl.kt) couldn't start.
+  static const dv5Failed = 'Dolby Vision renderer';
+
   /// Whether this device has a Dolby Vision decoder (a Galaxy S25 has none) and a screen that
   /// shows Dolby Vision. Asked per title: the TV or receiver on the HDMI can change.
   /// The probe's `nodv` answers no, to try the no-decoder path on a device that has one.

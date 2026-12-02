@@ -93,6 +93,21 @@ class DoviRpuTest {
     }
 
     @Test
+    fun randomAccessUnitsNeverThrow() {
+        // What Dv5Renderer.onQueueInputBuffer does with each frame: damaged streams must not throw.
+        val rnd = java.util.Random(5)
+        val parser = DoviRpuParser()
+        repeat(20000) {
+            val body = ByteArray(rnd.nextInt(400)).also(rnd::nextBytes)
+            if (rnd.nextBoolean() && body.size > 8) { // make it look like an RPU NAL
+                body[0] = 0; body[1] = 0; body[2] = 1; body[3] = (62 shl 1).toByte(); body[4] = 1; body[5] = 0x19
+            }
+            Dv5Rpu.extract(java.nio.ByteBuffer.wrap(body))?.let { parser.parse(it) }
+        }
+        assertNotNull(parser.parse(samples[0]))
+    }
+
+    @Test
     fun reusesPreviousMapping() {
         val reuse = minimalRpu(usePrev = true)
         val parser = DoviRpuParser()

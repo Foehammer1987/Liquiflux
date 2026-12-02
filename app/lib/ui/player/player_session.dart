@@ -832,7 +832,11 @@ class PlayerSession extends ChangeNotifier {
     debugPrint('player: $e');
     // Android's player can't play it (it failed to open, has no decoder for a track picked,
     // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
-    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) return _exoToMpv();
+    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) {
+      // Profile 5's own colours couldn't start on this GPU (Dv5Gl): mpv shows it as it can.
+      if (e.contains(ExoPlayer.dv5Failed)) _handOverNote = "Couldn't draw Dolby Vision colours here: playing with mpv";
+      return _exoToMpv();
+    }
     final wasTranscoding = transcoding;
     // A track this build has no decoder for (MPEG-2 on a phone without a hardware one: sound,
     // no picture) is fatal even once playing: Plex converts it.
