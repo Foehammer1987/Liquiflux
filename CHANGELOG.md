@@ -8,7 +8,6 @@ Dolby Vision profile 5 with the right colours in Android Player, on TVs, boxes a
 - **HDR10 out on an HDR screen**, tone-mapped SDR (BT.2390, 203 nits, BT.1886 as libplacebo does it) otherwise.
 - Fast enough for 4K on a 2019 Shield (about 3-5 ms a frame, no dropped frames), so low-memory TVs get the right colours too.
 - mpv (Settings > Video > Player: mpv) still reshapes profile 5 with gpu-next as in 1.1.50; a title Android Player can't open this way goes there too.
-- Android Player tries again when the audio output fails as a title opens (on the 2019 Shield it can be gone for a moment after the previous title or a picture mode change), instead of handing the title to mpv.
 - Version 1.1.51+129 (Samsung packages 1.1.5100, 1.1.5101, 1.1.5102).
 
 ## 1.1.50
@@ -65,6 +64,7 @@ Android's own player on every Android TV, phone and tablet: Dolby Vision as Dolb
 - **Sound that has no decoder on the device** (Yellowstone's TrueHD on a phone): Android Player starts with a same-language track it plays (the AC3 5.1 beside it), as mpv does since 1.1.26, instead of handing the title to mpv and Plex.
 - **Styled ASS/SSA subtitles** (anime Signs & Songs): picking one plays the title in mpv, which places and styles them properly.
 - **Passthrough off means decoded sound**: Android Player sends PCM, not the Dolby or DTS bitstream (Media3 ignored the PCM-only setting otherwise; found by the passthrough check).
+- **Passthrough right after a title with PCM sound** (2019 Shield): the HDMI output reports PCM only for a moment as it switches, so E-AC3 and DTS titles went to mpv and played decoded. Android Player now looks again and retries while the output settles.
 - If the connection drops mid-title, Android Player tries again where it stopped (3 times) before reopening the title in mpv. A title it can't decode at all goes to mpv at once.
 - For developers: services/exo_player.dart and android/.../ExoPlane.kt; the probe takes `player=exo` or `player=mpv`.
 - Version 1.1.44+122 (Samsung packages 1.1.4400, 1.1.4401, 1.1.4402).

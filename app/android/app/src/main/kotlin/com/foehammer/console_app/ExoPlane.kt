@@ -54,11 +54,13 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         const val CHANNEL = "liquiflux/exo"
         private const val TAG = "ExoPlane"
 
-        /** Prepare again (3 times) only once the title has played, or on a network/IO error
-         *  (Media3's 2xxx codes) or an audio output that failed (5001/5002: on the 2019 Shield the
-         *  audio output can be gone for a moment after the previous title or a picture mode
-         *  change); a decoder or format error at open goes to mpv at once. */
-        fun shouldRetry(position: Long, errorCode: Int, retries: Int) = retries < 3 && (position > 0 || errorCode in 2000..2999 || errorCode == 5001 || errorCode == 5002)
+        /** Prepare again (3 times) once the title has played, on a network/IO error (Media3's
+         *  2xxx codes), or on an audio output that failed (5001/5002), and keep going once
+         *  retrying: on the 2019 Shield the HDMI output reports PCM only for a moment as it
+         *  switches between PCM and a bitstream, so the next try can fail to find a DTS decoder.
+         *  Otherwise a decoder or format error at open goes to mpv at once. */
+        fun shouldRetry(position: Long, errorCode: Int, retries: Int) =
+            retries < 3 && (position > 0 || retries > 0 || errorCode in 2000..2999 || errorCode == 5001 || errorCode == 5002)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -225,7 +227,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
     }
 
     /** [group] is an index into the player's track groups; -1 turns that kind of track off. */
-    private fun select(type: Int, group: Int) {
+    private fun select(type: Int, group: Int, again: Boolean = false) {
         val p = player ?: return
         val groups = p.currentTracks.groups
         val b = p.trackSelectionParameters.buildUpon().clearOverridesOfType(type)
@@ -236,6 +238,12 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             // Nothing here decodes it (TrueHD without Passthrough, a picture subtitle Media3 can't
             // draw): Dart opens the title in mpv, where Plex converts what mpv can't.
             if (type != C.TRACK_TYPE_VIDEO && !g.isSupported) {
+                // The HDMI output's formats can be missing for a moment as it switches between PCM
+                // and a bitstream (2019 Shield): look once more before giving up on Passthrough.
+                if (!again && type == C.TRACK_TYPE_AUDIO) {
+                    handler.postDelayed({ if (player === p) select(type, group, again = true) }, 1500)
+                    return
+                }
                 send(mapOf("unplayable" to "no decoder for ${g.getTrackFormat(0).sampleMimeType}"))
                 return
             }

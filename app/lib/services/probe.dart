@@ -51,8 +51,6 @@ import 'gpu_memory.dart';
 /// * `full`: on Windows, `play` puts the window full screen first.
 /// * `at=T`: the title `play` starts plays from T seconds in.
 /// * `mpv=NAME~VALUE/NAME~VALUE`: mpv options set after the saved ones, for this launch.
-/// * `passthrough` / `nopassthrough`: Android Player sends Dolby and DTS untouched (or decodes them) for this
-///   launch, whatever Settings says (tools/passthrough-check.ps1).
 /// * `dv5sdr`: Android Player's own profile 5 colours (no Dolby Vision decoder) go out tone-mapped to SDR
 ///   even on an HDR screen.
 /// * `dv5grab=S~S`: Android Player's own profile 5 colours: the drawn frame at each of those seconds saved as
@@ -72,6 +70,8 @@ import 'gpu_memory.dart';
 ///   jump 5 minutes on, then back 2 minutes, 15 s apart.
 /// With `room` or `join`, a "probe room" line every second says where the room and the player
 /// are.
+/// * `passthrough` / `nopassthrough`: Android Player sends Dolby and DTS untouched (or decodes them) for this
+///   launch, whatever Settings says (tools/passthrough-check.ps1).
 /// * `lowmem`: the low-memory behaviour of a small TV (see isLowMemoryTv) on any Android
 ///   device, such as a 64-bit Fire TV with more RAM.
 /// * `sleep=S`: the first title played starts a sleep timer of S seconds (its last minute
