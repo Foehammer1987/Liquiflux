@@ -109,6 +109,15 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  test("on Android the app leaves a hole where the mini player is, so the picture behind shows", () {
+    const hole = Rect.fromLTWH(600, 300, 320, 180);
+    final path = const MiniHole(hole, 14).getClip(const Size(1000, 500));
+    expect(path.contains(const Offset(760, 390)), isFalse); // the middle of the mini player
+    expect(path.contains(const Offset(601, 301)), isTrue); // its rounded corner
+    expect(path.contains(const Offset(100, 100)), isTrue); // the app
+    expect(path.contains(const Offset(950, 490)), isTrue);
+  });
+
   test('the nearest corner follows where it is dropped and which way it is thrown', () {
     final mini = PlayerDockHost.miniSize(area);
     expect(PlayerDockHost.nearestCorner(area, const Offset(100, 100) & mini, Offset.zero), Alignment.topLeft);

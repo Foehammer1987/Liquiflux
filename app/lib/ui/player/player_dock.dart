@@ -171,6 +171,23 @@ class PlayerDockHost extends StatefulWidget {
   }
 }
 
+/// Everything but [hole], a rounded rectangle: where the app is drawn around the mini player.
+@visibleForTesting
+class MiniHole extends CustomClipper<Path> {
+  const MiniHole(this.hole, this.radius);
+  final Rect hole;
+  final double radius;
+
+  @override
+  Path getClip(Size size) => Path()
+    ..fillType = PathFillType.evenOdd
+    ..addRect(Offset.zero & size)
+    ..addRRect(RRect.fromRectAndRadius(hole, Radius.circular(radius)));
+
+  @override
+  bool shouldReclip(MiniHole old) => old.hole != hole || old.radius != radius;
+}
+
 class _PlayerDockHostState extends State<PlayerDockHost> {
   final _dock = PlayerDock.instance;
   final _appScope = FocusScopeNode(debugLabel: 'app under the player');
@@ -291,7 +308,12 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                 enabled: !hideApp,
                 child: ExcludeFocus(
                   excluding: active && !mini,
-                  child: FocusScope(node: _appScope, child: widget.child),
+                  // Android's picture is on a plane behind the app: the app leaves a hole where the
+                  // mini player is, or its page covers the picture.
+                  child: ClipPath(
+                    clipper: active && inCorner && Platform.isAndroid ? MiniHole(rect, 14) : null,
+                    child: FocusScope(node: _appScope, child: widget.child),
+                  ),
                 ),
               ),
             ),

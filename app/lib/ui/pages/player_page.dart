@@ -938,9 +938,10 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       key: const ValueKey('picture'),
       child: !isTouch
           ? pictureTaps
-          // Phones and tablets: swipes and pinches on the picture, off while a panel is open.
+          // Phones and tablets: swipes and pinches on the picture, off while a panel is open, and in
+          // the corner, where a drag moves the mini player (a swipe there used to seek).
           : PlayerGestures(
-              enabled: _s.prefs.gestures && _sheet == null && !_together && !_info && offer == null && !_pip,
+              enabled: _s.prefs.gestures && _sheet == null && !_together && !_info && offer == null && !_pip && !mini,
               position: () => _s.position,
               duration: () => _s.duration,
               volume: () => _s.player.state.volume.clamp(0, 100).toDouble(),
