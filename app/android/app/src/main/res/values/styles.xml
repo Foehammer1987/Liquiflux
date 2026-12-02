@@ -16,5 +16,9 @@
          this window until the video's surface is up, which flashed white before a video. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@android:color/black</item>
+        <!-- No system focus highlight on the app's views (Android 8+): after key or D-pad input a
+             phone draws it around the whole Flutter view (a lime frame on Samsung). The app draws
+             its own focus rings. -->
+        <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
 </resources>
