@@ -67,10 +67,11 @@ endfunction()
 
 # libmpv archive containing the pre-built shared libraries & headers.
 # Liquiflux: our own build (forgeadmin/libmpv-win32-video-cmake, branch liquiflux), media_kit's
-# 2024-10-21 recipe with FFmpeg's TrueHD/MLP decoders and spdif muxer added (see LIQUIFLUX.md).
-set(LIBMPV_TAG "20241021-liquiflux1")
-set(LIBMPV "mpv-dev-x86_64-20261129-git-0f78584.7z")
-set(LIBMPV_SHA256 "3747dfb1d77871993b57ee8d1ef4452cb65351f14390de7037a8d2698acca15f")
+# 2024-10-21 recipe with FFmpeg's TrueHD/MLP decoders and spdif muxer added, and (liquiflux2) mpv of
+# 2026-11-29 with libplacebo 7.387, whose render API draws with gpu-next (see LIQUIFLUX.md).
+set(LIBMPV_TAG "20241021-liquiflux2-rc3")
+set(LIBMPV "mpv-dev-x86_64-20261202-git-6a98198.7z")
+set(LIBMPV_SHA256 "ba1bd63ed191d67052d85b2881e183de8dd16f0120e1f65c57dbe547a9c04298")
 
 # Where the release lives: -DLIQUIFLUX_LIBMPV_WINDOWS_URL=<folder>, else the Forgejo server the
 # build runs on (FORGEJO_URL, or GITHUB_SERVER_URL inside Forgejo Actions), else the GitHub copy.
