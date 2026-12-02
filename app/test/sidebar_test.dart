@@ -28,14 +28,25 @@ void main() {
     app.sections = [...app.sections.where((s) => s.key != '1'), PlexSection(key: '4', title: 'Kids', type: 'movie')];
     expect(titles(app.orderedSections), 'Anime,TV Shows,Kids');
 
+    // A switch flipped while the server is unreachable keeps the saved order, and a library
+    // that's gone for now keeps its place for when it's back.
+    final loaded = app.sections;
+    app.sections = const [];
+    await app.setSidebar(hidden: {'channels', 'library:2'});
+    app.sections = loaded;
+    expect(titles(app.orderedSections), 'Anime,TV Shows,Kids');
+    await app.setSidebar(order: ['2', '3', '4']);
+    app.sections = [...loaded, PlexSection(key: '1', title: 'Movies', type: 'movie')];
+    expect(titles(app.orderedSections), 'TV Shows,Anime,Kids,Movies');
+
     // Another Plex Home user starts from the server's order with nothing hidden.
     app.settings = app.settings.copyWith(plexUserId: 'kid');
-    expect(titles(app.sidebarSections), 'TV Shows,Anime,Kids');
+    expect(titles(app.sidebarSections), 'TV Shows,Anime,Kids,Movies');
     expect(app.sidebarShows('channels'), isTrue);
 
     await app.tweak((s) => s.copyWith(sidebarPulse: false));
     final back = await SettingsStore(secrets: FakeSecrets(), folder: () async => dir).load();
     expect(back.sidebarPulse, isFalse);
-    expect(back.sidebar['m|'], {'hide': ['channels', 'library:2'], 'order': ['3', '1', '2']});
+    expect(back.sidebar['m|'], {'hide': ['channels', 'library:2'], 'order': ['2', '3', '4', '1']});
   });
 }

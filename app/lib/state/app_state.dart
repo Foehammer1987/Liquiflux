@@ -106,14 +106,23 @@ class AppState extends ChangeNotifier {
   /// The libraries the sidebar (or a phone's Library menu) lists.
   List<PlexSection> get sidebarSections => orderedSections.where((s) => sidebarShows('library:${s.key}')).toList();
 
-  Future<void> setSidebar({Set<String>? hidden, List<String>? order}) => tweak(
-    (s) => s.copyWith(
-      sidebar: {
-        ...s.sidebar,
-        _sidebarKey: {'hide': [...hidden ?? sidebarHidden], 'order': order ?? orderedSections.map((x) => x.key).toList()},
-      },
-    ),
-  );
+  /// Saves this server and user's choices. Libraries not loaded right now (server unreachable,
+  /// one briefly gone) keep their saved place after the ones given.
+  Future<void> setSidebar({Set<String>? hidden, List<String>? order}) {
+    final saved = [...?(_sidebar['order'] as List?)?.whereType<String>()];
+    final next = order ?? orderedSections.map((x) => x.key).toList();
+    return tweak(
+      (s) => s.copyWith(
+        sidebar: {
+          ...s.sidebar,
+          _sidebarKey: {
+            'hide': [...hidden ?? sidebarHidden],
+            'order': [...next, ...saved.where((k) => !next.contains(k))],
+          },
+        },
+      ),
+    );
+  }
 
   /// Whether rows of titles from outside the library (Seerr's trending and top rated,
   /// recommendations) may show: on the Samsung build only while Seerr answers.
