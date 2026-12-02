@@ -209,6 +209,13 @@ class _LibraryPageState extends State<LibraryPage> {
       onKeyEvent: _sortKey,
       child: _bar(context, shows: shows, compact: compact),
     );
+    // A phone swipes along one line of dropdowns; wider screens wrap them.
+    Widget dropdowns(EdgeInsets p) => compact ? SingleChildScrollView(scrollDirection: Axis.horizontal, padding: p, child: bar) : Padding(padding: p, child: bar);
+    final glass = context.fx.glass;
+    final title = section?.title ?? 'Library';
+    final meta = _total > 0 || (_filter.active && !_loading) ? muted(context, '$_total $noun') : null;
+    // Lines up with the poster grid's left edge.
+    final side = compact ? pad : pad + Space.space4;
     return NotificationListener<ScrollNotification>(
       // The next page loads as you near the bottom.
       onNotification: (n) {
@@ -218,17 +225,35 @@ class _LibraryPageState extends State<LibraryPage> {
       child: CustomScrollView(
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(pad, pad, pad, 0),
+            padding: glass ? const EdgeInsets.only(top: Space.space4) : const EdgeInsets.fromLTRB(pad, pad, pad, 0),
             sliver: SliverToBoxAdapter(
-              child: ConsolePanel(
-                title: section?.title ?? 'Library',
-                meta: _total > 0 || (_filter.active && !_loading) ? muted(context, '$_total $noun') : null,
-                padding: EdgeInsets.zero,
-                // A phone swipes along one line of dropdowns; wider screens wrap them.
-                child: compact
-                    ? SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(Space.space4, Space.space3, Space.space4, Space.space4), child: bar)
-                    : Padding(padding: const EdgeInsets.fromLTRB(Space.space4, Space.space3, Space.space4, Space.space4), child: bar),
-              ),
+              // Glass: a page title like Collections and Moods, dropdowns on the page.
+              // Flat keeps its titled panel.
+              child: glass
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: side),
+                          child: Wrap(
+                            spacing: Space.space3,
+                            crossAxisAlignment: WrapCrossAlignment.end,
+                            children: [
+                              Text(title, style: ConsoleText.display.copyWith(fontSize: compact ? 30 : 40, height: 1.1, fontWeight: FontWeight.w800, color: context.c.text100)),
+                              if (meta != null) Padding(padding: const EdgeInsets.only(bottom: Space.space1), child: meta),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: Space.space3),
+                        dropdowns(EdgeInsets.symmetric(horizontal: side)),
+                      ],
+                    )
+                  : ConsolePanel(
+                      title: title,
+                      meta: meta,
+                      padding: EdgeInsets.zero,
+                      child: dropdowns(const EdgeInsets.fromLTRB(Space.space4, Space.space3, Space.space4, Space.space4)),
+                    ),
             ),
           ),
           if (_error != null && _items.isEmpty)
@@ -255,7 +280,7 @@ class _LibraryPageState extends State<LibraryPage> {
           else ...[
             // Only the posters on screen are built and loaded.
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(compact ? pad : pad + Space.space4, Space.space4, compact ? pad : pad + Space.space4, 0),
+              padding: EdgeInsets.fromLTRB(side, Space.space4, side, 0),
               sliver: SliverLayoutBuilder(
                 builder: (context, box) {
                   // Three across on a phone.

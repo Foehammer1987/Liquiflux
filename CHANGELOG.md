@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.31
+
+Library page titles that match the rest of the app in Frosted Glass (issue #90).
+
+- **Every library page (Movies, TV Shows and any other library you have) opens with a big title in Frosted Glass,** in the same type as Collections and Moods, with the title count beside it. The sort and filter dropdowns sit just below it on the page, without the panel around them, so the posters start at about the same height as before. Phones still swipe along the dropdowns.
+- **Flat is unchanged:** it keeps the titled panel.
+- Version 1.1.31+108 (Samsung packages 1.1.3100, 1.1.3101, 1.1.3102).
+
 ## 1.1.30
 
 Collection pages fit a phone.
