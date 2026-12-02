@@ -109,7 +109,7 @@ class PlayerSession extends ChangeNotifier {
   /// way, so the player page draws text ones and Plex burns in picture-based ones.
   /// On a Samsung TV, Samsung's player always works this way: it draws on the TV's own
   /// video plane and the app draws the subtitles ([AvPlayPlayer]).
-  late final bool direct = isTizen || isTvOS || prefs.directVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow);
+  late final bool direct = isTizen || isTvOS || (prefs.directVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow) && !_reshape);
 
   late final Player player = () {
     // Streams may only pull in more over the web, never local files.
@@ -144,7 +144,19 @@ class PlayerSession extends ChangeNotifier {
   /// itself through [_planeSurface]; there is no media_kit [video] controller then. This is
   /// how Plex's app and Plezy show 4K on the 2019 Shield, where a texture got Liquiflux killed.
   // The window decides (seeThroughWindow): a low-memory TV, or Android Player chosen at start.
-  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow);
+  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow) && !_reshape;
+
+  /// Dolby Vision profile 5 with no Dolby Vision decoder here (Galaxy S25): mpv on the
+  /// texture with gpu-next (libplacebo) and the software decoder, the one way it gets the
+  /// right colours: MediaCodec drops the Dolby Vision metadata, and Plex refuses to convert it.
+  late final bool _reshape = _dvReshape.contains(item.ratingKey);
+  static final _dvReshape = <String>{};
+
+  /// Whether [video] is profile 5 that this device can only show right through gpu-next:
+  /// no Dolby Vision decoder, and not a low-memory TV (a 4K texture gets the app killed there,
+  /// so it keeps the plane's wrong colours).
+  static bool reshapesDv({PlexStream? video, required bool dvDecoder, required bool lowMemory}) =>
+      (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory;
 
   /// Android's own player ([ExoPlayer]) instead of mpv: Settings' Player, or the probe's
   /// `player=exo` / `player=mpv`. It draws on the plane, so it needs one; a title it couldn't
@@ -162,7 +174,7 @@ class PlayerSession extends ChangeNotifier {
       ? null
       : VideoController(
           player,
-          configuration: direct ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec') : VideoControllerConfiguration(hwdec: prefs.hwdec),
+          configuration: direct ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec') : VideoControllerConfiguration(vo: Platform.isAndroid ? 'gpu-next' : null, hwdec: _reshape ? 'no' : prefs.hwdec),
         );
   NativePlayer? get _native => player.platform is NativePlayer ? player.platform as NativePlayer : null;
 
@@ -383,6 +395,12 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
+    if (Platform.isAndroid && !_reshape && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv)) {
+      if (_disposed) return;
+      _dvReshape.add(item.ratingKey);
+      return onPlay(item);
+    }
+    if (_disposed) return;
     if (exo && exoUnfit(video: _video, subtitle: subtitle, dvDecoder: await ExoPlayer.dolbyVision)) {
       if (_disposed) return;
       _exoFailed.add(item.ratingKey);
@@ -1259,7 +1277,7 @@ class PlayerSession extends ChangeNotifier {
     final n = _native;
     if (n != null) await MpvTls.apply(n);
     // Direct output only works with the hardware decoder it was set up with.
-    if (!direct) await _set('hwdec', p.hwdec);
+    if (!direct) await _set('hwdec', _reshape ? 'no' : p.hwdec);
     // mpv keeps as much already-played video as it reads ahead; at 4K bitrates that is a lot
     // of memory a low-memory TV doesn't have, for little more than instant short skips back.
     if (isLowMemoryTv) await _set('demuxer-max-back-bytes', '${8 * 1024 * 1024}');

@@ -32,6 +32,15 @@ void main() {
     expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('srt'), dvDecoder: true), isFalse);
   });
 
+  test('DV5 with no Dolby Vision decoder goes to gpu-next, except on a low-memory TV', () {
+    final dv5 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 5, 'DOVIBLCompatID': 0});
+    final dv8 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 8, 'DOVIBLCompatID': 1});
+    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: false, lowMemory: false), isTrue);
+    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: true, lowMemory: false), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv5, dvDecoder: false, lowMemory: true), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv8, dvDecoder: false, lowMemory: false), isFalse);
+  });
+
   test('Player is saved, and a value it does not know reads as the default, Android Player', () {
     expect(const PlaybackPrefs().player, 'exo');
     expect(PlaybackPrefs.fromJson(const PlaybackPrefs().copyWith(player: 'mpv').toJson()).player, 'mpv');
