@@ -144,7 +144,7 @@ class PlayerSession extends ChangeNotifier {
   /// itself through [_planeSurface]; there is no media_kit [video] controller then. This is
   /// how Plex's app and Plezy show 4K on the 2019 Shield, where a texture got Liquiflux killed.
   // The window decides (seeThroughWindow): a low-memory TV, or Android Player chosen at start.
-  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow) && !_reshape;
+  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow);
 
   /// Dolby Vision profile 5 with no Dolby Vision decoder here (Galaxy S25): mpv on the
   /// texture with gpu-next (libplacebo) and the software decoder, the one way it gets the
@@ -1258,7 +1258,7 @@ class PlayerSession extends ChangeNotifier {
   Future<void> _setUpPlane() async {
     await _set('vo', 'null');
     await _set('vid', 'no');
-    await _set('hwdec', 'mediacodec');
+    await _set('hwdec', _reshape ? 'no' : 'mediacodec');
     // media_kit's Android controller's list: mpv's own leaves out MPEG-2 and MPEG-4.
     await _set('hwdec-codecs', 'h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1');
     await _set('force-window', 'yes');
@@ -1304,7 +1304,9 @@ class PlayerSession extends ChangeNotifier {
     }
     await _set('android-surface-size', '${width}x$height');
     await _set('wid', '$wid');
-    await _set('vo', 'mediacodec_embed');
+    // DV5 reshape: mpv draws with gpu-next on the plane's surface itself, timed to the display.
+    if (_reshape) await _set('gpu-context', 'android');
+    await _set('vo', _reshape ? 'gpu-next' : 'mediacodec_embed');
     await _set('vid', 'auto');
     // The decoder restarts on the new surface; carry on from where playback is.
     if (ready && !_disposed) await player.seek(player.state.position);
@@ -1359,7 +1361,13 @@ class PlayerSession extends ChangeNotifier {
     final n = _native;
     if (n != null) await MpvTls.apply(n);
     // Direct output only works with the hardware decoder it was set up with.
-    if (!direct) await _set('hwdec', _reshape ? 'no' : p.hwdec);
+    if (!direct && !plane) await _set('hwdec', _reshape ? 'no' : p.hwdec);
+    // The reshape's 4K software frames: the cheap scalers and no extras keep each frame's GPU time even.
+    if (_reshape) {
+      for (final (k, v) in const [('scale', 'bilinear'), ('dscale', 'bilinear'), ('correct-downscaling', 'no'), ('linear-downscaling', 'no'), ('sigmoid-upscaling', 'no'), ('dither', 'no'), ('deband', 'no'), ('hdr-compute-peak', 'no')]) {
+        await _set(k, v);
+      }
+    }
     // mpv keeps as much already-played video as it reads ahead; at 4K bitrates that is a lot
     // of memory a low-memory TV doesn't have, for little more than instant short skips back.
     if (isLowMemoryTv) await _set('demuxer-max-back-bytes', '${8 * 1024 * 1024}');

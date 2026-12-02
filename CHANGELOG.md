@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.48
+ Dolby Vision profile 5 with the right colours on phones without a Dolby Vision decoder.
+
+- **Android libmpv on FFmpeg 8.1.4 and mpv 0.41.0** (our build v1.1.7-liquiflux4). FFmpeg's newer 64-bit ARM code decodes 4K 10-bit HEVC in software at about a quarter of the CPU it took before, so a Galaxy S25 plays 4K DV5 with the right colours instead of falling back. Passthrough (TrueHD, DTS-HD MA, E-AC-3, AC3, DTS) checked on the Shield.
+- **DV5 with the colour fix draws on the video plane**: mpv draws the picture on its own surface with gpu-next, timed to the display, instead of handing a texture to the app, with lighter scaling. Smoother: on the S25, 84% of frames on time instead of 43%. The controls still draw over the picture.
+- Version 1.1.48+126 (Samsung packages 1.1.4800, 1.1.4801, 1.1.4802).
+
 ## 1.1.46
 
 Dolby Vision profile 5 with the right colours on Android devices without a Dolby Vision decoder, where the device can decode it fast enough.
