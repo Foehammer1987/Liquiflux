@@ -136,6 +136,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(dock.active, isFalse);
     expect(frame(tester), (shadow: 0.0, edge: 0.0, hole: null));
+    final appClip = find.byWidgetPredicate((w) => w is ClipPath && (w.clipper == null || w.clipper is MiniHole), skipOffstage: false);
+    expect(tester.widget<ClipPath>(appClip).clipBehavior, Clip.none, reason: 'no hole, no clipping');
     // And after a player left full window the usual way.
     dock.open((_) => player());
     await tester.pumpAndSettle();
