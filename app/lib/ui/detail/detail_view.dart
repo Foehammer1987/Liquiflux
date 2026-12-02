@@ -253,33 +253,38 @@ class _GlassLayout extends StatelessWidget {
                   colors: [Colors.white, Colors.white, Colors.transparent],
                   stops: [0, 0.55, 0.97],
                 ).createShader(r),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (art != null)
-                      ImageFiltered(
-                        enabled: view.blurArt && art == d.posterUrl,
-                        imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                        child: ArtImage(art, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, _, _) => const SizedBox()),
-                      ),
-                    // Darker towards the text, and under the search strip at the top.
-                    if (!portrait)
+                // ShaderMask leaves anything outside its rect unmasked: at a fractional scroll
+                // offset the last pixel row would show as a dark line, so keep 2 px clear there.
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (art != null)
+                        ImageFiltered(
+                          enabled: view.blurArt && art == d.posterUrl,
+                          imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                          child: ArtImage(art, fit: BoxFit.cover, alignment: Alignment.topCenter, errorBuilder: (_, _, _) => const SizedBox()),
+                        ),
+                      // Darker towards the text, and under the search strip at the top.
+                      if (!portrait)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: [scrim.withValues(alpha: 0.75), scrim.withValues(alpha: 0)], stops: const [0, 0.65]),
+                          ),
+                        ),
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(colors: [scrim.withValues(alpha: 0.75), scrim.withValues(alpha: 0)], stops: const [0, 0.65]),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [scrim.withValues(alpha: 0.5), scrim.withValues(alpha: 0), scrim.withValues(alpha: 0), scrim.withValues(alpha: 0.6)],
+                            stops: const [0, 0.18, 0.5, 1],
+                          ),
                         ),
                       ),
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [scrim.withValues(alpha: 0.5), scrim.withValues(alpha: 0), scrim.withValues(alpha: 0), scrim.withValues(alpha: 0.6)],
-                          stops: const [0, 0.18, 0.5, 1],
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Positioned(
