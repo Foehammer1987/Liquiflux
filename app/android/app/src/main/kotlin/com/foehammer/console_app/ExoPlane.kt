@@ -161,6 +161,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         if (dv5) {
             @Suppress("DEPRECATION")
             val hdr = call.argument<Boolean>("dv5Sdr") != true && activity.windowManager.defaultDisplay.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true
+            Log.i(TAG, "dv5: HDR10 screen $hdr")
             val grabs = (call.argument<String>("dv5Grab") ?: "").split('~').mapNotNull { it.toDoubleOrNull()?.let { s -> (s * 1e6).toLong() } }.toMutableList()
             val gl = try {
                 Dv5Gl(holder, hdr, grabs, activity.getExternalFilesDir(null))

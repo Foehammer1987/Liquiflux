@@ -46,7 +46,6 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var surface: EGLSurface = EGL14.EGL_NO_SURFACE
-    private var pbuffer: EGLSurface = EGL14.EGL_NO_SURFACE
     private var config: EGLConfig? = null
     private var program = 0
     private var oes = 0
@@ -116,7 +115,7 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
 
     private fun detach() {
         if (surface == EGL14.EGL_NO_SURFACE) return
-        EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, context)
         EGL14.eglDestroySurface(display, surface)
         surface = EGL14.EGL_NO_SURFACE
     }
@@ -129,7 +128,6 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
             if (display != EGL14.EGL_NO_DISPLAY) {
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
-                if (pbuffer != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, pbuffer)
                 if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
                 EGL14.eglTerminate(display)
             }
@@ -137,10 +135,13 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
         }
     }
 
+    /** An ES3 window config: 8-bit, 10-bit (RGBA1010102) or half float (RGBA16F, the 2019 Shield's only deep one). */
     private fun chooseConfig(bits: Int): EGLConfig? {
         val attrs = intArrayOf(
-            EGL14.EGL_RED_SIZE, bits, EGL14.EGL_GREEN_SIZE, bits, EGL14.EGL_BLUE_SIZE, bits, EGL14.EGL_ALPHA_SIZE, if (bits == 10) 2 else 8,
-            EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE,
+            EGL14.EGL_RED_SIZE, bits, EGL14.EGL_GREEN_SIZE, bits, EGL14.EGL_BLUE_SIZE, bits, EGL14.EGL_ALPHA_SIZE, when (bits) { 10 -> 2; 16 -> 16; else -> 8 },
+            EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+            // EGL_COLOR_COMPONENT_TYPE_EXT: float for 16, else fixed.
+            0x3339, if (bits == 16) 0x333B else 0x333A, EGL14.EGL_NONE,
         )
         val configs = arrayOfNulls<EGLConfig>(1)
         val n = IntArray(1)
@@ -151,12 +152,17 @@ class Dv5Gl(private val output: SurfaceHolder, wantHdr: Boolean, private val gra
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         val v = IntArray(2)
         check(EGL14.eglInitialize(display, v, 0, v, 1)) { "eglInitialize" }
-        if (hdr && "EGL_EXT_gl_colorspace_bt2020_pq" !in (EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS) ?: "")) hdr = false
-        config = (if (hdr) chooseConfig(10) else null) ?: chooseConfig(8).also { hdr = false }
+        val eglExt = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS) ?: ""
+        if (hdr && "EGL_EXT_gl_colorspace_bt2020_pq" !in eglExt) {
+            Log.i(TAG, "no EGL_EXT_gl_colorspace_bt2020_pq: SDR out")
+            hdr = false
+        }
+        config = (if (hdr) chooseConfig(10) ?: chooseConfig(16) else null) ?: chooseConfig(8).also { if (hdr) Log.i(TAG, "no 10-bit or float window config: SDR out"); hdr = false }
         checkNotNull(config) { "no ES3 config" }
         context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
-        pbuffer = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
-        check(EGL14.eglMakeCurrent(display, pbuffer, pbuffer, context)) { "eglMakeCurrent" }
+        // No surface while the plane has none (EGL_KHR_surfaceless_context, on every Android 7+ GPU
+        // seen so far): a 1x1 pbuffer would need a config the 2019 Shield has no 10-bit one for.
+        check(EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, context)) { "eglMakeCurrent surfaceless ${EGL14.eglGetError()}" }
         // Without it (the 2019 Shield's Tegra X1) the driver converts to RGB first, unclamped and
         // in float there; uToYuv undoes that conversion ([source]).
         val yuvTarget = "GL_EXT_YUV_target" in (GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: "")
