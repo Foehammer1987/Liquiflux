@@ -672,7 +672,7 @@ extension on _SpotlightState {
                         const ConsoleLogo(height: 14, ink: LogoInk.white),
                         const SizedBox(width: Space.space2),
                         Text(
-                          series ? 'SERIES' : 'FILM',
+                          (item.viewOffset ?? 0) > 0 ? 'CONTINUE WATCHING' : (series ? 'SERIES' : 'FILM'),
                           style: ConsoleText.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2.8, color: Colors.white.withValues(alpha: 0.85), shadows: _shadow),
                         ),
                       ],
@@ -763,7 +763,7 @@ class _HeroInfo extends StatelessWidget {
             const ConsoleLogo(height: 18, ink: LogoInk.white),
             const SizedBox(width: Space.space2),
             Text(
-              previewing ? (item.viewOffset != null ? 'CONTINUE WATCHING' : 'IN YOUR LIBRARY') : (series ? 'SERIES' : 'FILM'),
+              (item.viewOffset ?? 0) > 0 ? 'CONTINUE WATCHING' : (previewing ? 'IN YOUR LIBRARY' : (series ? 'SERIES' : 'FILM')),
               style: ConsoleText.caption.copyWith(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 3.2, color: Colors.white.withValues(alpha: 0.85), shadows: _shadow),
             ),
           ],

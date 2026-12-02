@@ -402,8 +402,8 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  /// Home runs to the top edge; other pages leave room for the floating search and window buttons.
-  Widget _pageFor(Dest d) => d is HomeDest || d is CollectionDest
+  /// Home (and empty Search, which shows its banner) runs to the top edge; other pages leave room for the floating search and window buttons.
+  Widget _pageFor(Dest d) => d is HomeDest || d is CollectionDest || (d is SearchDest && d.query.trim().isEmpty)
       ? _page(d)
       : Builder(
           // On a phone or tablet the search strip sits below the status bar, and pages below that.

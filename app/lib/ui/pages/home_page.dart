@@ -38,6 +38,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
   final _scroll = ScrollController();
   Trailers? _trailers;
   List<PlexItem> _spot = const [];
+  /// The Home Banner setting and Continue Watching the banner was picked from, to re-pick when either changes.
+  String? _spotFrom;
   List<PlexItem> _top = const [];
   List<PlexItem> _mostWatched = const [];
   DateTime? _mostWatchedAt;
@@ -170,7 +172,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
   Future<void> _reroll() async {
     final plex = AppScope.read(context).plex;
     if (plex == null || _rerolling) return;
-    final picks = pickSpotlights([..._pool, ...?_recent], count: 7, random: _rng, avoid: {for (final s in _spot) s.ratingKey});
+    final from = _bannerFrom;
+    final picks = pickBanner(AppScope.read(context).settings.homeBanner, _onDeck ?? const [], [..._pool, ...?_recent], count: 7, random: _rng, avoid: {for (final s in _spot) s.ratingKey});
     if (picks.isEmpty) {
       // The library has been read and there's nothing in it to feature (yet).
       if (_spot.isEmpty && _spotNote == null) setState(() => _spotNote = 'Nothing to show yet. Movies and shows you add to Plex appear here.');
@@ -186,7 +189,15 @@ class _HomePageState extends State<HomePage> with RouteAware {
       // Top in Your Library re-rolls with it and never repeats a spotlight title.
       _top = pickTop(_pool, avoid: {for (final s in _spot) s.ratingKey}, random: _rng);
       _rerolling = false;
+      _spotFrom = from;
     });
+    // Continue Watching (or the setting) changed while this one loaded.
+    if (_bannerFrom != from) unawaited(_reroll());
+  }
+
+  String get _bannerFrom {
+    final mode = AppScope.read(context).settings.homeBanner;
+    return mode == 'library' ? mode : '$mode ${_onDeck?.map((i) => i.ratingKey).join(',') ?? ''}';
   }
 
   /// Four mood rows, different from the last visit's where the library allows, and clear of
@@ -228,7 +239,12 @@ class _HomePageState extends State<HomePage> with RouteAware {
         });
       }
       // The spotlight gave up on an empty library; recently added titles came in since.
-      if (mounted && _spot.isEmpty && _spotNote != null && r[1].isNotEmpty) unawaited(_reroll());
+      if (mounted && _spot.isEmpty && _spotNote != null && r[1].isNotEmpty) {
+        unawaited(_reroll());
+      } else if (mounted && _bannerFrom != _spotFrom && (r[0].isNotEmpty || _pool.isNotEmpty)) {
+        // The Home Banner setting changed, or Continue Watching did and the banner shows it.
+        unawaited(_reroll());
+      }
     } catch (e) {
       debugPrint('home rows: $e');
     }

@@ -46,6 +46,27 @@ List<PlexItem> pickSpotlights(List<PlexItem> pool, {int count = 6, double minSco
   return out;
 }
 
+/// The Home banner's titles for the Home Banner setting: 'continue' is Continue Watching in its
+/// own order (the library's picks while it's empty), 'library' the library's picks, and 'mix'
+/// takes turns between the two, each show once.
+List<PlexItem> pickBanner(String mode, List<PlexItem> onDeck, List<PlexItem> pool, {int count = 7, Random? random, Set<String> avoid = const {}}) {
+  final deck = [
+    for (final i in onDeck)
+      if ((i.art ?? i.thumb ?? '').isNotEmpty) i,
+  ];
+  if (mode == 'continue' && deck.isNotEmpty) return deck.take(count).toList();
+  final lib = pickSpotlights(pool, count: count, random: random, avoid: avoid);
+  if (mode != 'mix' || deck.isEmpty) return lib;
+  final seen = <String>{};
+  final out = <PlexItem>[];
+  for (var n = 0; out.length < count && (n < deck.length || n < lib.length); n++) {
+    for (final i in [if (n < deck.length) deck[n], if (n < lib.length) lib[n]]) {
+      if (out.length < count && seen.add(i.grandparentRatingKey ?? i.ratingKey)) out.add(i);
+    }
+  }
+  return out;
+}
+
 /// Highest-rated titles, for a Top 10 row.
 List<PlexItem> topRated(List<PlexItem> pool, {int count = 10}) {
   final seen = <String>{};
