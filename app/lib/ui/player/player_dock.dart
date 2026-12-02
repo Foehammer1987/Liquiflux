@@ -20,11 +20,7 @@ class PlayerDock extends ChangeNotifier {
   /// Desktops and Android phones and tablets: a TV has no pointer to browse with while a
   /// corner of the screen plays. (On a phone it's the player's picture-in-picture button: the
   /// system's own PiP, over other apps, is for leaving Liquiflux.)
-  static bool get enabled => debugEnabled ?? (isDesktop || (isTouch && Platform.isAndroid));
-
-  /// Tests: the dock on or off whatever the platform.
-  @visibleForTesting
-  static bool? debugEnabled;
+  static bool get enabled => isDesktop || (isTouch && Platform.isAndroid);
 
   final navigatorKey = GlobalKey<NavigatorState>(debugLabel: 'player dock');
   late final observer = _DockObserver(this);
@@ -324,10 +320,13 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                   onPanEnd: mini
                       ? (d) {
                           final at = corner.shift(_drag ?? Offset.zero);
+                          final to = PlayerDockHost.nearestCorner(area, at, d.velocity.pixelsPerSecond);
                           setState(() {
                             _drag = null;
-                            _glide = true;
-                            _dock.corner = PlayerDockHost.nearestCorner(area, at, d.velocity.pixelsPerSecond);
+                            // Dropped where it already sits, nothing animates and onEnd never
+                            // comes, so it would never be placed again.
+                            _glide = at != PlayerDockHost.miniRect(area, to);
+                            _dock.corner = to;
                           });
                         }
                       : null,
