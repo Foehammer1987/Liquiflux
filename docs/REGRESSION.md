@@ -39,8 +39,10 @@ only reads what the app does. The app reads the switches each time the probe sta
 cold, so the runs need no restart in between.
 
 - **Android, off, "player error":** Android Player had no decoder for the format and handed the
-  title to mpv (the Shield has none for AC3, E-AC3 and TrueHD, issue #137). The sound is still
-  PCM, so read it against that issue rather than as a bitstream leak.
+  title to mpv. Up to 1.1.51 that is expected on the Shield, which has none of its own for AC3,
+  E-AC3, TrueHD or DTS (issue #137). From 1.1.53 (#138) Android Player decodes them with FFmpeg,
+  so off must pass with no player error: logcat shows `audio decoder ffmpeg…-<format>`. A player
+  error there now is a regression (or a libmpv whose FFmpeg doesn't match: logcat `ffmpeg_jni`).
 
 - **Android, on:** a DIRECT audio output opens with that format (or IEC61937) and keeps going,
   stops while paused, and carries on after resume and after a seek forward. A format the TV or
