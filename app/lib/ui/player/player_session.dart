@@ -337,6 +337,7 @@ class PlayerSession extends ChangeNotifier {
         player.stream.duration.listen((d) {
           if (d > Duration.zero && !ready) {
             ready = true;
+            if (_passthroughOn) _passthroughCheck = Timer(const Duration(seconds: 6), () => unawaited(_checkPassthrough()));
             _scrobbleState(player.state.playing);
             notifyListeners();
           }
@@ -442,6 +443,7 @@ class PlayerSession extends ChangeNotifier {
     _disposed = true;
     _report?.cancel();
     _probeVideo?.cancel();
+    _passthroughCheck?.cancel();
     _toastTimer?.cancel();
     _countdownTimer?.cancel();
     _sleepCheck?.cancel();
@@ -1196,6 +1198,34 @@ class PlayerSession extends ChangeNotifier {
     }
   }
 
+  /// Passthrough is on for this title ([applyMpvPrefs]), and whether it was turned off because
+  /// no audio output would open with it ([_checkPassthrough]).
+  bool _passthroughOn = false;
+  bool _passthroughFailed = false;
+  Timer? _passthroughCheck;
+
+  /// With Passthrough on and an output that can't take a bitstream (a virtual device such as
+  /// Voicemeeter, or Windows refusing exclusive mode), mpv gives up on the audio output,
+  /// switches to decoding the sound and never opens an output again: the picture stays on its
+  /// first frame with no sound (issue #131; mpv 0.39 and master alike). So if no output has
+  /// opened a few seconds after the title is ready, it opens again with Passthrough off.
+  Future<void> _checkPassthrough() async {
+    final n = _native;
+    if (_disposed || n == null || !_passthroughOn) return;
+    String ao, aid;
+    try {
+      ao = await n.getProperty('current-ao');
+      aid = await n.getProperty('aid');
+    } catch (_) {
+      return;
+    }
+    if (!passthroughStalled(currentAo: ao, aid: aid)) return;
+    debugPrint('passthrough: no audio output opened; playing this title with it off');
+    _passthroughFailed = true;
+    await applyMpvPrefs();
+    if (!_disposed) await _open(position);
+  }
+
   /// Applies the saved audio, video and advanced options to mpv.
   Future<void> applyMpvPrefs() async {
     final p = prefs;
@@ -1216,7 +1246,7 @@ class PlayerSession extends ChangeNotifier {
     // decoder). Android needs the AudioTrack output for it (_setAudioOutput). The Mac's and
     // iPhone's libmpv has no muxers, so Settings doesn't offer it there and a value saved
     // before is ignored (it also kept CoreAudio in exclusive mode).
-    final passthrough = p.passthrough && passthroughOffered;
+    final passthrough = _passthroughOn = (p.passthrough || Probe.has('passthrough')) && passthroughOffered && !_passthroughFailed;
     await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', passthrough ? 'yes' : 'no');
     if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
@@ -1718,3 +1748,6 @@ String mpvCodecLabel(String codec) => codec.replaceAll(RegExp(r'\s*\(*\(null\)\)
 /// hw-pixelformat ("p010", "nv12"), which is what's worth showing.
 String mpvPixelFormat(String pixelformat, String hwPixelformat) => hwPixelformat.isNotEmpty ? hwPixelformat : pixelformat;
 
+/// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
+@visibleForTesting
+bool passthroughStalled({required String currentAo, required String aid}) => currentAo.isEmpty && aid.isNotEmpty && aid != 'no';

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.52
+
+Passthrough no longer freezes a title when the sound can't go out as a bitstream (issue #131).
+
+- **With Passthrough on and an audio output that can't take Dolby or DTS as a bitstream** (a virtual device such as Voicemeeter, or Windows refusing exclusive mode), mpv gave up on the sound and the picture stayed on its first frame. Now, if no audio output has opened a few seconds after the title is ready, it opens again with Passthrough off for that title, so Liquiflux decodes the sound itself and plays. The setting stays on for the next title.
+- Version 1.1.52+130 (Samsung packages 1.1.5200, 1.1.5201, 1.1.5202).
+
 ## 1.1.30
 
 Collection pages fit a phone.
