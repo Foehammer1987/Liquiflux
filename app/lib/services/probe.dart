@@ -29,7 +29,7 @@ import 'gpu_memory.dart';
 /// starting "probe". A normal launch has none and behaves as usual. While a title plays, the
 /// player also logs mpv's frame counts every second ("probe video").
 ///
-/// * `surface`: Flutter draws on its own surface, as before 0.9.9, not in a TextureView
+/// * `surface`: Flutter draws on its own opaque surface, with no see-through window
 ///   (MainActivity reads this one; the video plane is hidden behind it then).
 /// * `blank`: a black screen and nothing else, for what the engine itself costs.
 /// * `noart`: no artwork.

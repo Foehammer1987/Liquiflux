@@ -9,8 +9,6 @@ import android.os.Bundle
 import android.os.Process
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.android.FlutterTextureView
-import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -45,9 +43,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private var textureView: FlutterTextureView? = null
-    private var started = false
-    private var reconnectPending = false
     private var updater: AppUpdater? = null
     private var displayModes: DisplayModes? = null
     private var pip: PictureInPicture? = null
@@ -72,12 +67,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** The probe's `surface`: Flutter on its own surface as before 0.9.9, to measure the TextureView. */
+    /** The probe's `surface`: Flutter on its own opaque surface (no plane), to compare against. */
     private val ownSurface get() = probe.split(',').contains("surface")
 
-    // With the plane (see seeThrough) Flutter draws into a transparent TextureView so the picture's SurfaceView
-    // (VideoPlane) can sit underneath it, as Plezy does. Elsewhere Flutter keeps its own surface.
-    override fun getRenderMode(): RenderMode = if (seeThrough && !ownSurface) RenderMode.texture else super.getRenderMode()
+    // With the plane (see seeThrough) Flutter keeps its own SurfaceView but transparent, which Flutter
+    // puts on top (setZOrderOnTop) so the picture's SurfaceView (VideoPlane) shows underneath. A
+    // TextureView did that too, but drew the whole UI through a texture: about 30 ms a frame on a Galaxy S25.
 
     override fun getTransparencyMode(): TransparencyMode = if (seeThrough && !ownSurface) TransparencyMode.transparent else super.getTransparencyMode()
 
@@ -88,39 +83,6 @@ class MainActivity : FlutterActivity() {
         // dark grey until the intro is over; then lib/ui/intro.dart asks for black back ("plain")
         // for video.
         window.setBackgroundDrawableResource(R.drawable.launch_background)
-    }
-
-    override fun onFlutterTextureViewCreated(flutterTextureView: FlutterTextureView) {
-        super.onFlutterTextureViewCreated(flutterTextureView)
-        textureView = flutterTextureView
-    }
-
-    override fun onStop() {
-        started = false
-        reconnectPending = textureView != null
-        super.onStop()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        started = true
-        reconnectSurface()
-    }
-
-    /**
-     * Some TVs keep a TextureView "available" through standby while dropping its surface, which
-     * leaves the app black on waking. Swapping Flutter's surface out and back in redraws it.
-     * The same fix Plezy needed for its TextureView on TVs.
-     */
-    private fun reconnectSurface() {
-        val view = textureView ?: return
-        view.post {
-            if (!started || !reconnectPending || view !== textureView || !view.isAttachedToWindow || !view.isAvailable) return@post
-            reconnectPending = false
-            Log.i("MainActivity", "reconnecting Flutter's surface after standby")
-            view.pause()
-            view.resume()
-        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
