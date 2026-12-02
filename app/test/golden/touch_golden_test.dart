@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../tv_harness.dart';
 import 'golden_harness.dart';
+import 'pause_scene.dart';
 
 /// An iPad (11-inch) upright and on its side.
 const _tablet = Size(834, 1194);
@@ -45,6 +46,20 @@ void main() {
       goldenScale(t, ratio: 2);
       await expectScreen(t, 'phone_wide_home');
     }, skip: skip);
+
+    testWidgets('pause screen', (t) async {
+      await touchApp(t);
+      goldenScale(t, ratio: 2);
+      await openPause(t, pauseItem(episode: true));
+      await expectScreen(t, 'phone_pause');
+    }, skip: skip);
+
+    testWidgets('pause screen on its side', (t) async {
+      await touchApp(t, size: const Size(874, 402), padding: const EdgeInsets.only(left: 62, right: 62, bottom: 21));
+      goldenScale(t, ratio: 2);
+      await openPause(t, pauseItem());
+      await expectScreen(t, 'phone_wide_pause');
+    }, skip: skip);
   });
 
   group('tablet', () {
@@ -67,6 +82,20 @@ void main() {
       await touchApp(t, size: _tabletWide, padding: _tabletInsets);
       goldenScale(t);
       await expectScreen(t, 'tablet_wide_home');
+    }, skip: skip);
+
+    testWidgets('pause screen', (t) async {
+      await touchApp(t, size: _tablet, padding: _tabletInsets);
+      goldenScale(t);
+      await openPause(t, pauseItem());
+      await expectScreen(t, 'tablet_pause');
+    }, skip: skip);
+
+    testWidgets('pause screen on its side', (t) async {
+      await touchApp(t, size: _tabletWide, padding: _tabletInsets);
+      goldenScale(t);
+      await openPause(t, pauseItem());
+      await expectScreen(t, 'tablet_wide_pause');
     }, skip: skip);
   });
 }

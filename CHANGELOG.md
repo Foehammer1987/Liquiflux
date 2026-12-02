@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.41
+
+The pause screen fits phones and tablets.
+
+- **Phones, sideways or upright:** the "You're watching" screen that shows after a few seconds paused no longer runs off the screen. The title's logo, synopsis and cast are sized for a phone: the logo stays small, the synopsis is cut to 2 lines sideways (4 upright), cast photos are smaller and stay on one row, showing as many as fit, and the text keeps clear of the notch and the gesture bar. "Paused" sits in the corner without covering the synopsis. Anything that still can't fit (a very large font setting) is shrunk instead of cut off.
+- **Phones and tablets:** "Tap to carry on" instead of "Click or press Space", and no "Press R for Riptide" line (there's no R key; Riptide is the people button in the player's controls).
+- TVs and computers look exactly as before.
+- For developers: golden screenshots of the pause screen on a phone (upright and sideways), a tablet (both ways), a TV and a desktop, in `test/golden/` (`pause_scene.dart`), so CI checks it on every change.
+- Version 1.1.41+118 (Samsung packages 1.1.4100, 1.1.4101, 1.1.4102).
+
 ## 1.1.30
 
 Collection pages fit a phone.

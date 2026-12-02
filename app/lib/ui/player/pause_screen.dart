@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'dart:ui' show ImageFilter;
 
 import 'package:console_core/console_core.dart';
@@ -49,6 +50,17 @@ class _PauseScreenState extends State<PauseScreen> {
     // Who's in this scene when the Riptide scanner has been over the title, else top billing.
     final scene = widget.riptide.inScene(s.position);
     final cast = (scene.isNotEmpty ? scene : widget.riptide.cast).take(6).toList();
+    // Phones get their own smaller sizes (the TV layout ran off a phone on its side); the
+    // safe insets keep text out of notches. A FittedBox shrinks anything that still won't fit.
+    final mq = MediaQuery.of(context);
+    final pad = mq.padding;
+    final phone = ConsoleDensity.compactOf(context);
+    final side = mq.size.width > mq.size.height;
+    final room = mq.size.width - pad.horizontal;
+    final width = phone ? (side ? min(480.0, room * 0.6) : room - 48) : 620.0;
+    final faceWidth = phone ? 64.0 : 88.0;
+    final faceGap = phone ? Space.space2 : Space.space4;
+    final faces = phone ? ((width + faceGap) / (faceWidth + faceGap)).floor().clamp(1, 6) : 6;
     final director = (it.directors.isNotEmpty ? it.directors : (show?.directors ?? const <PlexTag>[])).map((d) => d.tag).take(2).join(', ');
 
     return Stack(
@@ -77,99 +89,130 @@ class _PauseScreenState extends State<PauseScreen> {
           ),
         ),
         Positioned(
-          left: 72,
-          top: 0,
-          bottom: 0,
-          width: 620,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "YOU'RE WATCHING",
-                style: ConsoleText.caption.copyWith(color: accent, letterSpacing: 2.6, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: Space.space3),
-              if (logoUrl != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440, maxHeight: 150),
-                  child: ArtImage(logoUrl, fit: BoxFit.contain, alignment: Alignment.centerLeft, errorBuilder: (_, _, _) => _Title(title, tint)),
-                )
-              else
-                _Title(title, tint),
-              if (episode) ...[const SizedBox(height: Space.space3), Text(it.title, style: ConsoleText.titleLg.copyWith(fontSize: 24, color: Colors.white))],
-              const SizedBox(height: Space.space2),
-              Text(
-                facts.join('   ·   '),
-                style: ConsoleText.body.copyWith(color: tint, fontWeight: FontWeight.w600),
-              ),
-              if ((it.summary ?? '').isNotEmpty) ...[
-                const SizedBox(height: Space.space4),
-                Text(
-                  it.summary!,
-                  maxLines: 5,
-                  overflow: TextOverflow.ellipsis,
-                  style: ConsoleText.body.copyWith(fontSize: 16, height: 1.55, color: Colors.white.withValues(alpha: 0.88)),
-                ),
-              ],
-              if (cast.isNotEmpty) ...[
-                const SizedBox(height: Space.space6),
-                Text(
-                  scene.isNotEmpty ? 'IN THIS SCENE' : 'STARRING',
-                  style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.55), letterSpacing: 2, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: Space.space3),
-                Wrap(
-                  spacing: Space.space4,
-                  runSpacing: Space.space3,
-                  children: [for (final r in cast) _Face(name: r.tag, role: r.role, photo: _photo(r.thumb), tint: tint)],
-                ),
-                const SizedBox(height: Space.space3),
-                Text(
-                  isTv ? 'Press Down for Riptide: the whole cast and their other titles' : 'Press R for Riptide: the whole cast and their other titles',
-                  style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.55)),
-                ),
-              ],
-              if (director.isNotEmpty) ...[
-                const SizedBox(height: Space.space4),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: 'Directed by  ',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
-                      ),
-                      TextSpan(
-                        text: director,
-                        style: const TextStyle(color: Colors.white),
+          left: pad.left + (phone ? 24 : 72),
+          top: pad.top + (phone ? 16 : 0),
+          bottom: phone ? pad.bottom + (side ? 16 : 96) : 0,
+          width: width,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: width,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "YOU'RE WATCHING",
+                      style: ConsoleText.caption.copyWith(color: accent, letterSpacing: 2.6, fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: phone ? Space.space2 : Space.space3),
+                    if (logoUrl != null)
+                      ConstrainedBox(
+                        constraints: phone ? BoxConstraints(maxWidth: side ? 240 : width * 0.75, maxHeight: side ? 60 : 90) : const BoxConstraints(maxWidth: 440, maxHeight: 150),
+                        child: ArtImage(
+                          logoUrl,
+                          fit: BoxFit.contain,
+                          alignment: Alignment.centerLeft,
+                          errorBuilder: (_, _, _) => _Title(title, tint, size: phone ? 30 : 56),
+                        ),
+                      )
+                    else
+                      _Title(title, tint, size: phone ? 30 : 56),
+                    if (episode) ...[
+                      SizedBox(height: phone ? Space.space2 : Space.space3),
+                      Text(
+                        it.title,
+                        maxLines: phone ? 1 : null,
+                        overflow: phone ? TextOverflow.ellipsis : null,
+                        style: ConsoleText.titleLg.copyWith(fontSize: phone ? 17 : 24, color: Colors.white),
                       ),
                     ],
-                  ),
-                  style: ConsoleText.body,
+                    const SizedBox(height: Space.space2),
+                    Text(
+                      facts.join(phone ? '  ·  ' : '   ·   '),
+                      style: ConsoleText.body.copyWith(color: tint, fontWeight: FontWeight.w600, fontSize: phone ? 13 : null),
+                    ),
+                    if ((it.summary ?? '').isNotEmpty) ...[
+                      SizedBox(height: phone ? Space.space2 : Space.space4),
+                      Text(
+                        it.summary!,
+                        maxLines: phone ? (side ? 2 : 4) : 5,
+                        overflow: TextOverflow.ellipsis,
+                        style: ConsoleText.body.copyWith(fontSize: phone ? 14 : 16, height: phone ? 1.4 : 1.55, color: Colors.white.withValues(alpha: 0.88)),
+                      ),
+                    ],
+                    if (cast.isNotEmpty) ...[
+                      SizedBox(height: phone ? Space.space3 : Space.space6),
+                      Text(
+                        scene.isNotEmpty ? 'IN THIS SCENE' : 'STARRING',
+                        style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.55), letterSpacing: 2, fontWeight: FontWeight.w600),
+                      ),
+                      SizedBox(height: phone ? Space.space2 : Space.space3),
+                      Wrap(
+                        spacing: faceGap,
+                        runSpacing: Space.space3,
+                        children: [for (final r in cast.take(faces)) _Face(name: r.tag, role: r.role, photo: _photo(r.thumb), tint: tint, width: faceWidth)],
+                      ),
+                      // A phone or tablet has no R key: Riptide is the people button in the controls.
+                      if (!isTouch) ...[
+                        const SizedBox(height: Space.space3),
+                        Text(
+                          isTv ? 'Press Down for Riptide: the whole cast and their other titles' : 'Press R for Riptide: the whole cast and their other titles',
+                          style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.55)),
+                        ),
+                      ],
+                    ],
+                    if (director.isNotEmpty) ...[
+                      SizedBox(height: phone ? Space.space2 : Space.space4),
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Directed by  ',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.55)),
+                            ),
+                            TextSpan(
+                              text: director,
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ],
+                        ),
+                        style: ConsoleText.body.copyWith(fontSize: phone ? 13 : null),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ],
+              ),
+            ),
           ),
         ),
-        Positioned(right: 56, bottom: 56, child: _Paused(tint: tint)),
+        Positioned(
+          right: pad.right + (phone ? 20 : 56),
+          bottom: pad.bottom + (phone ? 16 : 56),
+          child: _Paused(tint: tint, small: phone),
+        ),
       ],
     );
   }
 }
 
 class _Title extends StatelessWidget {
-  const _Title(this.text, this.tint);
+  const _Title(this.text, this.tint, {required this.size});
   final String text;
   final Color tint;
+  final double size;
   @override
   Widget build(BuildContext context) => Text(
     text,
     maxLines: 2,
     style: ConsoleText.display.copyWith(
-      fontSize: 56,
+      fontSize: size,
       height: 1.05,
       fontWeight: FontWeight.w900,
-      letterSpacing: -1.2,
+      letterSpacing: -size / 46,
       color: Colors.white,
       shadows: [Shadow(color: tint.withValues(alpha: 0.5), blurRadius: 36)],
     ),
@@ -177,22 +220,26 @@ class _Title extends StatelessWidget {
 }
 
 class _Face extends StatelessWidget {
-  const _Face({required this.name, required this.role, required this.photo, required this.tint});
+  const _Face({required this.name, required this.role, required this.photo, required this.tint, required this.width});
   final String name;
   final String? role;
   final String? photo;
   final Color tint;
 
+  /// 88 on TVs, tablets and desktops (a 56 photo), 64 on phones (a 40 photo).
+  final double width;
+
   @override
   Widget build(BuildContext context) {
     final initials = name.trim().split(RegExp(r'\s+')).take(2).map((w) => w.isEmpty ? '' : w[0]).join();
+    final photoSize = width - 32;
     return SizedBox(
-      width: 88,
+      width: width,
       child: Column(
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: photoSize,
+            height: photoSize,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: playerShade(tint, 0.9),
@@ -236,8 +283,9 @@ class _Face extends StatelessWidget {
 
 /// "Paused", breathing gently in the title's colour.
 class _Paused extends StatefulWidget {
-  const _Paused({required this.tint});
+  const _Paused({required this.tint, this.small = false});
   final Color tint;
+  final bool small;
   @override
   State<_Paused> createState() => _PausedState();
 }
@@ -258,8 +306,8 @@ class _PausedState extends State<_Paused> with SingleTickerProviderStateMixin {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 44,
-          height: 44,
+          width: widget.small ? 36 : 44,
+          height: widget.small ? 36 : 44,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(color: widget.tint.withValues(alpha: 0.5 + 0.4 * _c.value), width: 2),
@@ -270,7 +318,7 @@ class _PausedState extends State<_Paused> with SingleTickerProviderStateMixin {
               ),
             ],
           ),
-          child: const Icon(LucideIcons.play, color: Colors.white, size: 20),
+          child: Icon(LucideIcons.play, color: Colors.white, size: widget.small ? 16 : 20),
         ),
         const SizedBox(width: Space.space3),
         Column(
@@ -278,7 +326,10 @@ class _PausedState extends State<_Paused> with SingleTickerProviderStateMixin {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text('Paused', style: ConsoleText.titleMd.copyWith(color: Colors.white)),
-            Text(isTv ? 'Press Select to carry on' : 'Click or press Space to carry on', style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.6))),
+            Text(
+              isTv ? 'Press Select to carry on' : (isTouch ? 'Tap to carry on' : 'Click or press Space to carry on'),
+              style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.6)),
+            ),
           ],
         ),
       ],

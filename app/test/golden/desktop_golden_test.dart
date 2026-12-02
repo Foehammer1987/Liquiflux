@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../tv_harness.dart';
 import 'golden_harness.dart';
+import 'pause_scene.dart';
 
 const _pages = <String, Dest>{
   'movies': LibraryDest('1'),
@@ -37,4 +38,10 @@ void main() {
       await expectScreen(t, 'desktop_${e.key}');
     }, skip: skip);
   }
+
+  testWidgets('pause screen', (t) async {
+    await open(t);
+    await openPause(t, pauseItem());
+    await expectScreen(t, 'desktop_pause');
+  }, skip: skip);
 }
