@@ -20,7 +20,11 @@ class PlayerDock extends ChangeNotifier {
   /// Desktops and Android phones and tablets: a TV has no pointer to browse with while a
   /// corner of the screen plays. (On a phone it's the player's picture-in-picture button: the
   /// system's own PiP, over other apps, is for leaving Liquiflux.)
-  static bool get enabled => isDesktop || (isTouch && Platform.isAndroid);
+  static bool get enabled => debugEnabled ?? (isDesktop || (isTouch && Platform.isAndroid));
+
+  /// Tests: the dock on or off whatever the platform.
+  @visibleForTesting
+  static bool? debugEnabled;
 
   final navigatorKey = GlobalKey<NavigatorState>(debugLabel: 'player dock');
   late final observer = _DockObserver(this);
@@ -198,7 +202,8 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
   /// Where the plane was last put: null is the whole window.
   Rect? _planeAt;
 
-  /// Puts the plane where the mini player is, after the frame has been laid out; the whole
+  /// Puts the plane where the mini player is, after the frame has been laid out (each build:
+  /// turning the phone rebuilds the host for the new size, so the plane follows); the whole
   /// window while the player is full or moving between the two (the app covers the rest).
   void _placePlane(bool inCorner) {
     if (!Platform.isAndroid) return;

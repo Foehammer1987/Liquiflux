@@ -122,12 +122,13 @@ void main() {
     expect(PlayerDockHost.miniSize(const Size(3840, 2160)).width, 480);
   });
 
-  test('on a phone, upright or on its side, the mini player fits inside the screen in every corner', () {
-    for (final phone in const [Size(360, 780), Size(412, 915), Size(915, 412), Size(780, 360)]) {
+  test('on a phone or tablet, upright or on its side, the mini player fits inside the screen in every corner', () {
+    for (final phone in const [Size(360, 780), Size(412, 915), Size(915, 412), Size(780, 360), Size(800, 1280), Size(1280, 800)]) {
       for (final c in const [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight]) {
         final r = PlayerDockHost.miniRect(phone, c);
         expect(Offset.zero & phone, isA<Rect>().having((s) => s.contains(r.topLeft) && s.contains(r.bottomRight - const Offset(1, 1)), 'contains $c on $phone', isTrue));
-        expect(r.width, greaterThanOrEqualTo(phone.shortestSide * 0.6));
+        // Most of a phone's width; on a tablet the same 300 points (it scales with the density).
+        expect(r.width, greaterThanOrEqualTo(phone.shortestSide < 600 ? phone.shortestSide * 0.6 : 300));
       }
     }
   });
