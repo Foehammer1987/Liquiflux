@@ -13,5 +13,7 @@ class ExoPlaneTest {
         assertTrue(ExoPlane.shouldRetry(0, ioNetwork, 0))
         assertTrue(ExoPlane.shouldRetry(60_000, decoderInit, 2))
         assertFalse(ExoPlane.shouldRetry(60_000, ioNetwork, 3))
+        assertTrue(ExoPlane.shouldRetry(0, 5002, 0)) // ERROR_CODE_AUDIO_TRACK_WRITE_FAILED at open
+        assertTrue(ExoPlane.shouldRetry(0, decoderInit, 1)) // the try after it, while the output settles
     }
 }
