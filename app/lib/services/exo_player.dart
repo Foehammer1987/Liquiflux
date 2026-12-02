@@ -123,10 +123,22 @@ class ExoPlayer extends mk.PlatformPlayer {
     if (e['unplayable'] case final String m) _error('$unplayable: $m');
     if (e['tracks'] case final List<Object?> l) {
       final groups = _groups = l.cast<Map<Object?, Object?>>();
-      _audio = [for (final g in groups) if (g['type'] == 1) g];
+      _audio = fileOrder([for (final g in groups) if (g['type'] == 1) g]);
       _text = [for (final g in groups) if (g['type'] == 3 && !_sidecars.containsValue(g['label'])) g];
       _emitTracks(groups);
     }
+  }
+
+  /// ExoPlayer lists track groups renderer by renderer, so with FFmpeg's decoder on, a TrueHD
+  /// track it takes comes after an AC3 track a phone's own decoder takes. Tracks here are
+  /// numbered in file order (Plex's), so they're sorted by the file's track id when every one is a
+  /// number (Matroska, MP4); otherwise they stay as listed.
+  @visibleForTesting
+  static List<Map<Object?, Object?>> fileOrder(List<Map<Object?, Object?>> groups) {
+    final ids = [for (final g in groups) int.tryParse('${g['id']}')];
+    if (ids.contains(null)) return groups;
+    final order = [for (var i = 0; i < groups.length; i++) i]..sort((a, b) => ids[a]!.compareTo(ids[b]!));
+    return [for (final i in order) groups[i]];
   }
 
   void _emitTracks(List<Map<Object?, Object?>> groups) {

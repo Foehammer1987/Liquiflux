@@ -333,13 +333,13 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         val list = tracks.groups.mapIndexed { i, g ->
             val f = g.getTrackFormat(0)
             mapOf(
-                "group" to i, "type" to g.type, "language" to f.language, "label" to f.label, "mime" to f.sampleMimeType,
+                "group" to i, "id" to f.id, "type" to g.type, "language" to f.language, "label" to f.label, "mime" to f.sampleMimeType,
                 "codecs" to f.codecs, "channels" to f.channelCount, "width" to f.width, "height" to f.height,
                 "supported" to g.isSupported, "selected" to g.isSelected,
             )
         }
         send(mapOf("tracks" to list))
-        Log.i(TAG, "tracks: " + list.joinToString { "${it["type"]}:${it["mime"]}${if (it["supported"] == true) "" else "(unsupported)"}${if (it["selected"] == true) "*" else ""}" })
+        Log.i(TAG, "tracks: " + list.joinToString { "${it["type"]}:${it["mime"]}#${it["id"]}${if (it["supported"] == true) "" else "(unsupported)"}${if (it["selected"] == true) "*" else ""}" })
         // No decoder takes the picture (Dolby Vision without a Dolby Vision decoder): Dart reopens the title.
         // A decoder that doesn't list the profile still counts: profile 7 opens the Shield's DV decoder that way.
         val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }

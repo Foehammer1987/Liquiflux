@@ -5,6 +5,16 @@ import 'package:console_app/ui/player/player_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('audio tracks are numbered in file order, though ExoPlayer lists them by renderer', () {
+    // A phone's own decoder takes the AC3 track, FFmpeg's the TrueHD one listed after it.
+    final ac3 = {'group': 1, 'id': '3', 'mime': 'audio/ac3'}, truehd = {'group': 2, 'id': '2', 'mime': 'audio/true-hd'};
+    expect(ExoPlayer.fileOrder([ac3, truehd]), [truehd, ac3]);
+    // Ids that aren't plain numbers (MPEG-TS "pid/stream"): left as listed.
+    final a = {'id': '1/256'}, b = {'id': '1/257'};
+    expect(ExoPlayer.fileOrder([b, a]), [b, a]);
+    expect(ExoPlayer.fileOrder([{'id': null}, ac3]).first['id'], isNull);
+  });
+
   test('a sidecar subtitle file is typed by its first line', () {
     expect(subtitleMime('WEBVTT\n\n00:00.000 --> 00:01.000\nHi'), 'text/vtt');
     expect(subtitleMime('﻿WEBVTT\n'), 'text/vtt');
