@@ -1223,7 +1223,7 @@ class PlayerSession extends ChangeNotifier {
     if (_disposed || n == null || !_passthroughOn) return;
     // Paused, waiting on the network or seeking, the output may just not be needed yet: look
     // again later rather than give up a working bitstream on a slow server or a far resume.
-    if (!player.state.playing || player.state.buffering || _pendingSeek != null || (_seekTimer?.isActive ?? false)) {
+    if (passthroughCheckWaits(playing: player.state.playing, buffering: player.state.buffering, seeking: _pendingSeek != null || (_seekTimer?.isActive ?? false))) {
       return _armPassthroughCheck();
     }
     String ao, aid;
@@ -1236,7 +1236,7 @@ class PlayerSession extends ChangeNotifier {
     if (!passthroughStalled(currentAo: ao, aid: aid)) return;
     debugPrint('passthrough: no audio output opened on "${prefs.audioDevice}"; decoded sound from now on');
     _noBitstream.add(prefs.audioDevice);
-    flash('Passthrough isn’t available on this output, playing decoded sound');
+    flash("Passthrough isn't available on this output, playing decoded sound");
     await applyMpvPrefs();
     if (!_disposed) await _open(position);
   }
@@ -1766,3 +1766,7 @@ String mpvPixelFormat(String pixelformat, String hwPixelformat) => hwPixelformat
 /// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
 @visibleForTesting
 bool passthroughStalled({required String currentAo, required String aid}) => currentAo.isEmpty && aid.isNotEmpty && aid != 'no';
+
+/// Paused, waiting on the network or seeking: too soon to tell whether the audio output failed.
+@visibleForTesting
+bool passthroughCheckWaits({required bool playing, required bool buffering, required bool seeking}) => !playing || buffering || seeking;

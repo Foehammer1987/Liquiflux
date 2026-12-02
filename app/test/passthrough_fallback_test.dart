@@ -13,4 +13,11 @@ void main() {
     expect(passthroughStalled(currentAo: '', aid: 'no'), isFalse);
     expect(passthroughStalled(currentAo: '', aid: ''), isFalse);
   });
+
+  test('the check waits while paused, buffering or seeking, and decides while playing', () {
+    expect(passthroughCheckWaits(playing: false, buffering: false, seeking: false), isTrue);
+    expect(passthroughCheckWaits(playing: true, buffering: true, seeking: false), isTrue);
+    expect(passthroughCheckWaits(playing: true, buffering: false, seeking: true), isTrue);
+    expect(passthroughCheckWaits(playing: true, buffering: false, seeking: false), isFalse);
+  });
 }
