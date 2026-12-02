@@ -4,7 +4,7 @@
 
 Home no longer redraws the screen every frame while it sits still.
 
-- Its pager fills in quarter-second steps instead of a per-frame animation, so an idle Home draws about 4 frames a second instead of 70-94, which keeps phones cooler. The spotlight looks and rotates the same.
+- The spotlight's pager fills in quarter-second steps instead of a per-frame animation, so an idle Home draws about 4 frames a second instead of 70-94, which keeps phones cooler. The spotlight looks and rotates the same.
 - A Seerr card waiting on a release ("Requested, searching") sweeps its bar only while it's on screen. Home builds every row, so one scrolled out of sight kept Home drawing at full rate.
 - Version 1.1.45+123 (Samsung packages 1.1.4500, 1.1.4501, 1.1.4502).
 

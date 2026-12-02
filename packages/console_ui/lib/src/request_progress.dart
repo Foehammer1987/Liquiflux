@@ -65,37 +65,44 @@ class _BarState extends State<_Bar> with SingleTickerProviderStateMixin {
   late final AnimationController _sweep = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
   /// Home builds every row, so a waiting card scrolled out of sight kept asking for a frame
-  /// every vsync (115 fps on an S25 with Home sitting still). It sweeps only while on screen.
+  /// every vsync (115 fps on an S25 with Home sitting still). It sweeps only while on screen,
+  /// checked after each frame: anything that moves the card (a scroll, rows above loading)
+  /// draws one, and while nothing draws nothing can have moved.
   bool _onScreen = false;
-  final _scrolls = <ScrollPosition>[];
-  Size _screen = Size.zero;
+  bool _watching = false;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    for (final p in _scrolls) {
-      p.removeListener(_look);
-    }
-    _scrolls.clear();
-    for (var s = Scrollable.maybeOf(context); s != null; s = Scrollable.maybeOf(s.context)) {
-      _scrolls.add(s.position..addListener(_look));
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
-  }
-
-  void _look() {
-    if (!mounted) return;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return;
-    final on = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & _screen);
-    if (on == _onScreen) return;
-    _onScreen = on;
-    _sync();
+  void initState() {
+    super.initState();
+    _watch();
   }
 
   @override
   void didUpdateWidget(_Bar old) {
     super.didUpdateWidget(old);
+    _sync();
+    _watch();
+  }
+
+  void _watch() {
+    if (_watching || !widget.waiting) return;
+    _watching = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _watching = false;
+      if (!mounted) return;
+      _look();
+      _watch();
+    });
+  }
+
+  void _look() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    // The real window, not MediaQuery: a TV lays out a 1440-wide canvas scaled to fit it.
+    final view = View.of(context);
+    final on = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & (view.physicalSize / view.devicePixelRatio));
+    if (on == _onScreen) return;
+    _onScreen = on;
     _sync();
   }
 
@@ -110,9 +117,6 @@ class _BarState extends State<_Bar> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
-    for (final p in _scrolls) {
-      p.removeListener(_look);
-    }
     _sweep.dispose();
     super.dispose();
   }
@@ -121,7 +125,6 @@ class _BarState extends State<_Bar> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final c = context.c;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    _screen = MediaQuery.sizeOf(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(Radii.radiusFull),
       child: SizedBox(
