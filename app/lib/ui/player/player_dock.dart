@@ -303,6 +303,9 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
       final corner = PlayerDockHost.miniRect(area, _dock.corner);
       final inCorner = mini || (!active && _restInCorner);
       final framed = active && inCorner;
+      // A texture picture (not on the plane) is drawn in the frame itself, over the app, so the
+      // hole changes nothing there; it matters only where the plane is behind the app.
+      final hole = framed && PlayerDockHost.planeBehind;
       final rect = !inCorner ? Offset.zero & area : (_drag == null ? corner : corner.shift(_drag!));
       if (active) _placePlane(inCorner);
       return Stack(
@@ -316,8 +319,11 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                   excluding: active && !mini,
                   // Android's picture is on a plane behind the app: the app leaves a hole where the
                   // mini player is, or its page covers the picture.
+                  // No hole: Clip.none, so the app isn't clipped (and anti-aliased) every frame
+                  // for nothing. The tree keeps its shape either way, so the app keeps its state.
                   child: ClipPath(
-                    clipper: active && inCorner && PlayerDockHost.planeBehind ? MiniHole(rect, 14) : null,
+                    clipper: hole ? MiniHole(rect, 14) : null,
+                    clipBehavior: hole ? Clip.antiAlias : Clip.none,
                     child: FocusScope(node: _appScope, child: widget.child),
                   ),
                 ),
