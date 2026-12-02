@@ -27,6 +27,7 @@ Picture in picture inside the app on Android phones and tablets.
 
 - **The player's picture-in-picture button now shrinks the video into a corner of Liquiflux** and it keeps playing while you use the rest of the app: Home, Search, other titles, Settings. Tap it to go back to the full player, drag it to another corner, close it to stop. This is the mini player the Windows app has. Going Home from the full player still floats it over other apps as before.
 - The video moves with it (Android's own player and mpv both draw on a surface behind the app, which now follows the corner window).
+- The app leaves a hole where the corner window is, so the picture behind shows (on the Galaxy S25 the page covered it). A swipe on the corner window moves it instead of seeking.
 - Version 1.1.49+127 (Samsung packages 1.1.4900, 1.1.4901, 1.1.4902).
 
 ## 1.1.48
