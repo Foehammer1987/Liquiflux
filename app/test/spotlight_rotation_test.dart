@@ -72,6 +72,17 @@ void main() {
     await t.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('a still spotlight asks for no frames between pager steps', (t) async {
+    await spotlight(t, trailersOn: false);
+    // Past the first title's fade-in; then only the 250 ms pager steps draw.
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(milliseconds: 1));
+    expect(t.binding.hasScheduledFrame, isFalse);
+    await t.pump(const Duration(seconds: 9));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Film 2'), findsOneWidget);
+  });
+
   testWidgets('with trailers off, the title holds while a button has focus', (t) async {
     await spotlight(t, trailersOn: false);
     await focusPlay(t);
