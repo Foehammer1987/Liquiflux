@@ -14,6 +14,12 @@ void main() {
     expect(passthroughStalled(currentAo: '', aid: ''), isFalse);
   });
 
+  test('a failed Passthrough is remembered per output and codec', () {
+    expect(bitstreamKey('auto', 'truehd'), bitstreamKey('auto', 'TrueHD'));
+    expect(bitstreamKey('auto', 'truehd'), isNot(bitstreamKey('auto', 'ac3')));
+    expect(bitstreamKey('auto', 'truehd'), isNot(bitstreamKey('wasapi/{speakers}', 'truehd')));
+  });
+
   test('the check waits while paused, buffering or seeking, and decides while playing', () {
     expect(passthroughCheckWaits(playing: false, buffering: false, seeking: false), isTrue);
     expect(passthroughCheckWaits(playing: true, buffering: true, seeking: false), isTrue);

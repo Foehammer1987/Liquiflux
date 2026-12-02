@@ -1202,10 +1202,11 @@ class PlayerSession extends ChangeNotifier {
   bool _passthroughOn = false;
   Timer? _passthroughCheck;
 
-  /// Audio Output settings ('auto' is the system's default) that wouldn't open with
-  /// Passthrough ([_checkPassthrough]): for the rest of this run of the app they get decoded
-  /// sound, so each title doesn't sit frozen for the check first. Choosing another output, or
-  /// starting the app again, tries Passthrough again.
+  /// Audio Output settings ('auto' is the system's default) and sound codecs that wouldn't open
+  /// with Passthrough ([_checkPassthrough], [bitstreamKey]): for the rest of this run of the app
+  /// that codec on that output gets decoded sound, so each title doesn't sit frozen for the check
+  /// first. Another codec (AC3 after TrueHD failed) still tries Passthrough, as do another output
+  /// and the next start of the app.
   static final _noBitstream = <String>{};
 
   void _armPassthroughCheck() {
@@ -1234,8 +1235,8 @@ class PlayerSession extends ChangeNotifier {
       return;
     }
     if (!passthroughStalled(currentAo: ao, aid: aid)) return;
-    debugPrint('passthrough: no audio output opened on "${prefs.audioDevice}"; decoded sound from now on');
-    _noBitstream.add(prefs.audioDevice);
+    debugPrint('passthrough: no audio output opened on "${prefs.audioDevice}" for ${audio?.codec}; decoded sound for that codec from now on');
+    _noBitstream.add(bitstreamKey(prefs.audioDevice, audio?.codec));
     flash("Passthrough isn't available on this output, playing decoded sound");
     await applyMpvPrefs();
     if (!_disposed) await _open(position);
@@ -1261,7 +1262,7 @@ class PlayerSession extends ChangeNotifier {
     // decoder). Android needs the AudioTrack output for it (_setAudioOutput). The Mac's and
     // iPhone's libmpv has no muxers, so Settings doesn't offer it there and a value saved
     // before is ignored (it also kept CoreAudio in exclusive mode).
-    final passthrough = _passthroughOn = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(p.audioDevice);
+    final passthrough = _passthroughOn = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(bitstreamKey(p.audioDevice, audio?.codec));
     await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', passthrough ? 'yes' : 'no');
     if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
@@ -1764,6 +1765,10 @@ String mpvCodecLabel(String codec) => codec.replaceAll(RegExp(r'\s*\(*\(null\)\)
 String mpvPixelFormat(String pixelformat, String hwPixelformat) => hwPixelformat.isNotEmpty ? hwPixelformat : pixelformat;
 
 /// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
+/// What [PlayerSession] remembers a failed Passthrough by: the output and the sound's codec.
+@visibleForTesting
+String bitstreamKey(String device, String? codec) => '$device|${codec?.toLowerCase() ?? ''}';
+
 @visibleForTesting
 bool passthroughStalled({required String currentAo, required String aid}) => currentAo.isEmpty && aid.isNotEmpty && aid != 'no';
 
