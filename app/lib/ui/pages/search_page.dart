@@ -141,6 +141,7 @@ class _SearchPageState extends State<SearchPage> {
           )
         : null;
 
-    return PageBody(children: [if (noPlexHits) ?request, library, if (!noPlexHits) ?request]);
+    // Frosted Glass: results read like Home rows over the backdrop, no boxes (as title pages).
+    return OpenPanels(child: PageBody(children: [if (noPlexHits) ?request, library, if (!noPlexHits) ?request]));
   }
 }
