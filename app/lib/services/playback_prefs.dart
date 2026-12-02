@@ -22,7 +22,7 @@ class PlaybackPrefs {
     this.hwdec = 'auto-safe',
     this.videoOutput = 'auto',
     this.player = 'exo',
-    this.dvReshapeSlow = false,
+    this.dvReshapeSlowHeight = 0,
     this.skipBack = 10,
     this.skipForward = 30,
     this.skipIntro = SkipMode.button,
@@ -99,9 +99,10 @@ class PlaybackPrefs {
 
   static const players = ['mpv', 'exo'];
 
-  /// This device was too slow to decode Dolby Vision profile 5 in software for gpu-next's
-  /// colours (found once, by PlayerSession): profile 5 plays the hardware way from then on.
-  final bool dvReshapeSlow;
+  /// The picture height (rows) at which this device was too slow to decode Dolby Vision profile 5
+  /// in software for gpu-next's colours (found by PlayerSession; 0 = never): profile 5 that tall
+  /// or taller plays the hardware way, smaller still gets the right colours.
+  final int dvReshapeSlowHeight;
 
   /// Seconds for the skip back / forward buttons and arrow keys.
   final int skipBack;
@@ -200,7 +201,7 @@ class PlaybackPrefs {
     String? hwdec,
     String? videoOutput,
     String? player,
-    bool? dvReshapeSlow,
+    int? dvReshapeSlowHeight,
     int? skipBack,
     int? skipForward,
     SkipMode? skipIntro,
@@ -239,7 +240,7 @@ class PlaybackPrefs {
     hwdec: hwdec ?? this.hwdec,
     videoOutput: videoOutput ?? this.videoOutput,
     player: player ?? this.player,
-    dvReshapeSlow: dvReshapeSlow ?? this.dvReshapeSlow,
+    dvReshapeSlowHeight: dvReshapeSlowHeight ?? this.dvReshapeSlowHeight,
     skipBack: skipBack ?? this.skipBack,
     skipForward: skipForward ?? this.skipForward,
     skipIntro: skipIntro ?? this.skipIntro,
@@ -285,7 +286,7 @@ class PlaybackPrefs {
     'hwdec': hwdec,
     'videoOutput': videoOutput,
     'player': player,
-    'dvReshapeSlow': dvReshapeSlow,
+    'dvReshapeSlowHeight': dvReshapeSlowHeight,
     'skipBack': skipBack,
     'skipForward': skipForward,
     'skipIntro': skipIntro.name,
@@ -341,7 +342,7 @@ class PlaybackPrefs {
       // 'external4kApp' (4K in Another App, removed in 0.9.49: it handed the Plex token to
       // whatever video app the TV picked) is ignored in old files and dropped on the next save.
       player: players.contains(j['player']) ? j['player'] as String : d.player,
-      dvReshapeSlow: v('dvReshapeSlow', d.dvReshapeSlow),
+      dvReshapeSlowHeight: n('dvReshapeSlowHeight', d.dvReshapeSlowHeight, 0, 100000),
       skipBack: n('skipBack', d.skipBack, 1, 600),
       skipForward: n('skipForward', d.skipForward, 1, 600),
       skipIntro: SkipMode.parse(j['skipIntro'], d.skipIntro),

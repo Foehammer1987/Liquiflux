@@ -46,8 +46,13 @@ void main() {
     expect(PlayerSession.tooSlowToReshape(dropped: 24, fps: 23.976), isTrue);
     expect(PlayerSession.tooSlowToReshape(dropped: 30, fps: 59.94), isFalse);
     expect(PlayerSession.tooSlowToReshape(dropped: 24), isTrue);
-    expect(const PlaybackPrefs().dvReshapeSlow, isFalse);
-    expect(PlaybackPrefs.fromJson(const PlaybackPrefs().copyWith(dvReshapeSlow: true).toJson()).dvReshapeSlow, isTrue);
+    expect(const PlaybackPrefs().dvReshapeSlowHeight, 0);
+    expect(PlaybackPrefs.fromJson(const PlaybackPrefs().copyWith(dvReshapeSlowHeight: 1606).toJson()).dvReshapeSlowHeight, 1606);
+    // Too slow at 1606 rows: a 4K title goes the hardware way, a 1080p one still gets the colours.
+    PlexStream dv5(int h) => PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 5, 'DOVIBLCompatID': 0, 'height': h});
+    expect(PlayerSession.reshapesDv(video: dv5(1606), dvDecoder: false, lowMemory: false, slowHeight: 1606), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv5(2160), dvDecoder: false, lowMemory: false, slowHeight: 1606), isFalse);
+    expect(PlayerSession.reshapesDv(video: dv5(1080), dvDecoder: false, lowMemory: false, slowHeight: 1606), isTrue);
   });
 
   test('Player is saved, and a value it does not know reads as the default, Android Player', () {

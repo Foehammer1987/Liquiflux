@@ -155,8 +155,9 @@ class PlayerSession extends ChangeNotifier {
   /// Whether [video] is profile 5 that this device can only show right through gpu-next:
   /// no Dolby Vision decoder, and not a low-memory TV (a 4K texture gets the app killed there,
   /// so it keeps the plane's wrong colours).
-  static bool reshapesDv({PlexStream? video, required bool dvDecoder, required bool lowMemory}) =>
-      (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory;
+  /// [slowHeight]: the height this device was too slow at ([PlaybackPrefs.dvReshapeSlowHeight]).
+  static bool reshapesDv({PlexStream? video, required bool dvDecoder, required bool lowMemory, int slowHeight = 0}) =>
+      (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory && (slowHeight == 0 || (video?.height ?? 0) < slowHeight);
 
   Timer? _reshapeCheck;
 
@@ -164,17 +165,17 @@ class PlayerSession extends ChangeNotifier {
   static String? _handOverNote;
 
   /// 25 s into a [_reshape] title: if the software decoder dropped a second's worth of frames
-  /// or more (the Galaxy S25 drops half of a 4K film's), this device plays profile 5 the
+  /// or more (the Galaxy S25 drops half of a 4K film's), this device plays profile 5 this tall the
   /// hardware way from now on (wrong colours, smooth), starting with this title, from here.
   Future<void> _checkReshape() async {
     final n = _native;
     if (n == null || _disposed) return;
     final dropped = int.tryParse(await n.getProperty('frame-drop-count')) ?? 0;
     if (_disposed || !tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate)) return;
-    debugPrint('player: software Dolby Vision too slow here ($dropped frames dropped), hardware from now on');
+    debugPrint('player: software Dolby Vision too slow here at ${_video?.height}p ($dropped frames dropped), hardware from now on at that size');
     // Saved now, not after the usual pause: the next session reads it as it starts.
     _saveTimer?.cancel();
-    onPrefs(prefs = prefs.copyWith(dvReshapeSlow: true));
+    onPrefs(prefs = prefs.copyWith(dvReshapeSlowHeight: _video?.height ?? 1));
     _dvReshape.remove(item.ratingKey);
     if (_resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
     _handOverNote = 'Too slow for Dolby Vision colours here: playing the faster way';
@@ -426,7 +427,7 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
-    if (Platform.isAndroid && !_reshape && !prefs.dvReshapeSlow && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv)) {
+    if (Platform.isAndroid && !_reshape && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv, slowHeight: prefs.dvReshapeSlowHeight)) {
       if (_disposed) return;
       _dvReshape.add(item.ratingKey);
       return onPlay(item);
@@ -799,8 +800,11 @@ class PlayerSession extends ChangeNotifier {
     // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
     if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) return _exoToMpv();
     final wasTranscoding = transcoding;
+    // A track this build has no decoder for (MPEG-2 on a phone without a hardware one: sound,
+    // no picture) is fatal even once playing: Plex converts it.
+    final noDecoder = e == 'Could not open codec.';
     Future<void>.delayed(const Duration(milliseconds: 1500), () {
-      if (_disposed || player.state.duration > Duration.zero || transcoding != wasTranscoding) return;
+      if (_disposed || (player.state.duration > Duration.zero && !noDecoder) || transcoding != wasTranscoding) return;
       if (!transcoding) {
         _directFailed = true;
         unawaited(_open(_resumeAt));
@@ -1371,7 +1375,8 @@ class PlayerSession extends ChangeNotifier {
     }
     // Probe `mpv=name~value/name~value`: mpv options for one measuring launch.
     for (final o in (Probe.value('mpv') ?? '').split('/').where((o) => o.contains('~'))) {
-      await _set(o.substring(0, o.indexOf('~')), o.substring(o.indexOf('~') + 1));
+      final name = o.substring(0, o.indexOf('~'));
+      if (mpvOptionAllowed(name)) await _set(name, o.substring(o.indexOf('~') + 1));
     }
   }
 
