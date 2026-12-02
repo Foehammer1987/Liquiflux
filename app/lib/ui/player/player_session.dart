@@ -374,6 +374,16 @@ class PlayerSession extends ChangeNotifier {
     if (_disposed) return;
     _anime = prefs.animeAudio.isNotEmpty && isAnime(isEpisode ? await show : item, library: item.librarySectionTitle);
     if (_disposed) return;
+    // Dolby Vision with no HDR10/SDR picture under it (profile 5) and no Dolby Vision decoder
+    // here (Galaxy S25): Android's player gives sound over black and mpv's direct output wrong
+    // colours, so Plex converts it (it tone-maps it).
+    final dvOnly = Platform.isAndroid && (_video?.dolbyVisionOnly ?? false) && !await ExoPlayer.dolbyVisionDecoder;
+    if (_disposed) return;
+    if (exo && dvOnly) {
+      _exoFailed.add(item.ratingKey);
+      return onPlay(item);
+    }
+    _dvNeedsServer = dvOnly && direct;
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
@@ -646,16 +656,19 @@ class PlayerSession extends ChangeNotifier {
 
   /// With [direct] output, what the player can't show itself goes through Plex: a
   /// picture-based subtitle (burned in) or a video codec the hardware decoder doesn't take.
-  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
+  bool get needsServer => _dvNeedsServer || directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
 
   PlexStream? get _video => streams.where((s) => s.isVideo).firstOrNull;
+
+  /// The picture itself has to go through Plex (see [start]).
+  bool _dvNeedsServer = false;
 
   /// Only the sound has to go through Plex (this platform's player has no decoder for it, see
   /// [PlayerDecoders]): Plex converts the sound and sends the picture as it is (see [_open]).
   bool get soundNeedsServer => !PlayerDecoders.current.playsAudio(audio?.codec);
 
   /// The sound goes through Plex but nothing about the picture does.
-  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS);
+  bool get _pictureAsIs => !_dvNeedsServer && soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS);
 
   /// Whether a track [decoders] can't decode sends the title through Plex. On a Mac, iPhone
   /// or iPad, and on Windows and Android, a film with Dolby TrueHD sound played silently
@@ -901,6 +914,11 @@ class PlayerSession extends ChangeNotifier {
         return;
       }
     }
+    final picked = audio, android = player.platform;
+    if (picked != null && android is ExoPlayer) {
+      audio = exoAudio(streams, _inFile(audioStreams), picked, android.audioSupported);
+      if (audio != picked) debugPrint('player audio: Android player has no decoder for ${picked.codec}, starting with ${audio?.codec} ${audio?.channels}ch');
+    }
     final a = audio;
     if (a != null) {
       final k = _inFile(audioStreams).indexWhere((s) => s.id == a.id);
@@ -949,6 +967,15 @@ class PlayerSession extends ChangeNotifier {
     final sound = playableAudio(streams, picked.audio, _playsAudio);
     if (sound?.id != picked.audio?.id) debugPrint('player audio: ${picked.audio?.codec} isn\'t decoded here, starting with ${sound?.codec} ${sound?.channels}ch');
     return (audio: sound, subtitle: picked.subtitle);
+  }
+
+  /// Android's player's sound: [picked], or when nothing here takes it ([supported]: each of
+  /// [inFile]'s tracks, in file order, as ExoPlayer reports it, decoder or Passthrough) a
+  /// same-language track it plays, by [playableAudio]'s rule, before falling back to mpv.
+  @visibleForTesting
+  static PlexStream exoAudio(List<PlexStream> streams, List<PlexStream> inFile, PlexStream picked, List<bool> supported) {
+    final plays = {for (var i = 0; i < inFile.length && i < supported.length; i++) if (supported[i]) inFile[i].codec};
+    return playableAudio(streams, picked, plays.contains) ?? picked;
   }
 
   /// Whether this platform's player plays [codec] without Plex converting it.

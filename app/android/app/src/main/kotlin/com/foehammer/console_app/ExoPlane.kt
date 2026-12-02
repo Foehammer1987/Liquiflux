@@ -3,6 +3,7 @@ package com.foehammer.console_app
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
+import android.media.MediaCodecList
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -55,6 +56,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
     private var pendingLabel: String? = null
     private var videoDecoder = ""
     private var audioDecoder = ""
+    private var videoRefused = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -71,6 +73,10 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
             style = call.arguments as Map<*, *>
             applyStyle()
             return result.success(null)
+        }
+        // Some phones (Galaxy S25) have none, so a profile 5 title would be sound over black.
+        if (call.method == "dolbyVisionDecoder") {
+            return result.success(MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { !it.isEncoder && it.supportedTypes.any { t -> t.equals("video/dolby-vision", true) } })
         }
         if (call.method != "open" && id != owner) return result.success(null)
         val p = player
@@ -154,6 +160,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         pendingLabel = null
         videoDecoder = ""
         audioDecoder = ""
+        videoRefused = false
     }
 
     /** [group] is an index into the player's track groups; -1 turns that kind of track off. */
@@ -235,6 +242,12 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         }
         send(mapOf("tracks" to list))
         Log.i(TAG, "tracks: " + list.joinToString { "${it["type"]}:${it["mime"]}${if (it["supported"] == true) "" else "(unsupported)"}${if (it["selected"] == true) "*" else ""}" })
+        // No decoder takes the picture (Dolby Vision without a Dolby Vision decoder): Dart reopens the title.
+        val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+        if (!videoRefused && video.isNotEmpty() && video.none { it.isSupported }) {
+            videoRefused = true
+            send(mapOf("unplayable" to "no decoder for ${video[0].getTrackFormat(0).sampleMimeType}"))
+        }
         val want = pendingLabel ?: return
         val i = tracks.groups.indexOfFirst { it.type == C.TRACK_TYPE_TEXT && it.getTrackFormat(0).label == want }
         if (i >= 0) {

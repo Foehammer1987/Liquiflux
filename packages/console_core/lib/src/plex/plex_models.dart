@@ -61,6 +61,8 @@ class PlexStream {
     this.frameRate,
     this.width,
     this.height,
+    this.doviProfile,
+    this.doviCompat,
   });
   factory PlexStream.fromJson(Map<String, dynamic> j) => PlexStream(
     streamType: _int(j['streamType']) ?? 0,
@@ -81,6 +83,8 @@ class PlexStream {
     frameRate: _fps(j['frameRate']),
     width: _pos(j['width']),
     height: _pos(j['height']),
+    doviProfile: _int(j['DOVIProfile']),
+    doviCompat: _int(j['DOVIBLCompatID']),
   );
 
   /// 1 video, 2 audio, 3 subtitle.
@@ -118,6 +122,15 @@ class PlexStream {
   /// A video track's picture size in pixels.
   final int? width;
   final int? height;
+
+  /// Dolby Vision profile (5, 7, 8…) and its base layer's compatibility (Plex's `DOVIBLCompatID`:
+  /// 0 none, 1 HDR10, 2 SDR, 4 HLG, 6 Blu-ray HDR10); null when the video isn't Dolby Vision.
+  final int? doviProfile;
+  final int? doviCompat;
+
+  /// Dolby Vision with no HDR10/SDR picture under it (profile 5): without a Dolby Vision
+  /// decoder its colours come out wrong, or not at all.
+  bool get dolbyVisionOnly => doviProfile == 5 || (doviProfile != null && doviCompat == 0);
 
   bool get isVideo => streamType == 1;
   bool get isAudio => streamType == 2;
