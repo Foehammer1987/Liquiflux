@@ -51,6 +51,10 @@ import 'gpu_memory.dart';
 /// * `full`: on Windows, `play` puts the window full screen first.
 /// * `at=T`: the title `play` starts plays from T seconds in.
 /// * `mpv=NAME~VALUE/NAME~VALUE`: mpv options set after the saved ones, for this launch.
+/// * `nodv`: Android: act as if there were no Dolby Vision decoder (profile 5 takes the no-decoder path).
+/// * `reshape`: Android: profile 5 with no decoder gets gpu-next's colours even on a low-memory TV or at a
+///   size this device was too slow at. `nofallback`: no speed check (it stays on the colours).
+/// * `resetdv`: forget the Dolby Vision size this device was too slow at.
 /// * `quit=T`: on Windows, the app closes T seconds after launch.
 /// * `mini=T`: on a desktop, T seconds after `play` starts the title, the player goes to the
 ///   mini player, the app behind it scrolls down and back, the mini player moves to the

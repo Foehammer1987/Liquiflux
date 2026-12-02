@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 
 import '../app_info.dart';
+import 'probe.dart';
 
 /// Android's own player (Media3 ExoPlayer, ExoPlane.kt) behind media_kit's [mk.Player] API,
 /// the way [AvPlayPlayer] is on a Samsung TV. Chosen with Settings > Video > Player (or the
@@ -31,7 +32,10 @@ class ExoPlayer extends mk.PlatformPlayer {
 
   /// Whether this device has a Dolby Vision decoder (a Galaxy S25 has none) and a screen that
   /// shows Dolby Vision. Asked per title: the TV or receiver on the HDMI can change.
-  static Future<bool> get dolbyVision => _channel.invokeMethod<bool>('dolbyVision').then((v) => v ?? true, onError: (Object _) => true);
+  /// The probe's `nodv` answers no, to try the no-decoder path on a device that has one.
+  static Future<bool> get dolbyVision => Probe.has('nodv')
+      ? Future.value(false)
+      : _channel.invokeMethod<bool>('dolbyVision').then((v) => v ?? true, onError: (Object _) => true);
 
   /// Whether ExoPlayer plays each audio track here, in file order (decoder or Passthrough).
   List<bool> get audioSupported => [for (final a in _audio) a['supported'] == true];

@@ -386,6 +386,8 @@ class PlayerSession extends ChangeNotifier {
   Future<void> start() async {
     // Taken before the first await: the session handing over disposes after this starts.
     final carried = _exoStoppedAt.remove(item.ratingKey);
+    // Probe `resetdv`: forget the height this device was too slow at.
+    if (Probe.has('resetdv') && prefs.dvReshapeSlowHeight != 0) onPrefs(prefs = prefs.copyWith(dvReshapeSlowHeight: 0));
     final note = _handOverNote;
     _handOverNote = null;
     sleep.addListener(_sleepChanged);
@@ -416,7 +418,7 @@ class PlayerSession extends ChangeNotifier {
           if (d > Duration.zero && !ready) {
             ready = true;
             if (note != null) flash(note);
-            if (_reshape) _reshapeCheck = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_checkReshape()));
+            if (_reshape && !Probe.has('nofallback')) _reshapeCheck = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_checkReshape()));
             _scrobbleState(player.state.playing);
             notifyListeners();
           }
@@ -444,7 +446,7 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
-    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv, slowHeight: prefs.dvReshapeSlowHeight)) {
+    if (Platform.isAndroid && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: await ExoPlayer.dolbyVision, lowMemory: isLowMemoryTv && !Probe.has('reshape'), slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
       if (_disposed) return;
       _dvReshape.add(item.ratingKey);
       return onPlay(item);
