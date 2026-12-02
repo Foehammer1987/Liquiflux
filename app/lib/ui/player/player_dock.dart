@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 
 import '../../platform.dart';
+import 'video_plane.dart';
 
 /// Where the player lives on a desktop: on its own layer over the whole app, so it can shrink
 /// into a corner (the mini player) and keep playing while the library is browsed behind it.
@@ -15,8 +17,10 @@ class PlayerDock extends ChangeNotifier {
   PlayerDock._();
   static final instance = PlayerDock._();
 
-  /// Desktops only: a TV has no pointer to browse with while a corner of the screen plays.
-  static bool get enabled => isDesktop;
+  /// Desktops and Android phones and tablets: a TV has no pointer to browse with while a
+  /// corner of the screen plays. (On a phone it's the player's picture-in-picture button: the
+  /// system's own PiP, over other apps, is for leaving Liquiflux.)
+  static bool get enabled => isDesktop || (isTouch && Platform.isAndroid);
 
   final navigatorKey = GlobalKey<NavigatorState>(debugLabel: 'player dock');
   late final observer = _DockObserver(this);
@@ -188,6 +192,31 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
   /// The player closed from its corner: the frame stays there while it fades out.
   bool _restInCorner = false;
 
+  /// The player's frame, for the video plane (Android: the picture is a view under the app).
+  final _frame = GlobalKey(debugLabel: 'player frame');
+
+  /// Where the plane was last put: null is the whole window.
+  Rect? _planeAt;
+
+  /// Puts the plane where the mini player is, after the frame has been laid out; the whole
+  /// window while the player is full or moving between the two (the app covers the rest).
+  void _placePlane(bool inCorner) {
+    if (!Platform.isAndroid) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _frame.currentContext?.findRenderObject() as RenderBox?;
+      Rect? at;
+      if (inCorner && !_moving && box != null && box.hasSize) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final r = box.localToGlobal(Offset.zero) & box.size;
+        at = Rect.fromLTWH(r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr);
+      }
+      if (at == _planeAt) return;
+      _planeAt = at;
+      unawaited(VideoPlane.rect(at));
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -249,6 +278,7 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
       final corner = PlayerDockHost.miniRect(area, _dock.corner);
       final inCorner = mini || (!active && _restInCorner);
       final rect = !inCorner ? Offset.zero & area : (_drag == null ? corner : corner.shift(_drag!));
+      if (active) _placePlane(inCorner);
       return Stack(
         children: [
           Positioned.fill(
@@ -295,6 +325,7 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                         }
                       : null,
                   child: AnimatedContainer(
+                    key: _frame,
                     duration: const Duration(milliseconds: 320),
                     curve: Curves.easeOutCubic,
                     clipBehavior: Clip.antiAlias,

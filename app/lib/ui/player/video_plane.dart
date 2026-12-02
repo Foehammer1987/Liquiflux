@@ -23,6 +23,15 @@ class VideoPlane {
   /// The picture's width over its height; 0 fills the screen.
   static Future<void> aspect(double value) => _call('aspect', {'aspect': value});
 
+  /// Moves the plane into [pixels] (the mini player's frame, in physical pixels from the top
+  /// left of the window), or back over the whole window with null. Nothing while it isn't shown.
+  static Future<void> rect(Rect? pixels) => _call('rect', {
+    'left': pixels?.left.round() ?? 0,
+    'top': pixels?.top.round() ?? 0,
+    'width': pixels?.width.round() ?? 0,
+    'height': pixels?.height.round() ?? 0,
+  });
+
   static Future<void> hide(void Function(int wid, int width, int height) onSurface) async {
     if (_owner != onSurface) return;
     await _call('hide');

@@ -154,7 +154,7 @@ class ConsoleApp extends StatelessWidget {
           // On a desktop the player has a layer of its own over the app, to shrink into a
           // corner of (see [PlayerDock]).
           // On a phone the design system lays out compactly (see [TouchDensity]).
-          final page = FocusTraversalGroup(policy: TvTraversalPolicy(), child: isTv ? TvCanvas(child: child!) : (PlayerDock.enabled ? PlayerDockHost(child: child!) : TouchDensity(child: child!)));
+          final page = FocusTraversalGroup(policy: TvTraversalPolicy(), child: isTv ? TvCanvas(child: child!) : (PlayerDock.enabled ? (isTouch ? TouchDensity(child: PlayerDockHost(child: child!)) : PlayerDockHost(child: child!)) : TouchDensity(child: child!)));
           return IntroGate(enabled: _intro, child: Platform.isAndroid ? BackKeyGuard(child: page) : page);
         },
         home: const Shell(),

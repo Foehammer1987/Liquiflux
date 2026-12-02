@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.49
+ in picture inside the app on Android phones and tablets.
+
+- **The player's picture-in-picture button now shrinks the video into a corner of Liquiflux** and it keeps playing while you use the rest of the app: Home, Search, other titles, Settings. Tap it to go back to the full player, drag it to another corner, close it to stop. This is the mini player the Windows app has. Going Home from the full player still floats it over other apps as before.
+- The video moves with it (Android's own player and mpv both draw on a surface behind the app, which now follows the corner window).
+- Version 1.1.49+127 (Samsung packages 1.1.4900, 1.1.4901, 1.1.4902).
+
 ## 1.1.48
 
 Dolby Vision profile 5 with the right colours on phones without a Dolby Vision decoder.
