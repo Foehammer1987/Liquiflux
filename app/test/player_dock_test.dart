@@ -1,4 +1,5 @@
 import 'package:console_app/ui/player/player_dock.dart';
+import 'package:console_app/ui/player/player_gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,6 +89,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(dock.corner, Alignment.topLeft);
     expect(tester.getRect(find.byKey(const ValueKey('player'))), PlayerDockHost.miniRect(area, Alignment.topLeft));
+    dock.close();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a phone\'s mini player: a drag from the middle of the picture moves it, the finger leading', (tester) async {
+    await pumpApp(tester);
+    var expanded = 0;
+    // As on a phone: touch gestures (off in the corner) over the picture's own taps.
+    dock.open(
+      (_) => PlayerGestures(
+        enabled: false,
+        position: () => Duration.zero,
+        duration: () => const Duration(hours: 1),
+        volume: () => 50,
+        onVolume: (_) {},
+        onSeek: (_) => fail('no seeking in the corner'),
+        fill: false,
+        onFill: (_) {},
+        child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => expanded++, onDoubleTap: () {}, child: player()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    dock.minimize();
+    await tester.pumpAndSettle();
+    final start = tester.getRect(find.byKey(const ValueKey('player')));
+    final g = await tester.startGesture(start.center);
+    for (var i = 0; i < 10; i++) {
+      await g.moveBy(const Offset(-100, -50));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    // Mid-drag the frame is under the finger, not still in its corner.
+    expect(tester.getRect(find.byKey(const ValueKey('player'))).center.dx, lessThan(start.center.dx - 600));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(dock.corner, Alignment.topLeft);
+    expect(tester.getRect(find.byKey(const ValueKey('player'))), PlayerDockHost.miniRect(area, Alignment.topLeft));
+    await tester.tap(find.byKey(const ValueKey('player')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(expanded, 1, reason: 'a tap still goes to the picture');
     dock.close();
     await tester.pumpAndSettle();
   });
