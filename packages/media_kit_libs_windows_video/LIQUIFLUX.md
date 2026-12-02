@@ -13,6 +13,9 @@ in where libmpv comes from:
   sources pinned to that date and five FFmpeg flags added (`--enable-decoder=truehd,mlp`,
   `--enable-parser=mlp`, `--enable-demuxer=mlp`, `--enable-muxer=spdif`). Still LGPL, no GPL or
   nonfree parts. See LIQUIFLUX.md in that repository.
+- From `20241021-liquiflux2` (1.1.47) mpv itself is newer: master of 2026-11-29 (6a98198) with libplacebo
+  7.387.0, built without Vulkan. Its render API, which media_kit draws through, uses the gpu-next renderer,
+  so Dolby Vision profile 5 gets its colours. The rest of the libraries are still held at 2024-10-21.
 - The release is looked up on `LIQUIFLUX_LIBMPV_WINDOWS_URL` if set, else on the Forgejo server
   the build runs on (`FORGEJO_URL`, or `GITHUB_SERVER_URL` inside Forgejo Actions), else on the
   GitHub copy of the fork. That copy doesn't exist until the app is promoted to GitHub: push the

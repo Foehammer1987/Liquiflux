@@ -67,7 +67,8 @@ endfunction()
 
 # libmpv archive containing the pre-built shared libraries & headers.
 # Liquiflux: our own build (forgeadmin/libmpv-win32-video-cmake, branch liquiflux), media_kit's
-# 2024-10-21 recipe with FFmpeg's TrueHD/MLP decoders and spdif muxer added (see LIQUIFLUX.md).
+# 2024-10-21 recipe with FFmpeg's TrueHD/MLP decoders and spdif muxer added, and (liquiflux2) mpv of
+# 2026-11-29 with libplacebo 7.387, whose render API draws with gpu-next (see LIQUIFLUX.md).
 set(LIBMPV_TAG "20241021-liquiflux2-rc3")
 set(LIBMPV "mpv-dev-x86_64-20261202-git-6a98198.7z")
 set(LIBMPV_SHA256 "ba1bd63ed191d67052d85b2881e183de8dd16f0120e1f65c57dbe547a9c04298")
