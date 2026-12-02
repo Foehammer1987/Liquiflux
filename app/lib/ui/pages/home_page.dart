@@ -24,9 +24,8 @@ import '../player/player_dock.dart';
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
-  /// Where Home's picks (spotlights, Top 10, moods) get their dice. Screenshot tests swap in
+  /// Where Home's picks (spotlights, Top 10, moods), the Moods page and Shuffle get their dice. Screenshot tests swap in
   /// a seeded one so the same titles come up every run.
-  @visibleForTesting
   static Random Function() random = Random.new;
 
   @override
