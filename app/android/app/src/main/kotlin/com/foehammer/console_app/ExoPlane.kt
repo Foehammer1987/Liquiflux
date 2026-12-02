@@ -45,6 +45,10 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
     companion object {
         const val CHANNEL = "liquiflux/exo"
         private const val TAG = "ExoPlane"
+
+        /** Prepare again (3 times) only once the title has played, or on a network/IO error
+         *  (Media3's 2xxx codes); a decoder or format error at open goes to mpv at once. */
+        fun shouldRetry(position: Long, errorCode: Int, retries: Int) = retries < 3 && (position > 0 || errorCode in 2000..2999)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -242,7 +246,7 @@ class ExoPlane(private val activity: Activity, private val channel: MethodChanne
         val p = player
         // Mid-title (Wi-Fi drop, server restart): ExoPlayer stops in IDLE, so prepare again where
         // it stopped, 3 times (1, 2, 4 s), before Dart reopens the title in mpv.
-        if (p != null && p.duration > 0 && retries < 3) {
+        if (p != null && shouldRetry(p.currentPosition, error.errorCode, retries)) {
             val wait = 1000L shl retries++
             Log.i(TAG, "retry $retries in $wait ms")
             handler.postDelayed({ if (player === p) p.prepare() }, wait)

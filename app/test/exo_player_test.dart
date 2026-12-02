@@ -1,5 +1,7 @@
+import 'package:console_core/console_core.dart';
 import 'package:console_app/services/exo_player.dart';
 import 'package:console_app/services/playback_prefs.dart';
+import 'package:console_app/ui/player/player_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -16,6 +18,18 @@ void main() {
     expect(exoPictureLabel({'mime': 'video/hevc', 'color': pq}), 'HDR10 / PQ · 10-bit');
     expect(exoPictureLabel({'mime': 'video/avc', 'color': 'ColorInfo(Unset color space, Limited range, Unset color transfer, false, 8bit Luma, 8bit Chroma)'}), 'SDR · 8-bit');
     expect(exoPictureLabel(const {}), 'SDR');
+  });
+
+  test('mpv plays DV5 where there is no Dolby Vision decoder, and styled ASS subtitles', () {
+    final dv5 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 5, 'DOVIBLCompatID': 0});
+    final dv8 = PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', 'DOVIProfile': 8, 'DOVIBLCompatID': 1});
+    PlexStream sub(String codec) => PlexStream.fromJson({'streamType': 3, 'codec': codec});
+    expect(PlayerSession.exoUnfit(video: dv5, dvDecoder: false), isTrue);
+    expect(PlayerSession.exoUnfit(video: dv5, dvDecoder: true), isFalse);
+    expect(PlayerSession.exoUnfit(video: dv8, dvDecoder: false), isFalse);
+    expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('ass'), dvDecoder: true), isTrue);
+    expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('ssa'), dvDecoder: true), isTrue);
+    expect(PlayerSession.exoUnfit(video: dv8, subtitle: sub('srt'), dvDecoder: true), isFalse);
   });
 
   test('Player is saved, and a value it does not know reads as the default, Android Player', () {

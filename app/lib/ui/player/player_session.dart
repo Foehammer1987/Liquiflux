@@ -380,19 +380,15 @@ class PlayerSession extends ChangeNotifier {
     if (_disposed) return;
     _anime = prefs.animeAudio.isNotEmpty && isAnime(isEpisode ? await show : item, library: item.librarySectionTitle);
     if (_disposed) return;
-    // Dolby Vision with no HDR10/SDR picture under it (profile 5) and no Dolby Vision decoder
-    // here (Galaxy S25): Android's player gives sound over black and mpv's direct output wrong
-    // colours, so Plex converts it (it tone-maps it).
-    final dvOnly = Platform.isAndroid && (_video?.dolbyVisionOnly ?? false) && !await ExoPlayer.dolbyVision;
-    if (_disposed) return;
-    if (exo && dvOnly) {
-      _exoFailed.add(item.ratingKey);
-      return onPlay(item);
-    }
-    _dvNeedsServer = dvOnly && direct;
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
+    if (exo && exoUnfit(video: _video, subtitle: subtitle, dvDecoder: await ExoPlayer.dolbyVision)) {
+      if (_disposed) return;
+      _exoFailed.add(item.ratingKey);
+      return onPlay(item);
+    }
+    if (_disposed) return;
     // An old save could hold 0 from muting; never start a title silent.
     final volume = prefs.volume.clamp(0, prefs.volumeBoost ? 200 : 100).toDouble();
     // A title the probe starts by itself plays silent.
@@ -664,19 +660,23 @@ class PlayerSession extends ChangeNotifier {
 
   /// With [direct] output, what the player can't show itself goes through Plex: a
   /// picture-based subtitle (burned in) or a video codec the hardware decoder doesn't take.
-  bool get needsServer => _dvNeedsServer || directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
+  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
 
   PlexStream? get _video => streams.where((s) => s.isVideo).firstOrNull;
 
-  /// The picture itself has to go through Plex (see [start]).
-  bool _dvNeedsServer = false;
+  /// Titles Android's player can't show right, so mpv plays them: Dolby Vision with no
+  /// HDR10/SDR picture under it (profile 5) and no DV decoder here (Galaxy S25: sound over
+  /// black, and Plex refuses to convert it, so mpv's wrong colours beat an error), and styled
+  /// ASS/SSA subtitles (anime Signs & Songs), which only mpv's libass places and styles.
+  static bool exoUnfit({PlexStream? video, PlexStream? subtitle, required bool dvDecoder}) =>
+      ((video?.dolbyVisionOnly ?? false) && !dvDecoder) || subtitle?.codec == 'ass' || subtitle?.codec == 'ssa';
 
   /// Only the sound has to go through Plex (this platform's player has no decoder for it, see
   /// [PlayerDecoders]): Plex converts the sound and sends the picture as it is (see [_open]).
   bool get soundNeedsServer => !PlayerDecoders.current.playsAudio(audio?.codec);
 
   /// The sound goes through Plex but nothing about the picture does.
-  bool get _pictureAsIs => !_dvNeedsServer && soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS);
+  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS);
 
   /// Whether a track [decoders] can't decode sends the title through Plex. On a Mac, iPhone
   /// or iPad, and on Windows and Android, a film with Dolby TrueHD sound played silently
