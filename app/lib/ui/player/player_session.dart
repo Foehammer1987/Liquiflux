@@ -668,6 +668,9 @@ class PlayerSession extends ChangeNotifier {
     if (!direct) return false;
     if ((subtitle?.isImageSubtitle ?? false) && !drawsImages) return true;
     if (samsung && samsungUnplayableAudio.contains(audio?.codec?.toLowerCase())) return true;
+    // Samsung TVs have no Dolby Vision. Profiles 7 and 8 play as their HDR10 base layer;
+    // 5 has none, so Plex redraws it.
+    if (samsung && video?.doviProfile == 5) return true;
     final codec = video?.codec?.toLowerCase();
     if (codec == null || hardwareCodecs.contains(codec) || (samsung && samsungExtraCodecs.contains(codec))) return false;
     if (appleTv) return !appleTvPlays(codec, height: video?.height);

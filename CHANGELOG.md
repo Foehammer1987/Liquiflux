@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.33
+
+Dolby Vision profile 5 on Samsung TVs.
+
+- **Dolby Vision 5 goes through Plex on Samsung TVs.** Samsung TVs have no Dolby Vision. Profile 7 and 8 files play as their HDR10 base layer, as before, and are never converted to another profile. Profile 5 has no HDR10 base, so it now goes through Plex instead of showing wrong colours.
+- DTS and TrueHD still go through Plex on Samsung TVs, as before.
+- Version 1.1.33+110.
+
 ## 1.1.31
 
 Library page titles that match the rest of the app in Frosted Glass (issue #90).

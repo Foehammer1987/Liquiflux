@@ -61,6 +61,7 @@ class PlexStream {
     this.frameRate,
     this.width,
     this.height,
+    this.doviProfile,
   });
   factory PlexStream.fromJson(Map<String, dynamic> j) => PlexStream(
     streamType: _int(j['streamType']) ?? 0,
@@ -81,6 +82,7 @@ class PlexStream {
     frameRate: _fps(j['frameRate']),
     width: _pos(j['width']),
     height: _pos(j['height']),
+    doviProfile: j['DOVIPresent'] == true || j['DOVIPresent'] == 1 || j['DOVIPresent'] == '1' ? _int(j['DOVIProfile']) : null,
   );
 
   /// 1 video, 2 audio, 3 subtitle.
@@ -118,6 +120,9 @@ class PlexStream {
   /// A video track's picture size in pixels.
   final int? width;
   final int? height;
+
+  /// A video track's Dolby Vision profile (Plex's `DOVIProfile`, e.g. 5, 7, 8), null without.
+  final int? doviProfile;
 
   bool get isVideo => streamType == 1;
   bool get isAudio => streamType == 2;
