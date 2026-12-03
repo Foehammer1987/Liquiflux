@@ -119,10 +119,17 @@ void main() {
 
     test('Windows, Android and iOS keep the server\'s own profile, as before', () {
       for (final p in ['Windows', 'Android', 'iOS']) {
-        final plex = on(p);
-        expect(plex.headers.containsKey('X-Plex-Client-Profile-Name'), isFalse, reason: p);
-        expect(Uri.parse(plex.transcodeUrl(movie(), session: 's')).queryParameters.containsKey('X-Plex-Client-Profile-Extra'), isFalse, reason: p);
+        expect(on(p).headers.containsKey('X-Plex-Client-Profile-Name'), isFalse, reason: p);
       }
+      for (final p in ['Windows', 'iOS']) {
+        expect(Uri.parse(on(p).transcodeUrl(movie(), session: 's')).queryParameters.containsKey('X-Plex-Client-Profile-Extra'), isFalse, reason: p);
+      }
+    });
+
+    test('Android states the HLS target, so AC3 and E-AC3 5.1 come through (#144)', () {
+      final extra = Uri.parse(on('Android').transcodeUrl(movie(), session: 's')).queryParameters['X-Plex-Client-Profile-Extra'];
+      expect(extra, PlexClient.hlsProfileExtra);
+      expect(extra, contains('audioCodec=eac3,ac3,aac'));
     });
 
     test('the decision is asked with the same profile', () async {

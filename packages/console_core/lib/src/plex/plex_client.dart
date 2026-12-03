@@ -358,8 +358,10 @@ class PlexClient {
     'subtitles': subtitleStreamId != null && subtitleStreamId > 0 ? 'burn' : 'none',
     'subtitleSize': subtitleSize,
     // With the Generic profile (profileName), what the player takes from the transcoder
-    // is said outright: Generic has no transcode target of its own.
-    if (profileName != null) 'X-Plex-Client-Profile-Extra': hlsProfileExtra,
+    // is said outright: Generic has no transcode target of its own. Android says it too:
+    // the server's Android profile turned AC3 and E-AC3 5.1 into stereo AAC (issue #144),
+    // and both of Android's players decode AC3 and E-AC3 (or pass them through).
+    if (profileName != null || platform == 'Android') 'X-Plex-Client-Profile-Extra': hlsProfileExtra,
     'X-Plex-Token': token,
     'X-Plex-Client-Identifier': clientId,
   }).toString();
