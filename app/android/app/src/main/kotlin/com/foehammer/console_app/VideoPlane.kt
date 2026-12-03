@@ -48,6 +48,16 @@ class VideoPlane(private val activity: Activity, private val channel: MethodChan
     private var surfaceWidth = 0
     private var surfaceHeight = 0
 
+    /** The plane's surface holder while it is shown, for Android's own player (ExoPlane). */
+    val holder: SurfaceHolder? get() = view?.holder
+
+    /** A view over the picture, under the app (ExoPlane's subtitles); null takes it away. */
+    fun overlay(v: android.view.View?) {
+        val backdrop = box ?: return
+        if (backdrop.childCount > 1) backdrop.removeViewAt(1)
+        if (v != null) backdrop.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
     /** The picture's width over its height; 0 fills the screen (Picture Size: Stretch). */
     private var aspect = 0.0
 
@@ -59,6 +69,28 @@ class VideoPlane(private val activity: Activity, private val channel: MethodChan
                 layout()
             }
             "hide" -> hide()
+            // The in-app mini player: the plane (picture and subtitles) moves into its frame, in
+            // pixels from the top left; no width puts it back over the whole window.
+            "rect" -> {
+                val backdrop = box
+                if (backdrop != null) {
+                    val w = call.argument<Int>("width") ?: 0
+                    val lp = backdrop.layoutParams as? ViewGroup.MarginLayoutParams
+                        ?: ViewGroup.MarginLayoutParams(backdrop.layoutParams)
+                    if (w > 0) {
+                        lp.width = w
+                        lp.height = call.argument<Int>("height") ?: 0
+                        lp.leftMargin = call.argument<Int>("left") ?: 0
+                        lp.topMargin = call.argument<Int>("top") ?: 0
+                    } else {
+                        lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                        lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                        lp.leftMargin = 0
+                        lp.topMargin = 0
+                    }
+                    backdrop.layoutParams = lp
+                }
+            }
             else -> return result.notImplemented()
         }
         result.success(null)

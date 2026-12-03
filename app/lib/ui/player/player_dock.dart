@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 
 import '../../platform.dart';
+import 'video_plane.dart';
 
 /// Where the player lives on a desktop: on its own layer over the whole app, so it can shrink
 /// into a corner (the mini player) and keep playing while the library is browsed behind it.
@@ -15,8 +17,10 @@ class PlayerDock extends ChangeNotifier {
   PlayerDock._();
   static final instance = PlayerDock._();
 
-  /// Desktops only: a TV has no pointer to browse with while a corner of the screen plays.
-  static bool get enabled => isDesktop;
+  /// Desktops and Android phones and tablets: a TV has no pointer to browse with while a
+  /// corner of the screen plays. (On a phone it's the player's picture-in-picture button: the
+  /// system's own PiP, over other apps, is for leaving Liquiflux.)
+  static bool get enabled => isDesktop || (isTouch && Platform.isAndroid);
 
   final navigatorKey = GlobalKey<NavigatorState>(debugLabel: 'player dock');
   late final observer = _DockObserver(this);
@@ -56,6 +60,15 @@ class PlayerDock extends ChangeNotifier {
       ),
       (r) => r.isFirst,
     );
+  }
+
+  /// Back while the player fills the window closes it. Android's Back goes to the app's own
+  /// navigator, past this one, and from a tab left the app. False in the corner or with nothing
+  /// open: Back is the app's then.
+  bool back() {
+    if (!active || mini) return false;
+    unawaited(navigatorKey.currentState?.maybePop());
+    return true;
   }
 
   /// Shrinks the player into its corner.
@@ -132,6 +145,11 @@ class _DockObserver extends NavigatorObserver {
 
 /// The app with the player's layer over it (see [PlayerDock]).
 class PlayerDockHost extends StatefulWidget {
+  /// The picture is on a plane behind the app (Android), not drawn by it: the app leaves a hole
+  /// where the mini player is. Tests turn it on.
+  @visibleForTesting
+  static bool planeBehind = Platform.isAndroid;
+
   const PlayerDockHost({super.key, required this.child});
 
   /// The app: its navigator and everything on it.
@@ -167,6 +185,23 @@ class PlayerDockHost extends StatefulWidget {
   }
 }
 
+/// Everything but [hole], a rounded rectangle: where the app is drawn around the mini player.
+@visibleForTesting
+class MiniHole extends CustomClipper<Path> {
+  const MiniHole(this.hole, this.radius);
+  final Rect hole;
+  final double radius;
+
+  @override
+  Path getClip(Size size) => Path()
+    ..fillType = PathFillType.evenOdd
+    ..addRect(Offset.zero & size)
+    ..addRRect(RRect.fromRectAndRadius(hole, Radius.circular(radius)));
+
+  @override
+  bool shouldReclip(MiniHole old) => old.hole != hole || old.radius != radius;
+}
+
 class _PlayerDockHostState extends State<PlayerDockHost> {
   final _dock = PlayerDock.instance;
   final _appScope = FocusScopeNode(debugLabel: 'app under the player');
@@ -187,6 +222,34 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
 
   /// The player closed from its corner: the frame stays there while it fades out.
   bool _restInCorner = false;
+
+  /// The player's frame, for the video plane (Android: the picture is a view under the app).
+  final _frame = GlobalKey(debugLabel: 'player frame');
+
+  /// Where the plane was last put: null is the whole window.
+  Rect? _planeAt;
+
+  /// Puts the plane where the mini player is, after the frame has been laid out (each build:
+  /// turning the phone rebuilds the host for the new size, so the plane follows); the whole
+  /// window while the player is full or moving between the two (the app covers the rest).
+  void _placePlane(bool inCorner) {
+    if (!Platform.isAndroid) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final box = _frame.currentContext?.findRenderObject() as RenderBox?;
+      Rect? at;
+      // Read once the frame has settled (not mid-animation): moving between full window and the
+      // corner and gliding into a corner after a drag each end with a rebuild that places it.
+      if (inCorner && !_moving && !_glide && box != null && box.hasSize) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final r = box.localToGlobal(Offset.zero) & box.size;
+        at = Rect.fromLTWH(r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr);
+      }
+      if (at == _planeAt) return;
+      _planeAt = at;
+      unawaited(VideoPlane.rect(at));
+    });
+  }
 
   @override
   void initState() {
@@ -248,7 +311,12 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
       final hideApp = active && !mini && _dock.settled && !_moving;
       final corner = PlayerDockHost.miniRect(area, _dock.corner);
       final inCorner = mini || (!active && _restInCorner);
+      final framed = active && inCorner;
+      // A texture picture (not on the plane) is drawn in the frame itself, over the app, so the
+      // hole changes nothing there; it matters only where the plane is behind the app.
+      final hole = framed && PlayerDockHost.planeBehind;
       final rect = !inCorner ? Offset.zero & area : (_drag == null ? corner : corner.shift(_drag!));
+      if (active) _placePlane(inCorner);
       return Stack(
         children: [
           Positioned.fill(
@@ -258,7 +326,15 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                 enabled: !hideApp,
                 child: ExcludeFocus(
                   excluding: active && !mini,
-                  child: FocusScope(node: _appScope, child: widget.child),
+                  // Android's picture is on a plane behind the app: the app leaves a hole where the
+                  // mini player is, or its page covers the picture.
+                  // No hole: Clip.none, so the app isn't clipped (and anti-aliased) every frame
+                  // for nothing. The tree keeps its shape either way, so the app keeps its state.
+                  child: ClipPath(
+                    clipper: hole ? MiniHole(rect, 14) : null,
+                    clipBehavior: hole ? Clip.antiAlias : Clip.none,
+                    child: FocusScope(node: _appScope, child: widget.child),
+                  ),
                 ),
               ),
             ),
@@ -287,25 +363,32 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                   onPanEnd: mini
                       ? (d) {
                           final at = corner.shift(_drag ?? Offset.zero);
+                          final to = PlayerDockHost.nearestCorner(area, at, d.velocity.pixelsPerSecond);
                           setState(() {
                             _drag = null;
-                            _glide = true;
-                            _dock.corner = PlayerDockHost.nearestCorner(area, at, d.velocity.pixelsPerSecond);
+                            // Dropped where it already sits, nothing animates and onEnd never
+                            // comes, so it would never be placed again.
+                            _glide = at != PlayerDockHost.miniRect(area, to);
+                            _dock.corner = to;
                           });
                         }
                       : null,
                   child: AnimatedContainer(
+                    key: _frame,
                     duration: const Duration(milliseconds: 320),
                     curve: Curves.easeOutCubic,
                     clipBehavior: Clip.antiAlias,
+                    // The shadow and the hairline edge only while a player is in the corner: closed,
+                    // the frame stays there (so the next one doesn't fly in from full window) but
+                    // draws nothing, or its outline would stay over the app.
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(inCorner ? 14 : 0),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: inCorner ? 0.55 : 0), blurRadius: 40, offset: const Offset(0, 16))],
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: framed ? 0.55 : 0), blurRadius: 40, offset: const Offset(0, 16))],
                     ),
                     // A hairline edge, over the picture so it doesn't inset it.
                     foregroundDecoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(inCorner ? 14 : 0),
-                      border: Border.all(color: Colors.white.withValues(alpha: inCorner ? 0.14 : 0)),
+                      border: Border.all(color: Colors.white.withValues(alpha: framed ? 0.14 : 0)),
                     ),
                     child: HeroControllerScope.none(
                       child: Navigator(

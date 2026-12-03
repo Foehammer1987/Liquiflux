@@ -1,6 +1,11 @@
 package com.foehammer.console_app
 
 import android.annotation.TargetApi
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.Build
@@ -8,22 +13,45 @@ import android.os.Bundle
 import android.os.Process
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.android.FlutterTextureView
-import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    /** A 32-bit app (isLowMemoryTv in platform.dart): the 2019 Shield, Fire TV sticks. */
-    private val lowMemory = !Process.is64Bit()
+    /**
+     * The same rule as isLowMemoryTv in platform.dart (32-bit, under 3300 MB of RAM, or the
+     * `lowmem` probe), which puts the picture on the VideoPlane. If the two disagree, the plane
+     * sits behind an opaque Flutter surface and covers the player's controls (2015 Shield).
+     */
+    private val lowMemory by lazy {
+        val mem = ActivityManager.MemoryInfo().also { getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        !Process.is64Bit() || (mem.totalMem shr 20) < 3300 || probe.split(',').contains("lowmem")
+    }
 
-    private var textureView: FlutterTextureView? = null
-    private var started = false
-    private var reconnectPending = false
+    /**
+     * The window is see-through, for the VideoPlane: on a low-memory TV, and wherever Android
+     * Player (ExoPlayer) is chosen with Video Output on Auto or Video Plane, read from the
+     * settings Dart saved (both are the default). Dart asks for this (`seeThrough`) and puts
+     * the picture on the plane only then, so the two always agree; a change of Player there
+     * takes effect on the next start.
+     */
+    private val seeThrough by lazy {
+        lowMemory || try {
+            val p = org.json.JSONObject(java.io.File(filesDir, "settings.json").readText()).optJSONObject("playback")
+            p?.optString("player", "exo") != "mpv" && p?.optString("videoOutput", "auto") in setOf(null, "auto", "plane", "overlay")
+        } catch (e: java.io.FileNotFoundException) {
+            true
+        } catch (e: Exception) {
+            Log.w("MainActivity", "settings: $e")
+            false
+        }
+    }
+
     private var updater: AppUpdater? = null
     private var displayModes: DisplayModes? = null
     private var pip: PictureInPicture? = null
+    private var screenOff: BroadcastReceiver? = null
+    private var exo: ExoPlane? = null
 
     /**
      * Measuring switches for one launch, from adb (services/probe.dart):
@@ -44,14 +72,14 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** The probe's `surface`: Flutter on its own surface as before 0.9.9, to measure the TextureView. */
+    /** The probe's `surface`: Flutter on its own opaque surface (no plane), to compare against. */
     private val ownSurface get() = probe.split(',').contains("surface")
 
-    // On 32-bit TVs Flutter draws into a transparent TextureView so the picture's SurfaceView
-    // (VideoPlane) can sit underneath it, as Plezy does. Elsewhere Flutter keeps its own surface.
-    override fun getRenderMode(): RenderMode = if (lowMemory && !ownSurface) RenderMode.texture else super.getRenderMode()
+    // With the plane (see seeThrough) Flutter keeps its own SurfaceView but transparent, which Flutter
+    // puts on top (setZOrderOnTop) so the picture's SurfaceView (VideoPlane) shows underneath. A
+    // TextureView did that too, but drew the whole UI through a texture: about 30 ms a frame on a Galaxy S25.
 
-    override fun getTransparencyMode(): TransparencyMode = if (lowMemory && !ownSurface) TransparencyMode.transparent else super.getTransparencyMode()
+    override fun getTransparencyMode(): TransparencyMode = if (seeThrough && !ownSurface) TransparencyMode.transparent else super.getTransparencyMode()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,39 +88,6 @@ class MainActivity : FlutterActivity() {
         // dark grey until the intro is over; then lib/ui/intro.dart asks for black back ("plain")
         // for video.
         window.setBackgroundDrawableResource(R.drawable.launch_background)
-    }
-
-    override fun onFlutterTextureViewCreated(flutterTextureView: FlutterTextureView) {
-        super.onFlutterTextureViewCreated(flutterTextureView)
-        textureView = flutterTextureView
-    }
-
-    override fun onStop() {
-        started = false
-        reconnectPending = textureView != null
-        super.onStop()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        started = true
-        reconnectSurface()
-    }
-
-    /**
-     * Some TVs keep a TextureView "available" through standby while dropping its surface, which
-     * leaves the app black on waking. Swapping Flutter's surface out and back in redraws it.
-     * The same fix Plezy needed for its TextureView on TVs.
-     */
-    private fun reconnectSurface() {
-        val view = textureView ?: return
-        view.post {
-            if (!started || !reconnectPending || view !== textureView || !view.isAttachedToWindow || !view.isAvailable) return@post
-            reconnectPending = false
-            Log.i("MainActivity", "reconnecting Flutter's surface after standby")
-            view.pause()
-            view.resume()
-        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -109,13 +104,29 @@ class MainActivity : FlutterActivity() {
         val pipChannel = MethodChannel(messenger, PictureInPicture.CHANNEL)
         pip = PictureInPicture(this, pipChannel).also { pipChannel.setMethodCallHandler(it::onMethodCall) }
         MethodChannel(messenger, ScreenBrightness.CHANNEL).setMethodCallHandler(ScreenBrightness(this)::onMethodCall)
+        // The screen going off or locking (services/screen_off.dart): the player pauses unless set not to.
+        val screenChannel = MethodChannel(messenger, "liquiflux/screen")
+        screenOff?.let { unregisterReceiver(it) }
+        screenOff = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = screenChannel.invokeMethod("off", null)
+        }.also {
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(it, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(it, filter)
+        }
+        val exoChannel = MethodChannel(messenger, ExoPlane.CHANNEL)
+        exo = ExoPlane(this, exoChannel, plane).also { exoChannel.setMethodCallHandler(it::onMethodCall) }
         MethodChannel(messenger, "liquiflux/probe").setMethodCallHandler { call, result ->
             if (call.method == "flags") result.success(probe) else result.notImplemented()
         }
         MethodChannel(messenger, "liquiflux/window").setMethodCallHandler { call, result ->
-            if (call.method != "plain") return@setMethodCallHandler result.notImplemented()
-            window.setBackgroundDrawableResource(android.R.color.black)
-            result.success(null)
+            when (call.method) {
+                "plain" -> {
+                    window.setBackgroundDrawableResource(android.R.color.black)
+                    result.success(null)
+                }
+                "seeThrough" -> result.success(seeThrough && !ownSurface)
+                else -> result.notImplemented()
+            }
         }
     }
 
@@ -131,6 +142,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        // Leaving the app before Dart has let go: the decoder and the sound stop with it.
+        exo?.close()
+        exo = null
+        screenOff?.let { unregisterReceiver(it) }
+        screenOff = null
         pip = null
         updater?.dispose()
         updater = null

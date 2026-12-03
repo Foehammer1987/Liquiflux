@@ -34,9 +34,10 @@ void main() {
     // Windows and Android: our own builds, LGPL 3 FFmpeg, and where their source is.
     final android = nativeLicenses(apple: false, tizen: false, tvos: false, android: true, windows: false);
     final windows = nativeLicenses(apple: false, tizen: false, tvos: false, android: false, windows: true);
+    expect(android.map((l) => l.name), ['mpv', 'FFmpeg', 'libplacebo']);
+    expect(windows.map((l) => l.name), ['mpv', 'FFmpeg', 'libplacebo']);
     for (final (libs, source) in [(android, androidLibmpvSource), (windows, windowsLibmpvSource)]) {
-      expect(libs.map((l) => l.name), ['mpv', 'FFmpeg']);
-      expect(libs.last.files, containsAll(['LGPL-3.0.txt', 'GPL-3.0.txt']));
+      expect(libs.firstWhere((l) => l.name == 'FFmpeg').files, containsAll(['LGPL-3.0.txt', 'GPL-3.0.txt']));
       for (final l in libs) {
         expect(l.note, contains(source));
         expect(l.note, contains('GNU Lesser General Public License'));

@@ -50,6 +50,34 @@ Future<bool> confirmAction(BuildContext context, {required String title, String?
   return yes ?? false;
 }
 
+/// Plex won't convert this title to a lower quality, but the device can play the file
+/// itself (issue #143): asks before playing it at Original, which needs about [mbps]. Play
+/// is focused first; Cancel or Return leaves the error showing. True for Play.
+Future<bool> confirmPlayOriginal(BuildContext context, {int? mbps}) async {
+  final yes = await showDialog<bool>(
+    context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.7),
+    builder: (context) => OriginalPopup(mbps: mbps),
+  );
+  return yes ?? false;
+}
+
+class OriginalPopup extends StatelessWidget {
+  const OriginalPopup({super.key, this.mbps});
+  final int? mbps;
+
+  @override
+  Widget build(BuildContext context) => _Popup(
+    icon: LucideIcons.gauge,
+    title: mbps != null ? 'Play at Original? It needs about $mbps Mbps' : 'Play at Original?',
+    body: 'Your Plex server can’t convert this title to the quality set in Settings. The original file plays as it is, so a slow connection may pause to load.',
+    actions: [
+      ConsoleButton(label: 'Play', autofocus: true, kind: ButtonKind.primary, onPressed: () => Navigator.pop(context, true)),
+      ConsoleButton(label: 'Cancel', kind: ButtonKind.secondary, onPressed: () => Navigator.pop(context, false)),
+    ],
+  );
+}
+
 /// The network-lost message (Samsung CO-CN-02). It closes itself once the TV is back on
 /// the network; Return closes it sooner, and the app keeps watching either way.
 Future<void> showNetworkLost(BuildContext context) => showDialog<void>(

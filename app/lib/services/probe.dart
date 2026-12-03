@@ -29,7 +29,7 @@ import 'gpu_memory.dart';
 /// starting "probe". A normal launch has none and behaves as usual. While a title plays, the
 /// player also logs mpv's frame counts every second ("probe video").
 ///
-/// * `surface`: Flutter draws on its own surface, as before 0.9.9, not in a TextureView
+/// * `surface`: Flutter draws on its own opaque surface, with no see-through window
 ///   (MainActivity reads this one; the video plane is hidden behind it then).
 /// * `blank`: a black screen and nothing else, for what the engine itself costs.
 /// * `noart`: no artwork.
@@ -50,7 +50,23 @@ import 'gpu_memory.dart';
 /// * `playat=T`: `play` starts T seconds after launch instead of 30.
 /// * `play=KEY~KEY~KEY` with `playfor=T`: plays each title in turn for T seconds, in one run of the app.
 /// * `full`: on Windows, `play` puts the window full screen first.
-/// * `at=T`: the title `play` starts plays from T seconds in.
+/// * `from=T`: the title `play` starts plays from T seconds in, as Resume does (a transcode
+///   starts there).
+/// * `at=T`: after the title `play` starts has played 20 s, it seeks to T seconds in (any player).
+/// * `quality=KBPS`: the title `play` starts streams at that quality, whatever Settings says:
+///   0 is Original (Direct Play where it can), any other is a Plex transcode at that step.
+///   Only Settings' steps count (40000, 20000, 12000, 8000, 4000, 3000, 2000, 1500, 720); any other
+///   number is ignored and Settings' quality applies. The log says which way it went:
+///   `probe stream: direct` or `probe stream: transcode` (every build since 1.0.14).
+/// * `mpv=NAME~VALUE/NAME~VALUE`: mpv options set after the saved ones, for this launch.
+/// * `dv5sdr`: Android Player's own profile 5 colours (no Dolby Vision decoder) go out tone-mapped to SDR
+///   even on an HDR screen.
+/// * `dv5grab=S~S`: Android Player's own profile 5 colours: the drawn frame at each of those seconds saved as
+///   a PNG in the app's external files folder, to compare with libplacebo's.
+/// * `nodv`: Android: act as if there were no Dolby Vision decoder (profile 5 takes the no-decoder path).
+/// * `reshape`: Android: profile 5 with no decoder gets gpu-next's colours even on a low-memory TV or at a
+///   size this device was too slow at. `nofallback`: no speed check (it stays on the colours).
+/// * `resetdv`: forget the Dolby Vision size this device was too slow at.
 /// * `quit=T`: on Windows, the app closes T seconds after launch.
 /// * `mini=T`: on a desktop, T seconds after `play` starts the title, the player goes to the
 ///   mini player, the app behind it scrolls down and back, the mini player moves to the
@@ -62,7 +78,8 @@ import 'gpu_memory.dart';
 ///   jump 5 minutes on, then back 2 minutes, 15 s apart.
 /// With `room` or `join`, a "probe room" line every second says where the room and the player
 /// are.
-/// * `passthrough` / `nopassthrough`: Passthrough on (off) for this launch, whatever Settings says
+/// * `passthrough` / `nopassthrough`: Passthrough on (off) for this launch, whatever Settings says:
+///   mpv's, and Android Player sends Dolby and DTS untouched (or decodes them)
 ///   (tools/passthrough-check.ps1).
 /// * `lowmem`: the low-memory behaviour of a small TV (see isLowMemoryTv) on any Android
 ///   device, such as a 64-bit Fire TV with more RAM.
@@ -81,6 +98,12 @@ abstract final class Probe {
   /// The probe started the player (`play`); it plays muted.
   static bool get playing => _playing;
   static bool _playing = false;
+
+  /// Whether [ratingKey] is the title `play` started. The switches for it (`from`, `at`,
+  /// `quality`, muting) follow the title, not the page: Android Player hands an ASS title to
+  /// mpv on a new page after `play` has returned, and that page must get them too.
+  static bool isTitle(String ratingKey) => _title == ratingKey;
+  static String? _title;
   static bool has(String flag) => _flags.contains(flag);
 
   /// The N of a `key=N` switch.
@@ -337,6 +360,7 @@ abstract final class Probe {
     _phase = 'playing ${item.title} ($ratingKey)';
     log();
     _playing = true;
+    _title = ratingKey;
     if (Platform.isWindows && has('full')) await windowManager.setFullScreen(true);
     if (!context.mounted) return;
     final mini = int.tryParse(value('mini') ?? '');

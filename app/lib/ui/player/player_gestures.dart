@@ -210,7 +210,15 @@ class PlayerGesturesState extends State<PlayerGestures> {
             onPointerDown: _onDown,
             onPointerUp: _onUp,
             onPointerCancel: _onUp,
-            child: GestureDetector(behavior: HitTestBehavior.translucent, onScaleStart: (d) => _onStart(d, size), onScaleUpdate: (d) => _onUpdate(d, size), onScaleEnd: _onEnd, child: widget.child),
+            // Off, no recognizer at all: an idle one still wins the arena and starves a drag around
+            // the player (the mini player's own move in its corner).
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onScaleStart: widget.enabled ? (d) => _onStart(d, size) : null,
+              onScaleUpdate: widget.enabled ? (d) => _onUpdate(d, size) : null,
+              onScaleEnd: widget.enabled ? _onEnd : null,
+              child: widget.child,
+            ),
           ),
           if (showing != PlayerGesture.none) IgnorePointer(child: Center(child: _indicator(context))),
         ],

@@ -1,11 +1,92 @@
 # Changelog
 
+## 1.1.55
+
+A film resumed partway in over a Plex transcode keeps the right time in Android Player (issue #146).
+
+- **Resume over a transcode, Android Player:** resumed at 20:00 at a set quality (as a remote viewer on a capped connection plays), the clock read 40:00 and counted on from there, and Plex saved that doubled position: Continue Watching came back wrong, and a resume past halfway could mark the film watched. A skip of a few seconds also restarted the stream. Android Player reads Plex's stream as the whole title, counting from its start, where mpv counts from the resume point; the app now tells which and adds the resume point only for mpv. Direct Play and mpv were right and are unchanged.
+- **Dolby Vision profile 5 at a set quality (issue #143):** Plex converts nothing in profile 5 ("DoVi (Profile 5) color space is not supported"), so a remote viewer's capped quality ended in an error. A device that plays the file itself now asks first: "Play at Original? It needs about 18 Mbps" (the file's own bitrate), with Play focused for a remote; Cancel or Back leaves the error. The same goes for any other title Plex refuses to convert. The drop to Original is for that title only: the next episode starts at Settings' quality. Where the device can't play the file itself, the error stays.
+- **5.1 sound on Android transcodes (issue #144):** a transcode at a set quality turned AC3, E-AC3 and DTS 5.1 into stereo AAC, so surround and Passthrough were lost. Android now tells the server what its players take (H.264 with E-AC3, AC3 or AAC, as macOS and Linux already did), and at 4 Mbps the Shield gets AC3 5.1, which goes out as a bitstream with Passthrough on. At 2 Mbps and below the server still picks stereo AAC to fit the bitrate. TrueHD and DTS-HD MA can't ride the stream, so they become AC3 5.1 as well.
+- **The quality badge says what the server sends (issue #145):** a 1.9 Mbps file at "720p · 4 Mbps" came out 404 lines high at 1.8 Mbps, as the server picks the size from the bitrate, and the bitrate is kept near the file's own (1.1.19) so a remote viewer doesn't pull more than the file holds. The badge and Stats now show the stream the server reports, such as "404p · 1.8 Mbps"; Plex's own apps keep the same cap. Subtitles burned in by the server are part of the picture, so the control bar can cover them while it shows; Settings' subtitle size still sets their size.
+- Developer: the probe's Android Player line also logs the player's own clock and stream length (`stream 1200/7718s`).
+- Version 1.1.55+133 (Samsung packages 1.1.5500, 1.1.5501, 1.1.5502).
+
+## 1.1.54
+
+Phones and tablets pause when the screen turns off (issue #139).
+
+- **Pause When the Screen Is Off** (Settings > Playback > Touch), on by default: when the screen turns off or locks, the title pauses, full window or in its corner, in Android Player or mpv. Waking the phone doesn't start it again; press play. Turn it off to keep the sound playing, as before. Going Home or into picture-in-picture doesn't count as the screen going off. Android only: an iPhone already stops.
+- Developer: three probe switches for test runs, so Settings stay as they are: `quality=KBPS` (one of Settings' steps; 0 is Original), `from=T` (start T seconds in, as Resume does) and `at=T` (after 20 s of playing, seek to T seconds in). Android Player's probe line logs its position and buffering.
+- Version 1.1.54+132 (Samsung packages 1.1.5400, 1.1.5401, 1.1.5402).
+
+## 1.1.53
+
+Passthrough off on a TV box without Dolby or DTS decoders stays in Android Player (issue #137).
+
+- **Android Player decodes AC3, E-AC3, TrueHD and DTS (including DTS-HD MA) itself** when Passthrough is off and the device has no decoder of its own for them, as on the Shield. Before, those titles went to mpv, so a Dolby Vision profile 5 title lost 1.1.51's colour route. It uses Media3's FFmpeg audio decoder on the FFmpeg already inside the app's libmpv: about 13 KB more per architecture. The device's own decoders still come first, and Passthrough on is unchanged.
+- **Phones too:** with Passthrough off, a phone without its own TrueHD or DTS-HD MA decoder now decodes that track itself, instead of starting on the AC3 track beside it (as since 1.1.44) or going to mpv.
+- If the app's libmpv ever carries another FFmpeg version than the one this was built for, the decoder stays off and Android Player works as in 1.1.51.
+- The audio track asked for is the one that plays: with FFmpeg's decoder on, Android Player listed a phone's AC3 track ahead of the TrueHD track, and the Galaxy S25 played the AC3 track. It stays right after picking a subtitle file, when Media3 renames the tracks ("0:2").
+- Version 1.1.53+131 (Samsung packages 1.1.5300, 1.1.5301, 1.1.5302).
+
 ## 1.1.52
 
 Passthrough no longer freezes a title when the sound can't go out as a bitstream (issue #131).
 
 - **With Passthrough on and an audio output that can't take Dolby or DTS as a bitstream** (a virtual device such as Voicemeeter, or Windows refusing exclusive mode), mpv gave up on the sound and the picture stayed on its first frame. Now, if no audio output has opened after a few seconds of playing (not while paused, buffering or seeking), the title opens again where it was with Passthrough off, so Liquiflux decodes the sound itself, and a short note says so. That sound format on that output then gets decoded sound for the rest of the app's run (TrueHD failed: later TrueHD titles go straight to decoded sound), while a title with another format (AC3, DTS) still tries Passthrough (Plex names DTS and DTS-HD MA the same, so those two count as one), and so does picking another sound track mid-title; choosing another Audio Output or starting the app again tries Passthrough again. The setting itself stays on.
 - Version 1.1.52+130 (Samsung packages 1.1.5200, 1.1.5201, 1.1.5202).
+
+## 1.1.51
+
+Dolby Vision profile 5 with the right colours in Android Player, on TVs, boxes and phones without a Dolby Vision decoder, including the 2019 Shield.
+
+- **Android Player colours profile 5 itself.** It decodes the picture as plain HEVC in hardware, reads the Dolby Vision metadata of every frame (the RPU, which can change each scene), and redraws each frame on the GPU with libplacebo's Dolby Vision maths: the reshaping curves, the colour matrices and the PQ curve. Before, these titles went to mpv.
+- **HDR10 out on an HDR screen**, tone-mapped SDR (BT.2390, 203 nits, BT.1886 as libplacebo does it) otherwise.
+- Fast enough for 4K on a 2019 Shield (about 3-5 ms a frame, no dropped frames), so low-memory TVs get the right colours too.
+- mpv (Settings > Video > Player: mpv) still reshapes profile 5 with gpu-next as in 1.1.50; a title Android Player can't open this way goes there too.
+- Version 1.1.51+129 (Samsung packages 1.1.5100, 1.1.5101, 1.1.5102).
+
+## 1.1.50
+
+Dolby Vision profile 5 with the right colours using the hardware decoder, on phones and boxes without a Dolby Vision decoder.
+
+- **Hardware decoding for the colour fix.** Our libmpv's FFmpeg now reads the Dolby Vision metadata from the stream itself and hands it to each frame the device's hardware decoder returns (MediaCodec drops it), so mpv's gpu-next applies the reshaping while the hardware decoder does the decoding: far less CPU than decoding in software.
+- A device whose hardware decoder hands out 10-bit frames in a layout FFmpeg doesn't read (anything but P010) can't open the title this way; it goes through the usual error path (Plex conversion, or the plane).
+- **Not on low-memory TVs yet.** A 2019 Shield copying 4K frames out of its decoder drops 5-20 frames a second in busy scenes, so those TVs keep the previous behaviour until Android Player's colour shader.
+- The picture is SDR on these devices: mpv on Android can't send HDR10 to the display.
+- The speed check that switches to the faster, wrong-coloured way ignores the first 20 seconds of playing, while starting up drops frames in bursts.
+- Version 1.1.50+128 (Samsung packages 1.1.5000, 1.1.5001, 1.1.5002).
+
+## 1.1.49
+
+Picture in picture inside the app on Android phones and tablets.
+
+- **The player's picture-in-picture button now shrinks the video into a corner of Liquiflux** and it keeps playing while you use the rest of the app: Home, Search, other titles, Settings. Tap it to go back to the full player, drag it to another corner, close it to stop. This is the mini player the Windows app has. Going Home from the full player still floats it over other apps as before.
+- The video moves with it (Android's own player and mpv both draw on a surface behind the app, which now follows the corner window).
+- The app leaves a hole where the corner window is, so the picture behind shows (on the Galaxy S25 the page covered it). A drag anywhere on the corner window moves it with your finger, then it settles in the nearest corner (the player's swipe gestures used to catch the drag, so it didn't move); it doesn't seek. Back in the full player closes the player and returns to the page you were on; it used to skip past the player and leave the app. Once the player is closed, no outline of the window is left over the app.
+- Version 1.1.49+127 (Samsung packages 1.1.4900, 1.1.4901, 1.1.4902).
+
+## 1.1.48
+
+Dolby Vision profile 5 with the right colours on phones without a Dolby Vision decoder.
+
+- **Android libmpv on FFmpeg 8.1.4 and mpv 0.41.0** (our build v1.1.7-liquiflux4). FFmpeg's newer 64-bit ARM code decodes 4K 10-bit HEVC in software at about a quarter of the CPU it took before, so a Galaxy S25 plays 4K DV5 with the right colours instead of falling back. Passthrough (TrueHD, DTS-HD MA, E-AC-3, AC3, DTS) checked on the Shield.
+- **DV5 with the colour fix draws on the video plane**: mpv draws the picture on its own surface with gpu-next, timed to the display, instead of handing a texture to the app, with lighter scaling. Smoother: on the S25, 84% of frames on time instead of 43%. The controls still draw over the picture.
+- Version 1.1.48+126 (Samsung packages 1.1.4800, 1.1.4801, 1.1.4802).
+
+## 1.1.47
+
+- **Windows: Dolby Vision profile 5 with the right colours.** Our Windows libmpv is now built from mpv of 29 November 2026 (with libplacebo 7.387), whose render API draws with gpu-next, which applies Dolby Vision reshaping. Before: green and purple. Also uses the D3D11 video decoder directly instead of copying frames.
+- Version 1.1.47+125 (Samsung packages 1.1.4700, 1.1.4701, 1.1.4702).
+
+## 1.1.46
+
+Dolby Vision profile 5 with the right colours on Android devices without a Dolby Vision decoder, where the device can decode it fast enough.
+
+- **mpv now has libplacebo** (our libmpv build v1.1.7-liquiflux3), so it can draw with `gpu-next`, mpv's newer renderer. Only the case below uses it; everything else draws as before.
+- **Dolby Vision profile 5 without a Dolby Vision decoder**: plays in mpv with gpu-next, which applies the Dolby Vision colour reshaping, decoded in software (MediaCodec drops the Dolby Vision data). Before: wrong colours, and Plex refuses to convert profile 5. A low-memory TV without a decoder keeps the Video Plane (a 4K picture in the app's memory gets it killed).
+- **If the device can't decode it fast enough** (a 4K film on the Galaxy S25 drops half its frames), it notices after two 5-second stretches in a row that each drop a second's worth of frames or leave the picture a second or more behind the sound (a slow TV shows frames late rather than dropping them), says so, and carries on from the same place the hardware way (smooth, colours off as before). The device remembers the picture size, so later profile 5 titles that size or larger go straight there; smaller ones (1080p) still get the right colours. A video track mpv has no decoder for (MPEG-2 on a phone without a hardware one) now goes to a Plex conversion instead of sound with no picture.
+- Version 1.1.46+124 (Samsung packages 1.1.4600, 1.1.4601, 1.1.4602).
 
 ## 1.1.45
 
@@ -14,6 +95,24 @@ Home no longer redraws the screen every frame while it sits still.
 - The spotlight's pager fills in quarter-second steps instead of a per-frame animation, so an idle Home draws about 4 frames a second instead of 70-94, which keeps phones cooler. The spotlight looks and rotates the same.
 - A Seerr card waiting on a release ("Requested, searching") sweeps its bar only while it's on screen. Home builds every row, so one scrolled out of sight kept Home drawing at full rate.
 - Version 1.1.45+123 (Samsung packages 1.1.4500, 1.1.4501, 1.1.4502).
+
+## 1.1.44
+
+Android's own player on every Android TV, phone and tablet: Dolby Vision as Dolby Vision, and picture subtitles without the server.
+
+- **Android Player is the new default on Android** (Settings > Video > Player; mpv is still there to pick, and plays as before). It draws on the Video Plane behind the app, which low-memory TVs already used; elsewhere the app's window becomes see-through for it, so a change of Player there takes effect the next time Liquiflux starts. It is Media3 ExoPlayer and opens the TV's Dolby Vision decoder: profile 5 files had the wrong colours with mpv (it sent them as SDR) and profile 8 and 7 played as HDR10; now the TV switches to Dolby Vision. Nothing converts profile 7 to 8.1.
+- **Picture-based subtitles (PGS) without the server.** Android Player draws them itself, so a 4K HDR film with PGS subtitles plays as it is. With mpv, Plex converted the whole title (a 4K HDR film came out as 1080p SDR).
+- Text subtitles follow Subtitle Size, Colour, Background and Height, and move up over the controls, as before.
+- Playback Info shows the decoder, the picture (Dolby Vision profile, HDR10, SDR, bit depth) and dropped frames.
+- On low-memory TVs it draws on the same Video Plane as mpv, so the 4K memory work still applies, and it reads ahead no more than mpv does there. A title it can't open, or whose sound has no decoder on the TV, plays in mpv.
+- **A phone with no Dolby Vision decoder (Galaxy S25)**: a Dolby Vision profile 5 title played sound over a black screen. Plex can't convert profile 5 (it refuses it), so it plays in mpv: the colours are off, but it plays. And if Android Player ever finds no decoder for the picture, the title reopens in mpv.
+- **Sound that has no decoder on the device** (Yellowstone's TrueHD on a phone): Android Player starts with a same-language track it plays (the AC3 5.1 beside it), as mpv does since 1.1.26, instead of handing the title to mpv and Plex.
+- **Styled ASS/SSA subtitles** (anime Signs & Songs): picking one plays the title in mpv, which places and styles them properly.
+- **Passthrough off means decoded sound**: Android Player sends PCM, not the Dolby or DTS bitstream (Media3 ignored the PCM-only setting otherwise; found by the passthrough check).
+- **Passthrough right after a title with PCM sound** (2019 Shield): the HDMI output reports PCM only for a moment as it switches, so E-AC3 and DTS titles went to mpv and played decoded. With Passthrough on, Android Player now looks again and retries while the output settles. Not yet for DTS-HD MA, whose output takes longer to come back: that title still plays in mpv (issue #136).
+- If the connection drops mid-title, Android Player tries again where it stopped (3 times) before reopening the title in mpv. A title it can't decode at all goes to mpv at once.
+- For developers: services/exo_player.dart and android/.../ExoPlane.kt; the probe takes `player=exo` or `player=mpv`.
+- Version 1.1.44+122 (Samsung packages 1.1.4400, 1.1.4401, 1.1.4402).
 
 ## 1.1.43
 
@@ -50,6 +149,12 @@ Update notices every time Liquiflux starts.
 - A copy installed from an app store (Google Play, Amazon) never shows the card: the store updates it. Store builds have no updater at all, as before.
 - Settings > Advanced > Updates on a phone or tablet no longer calls the app "the portable copy".
 - Version 1.1.39+116 (Samsung packages 1.1.3900, 1.1.3901, 1.1.3902).
+
+## 1.1.38
+
+Skip Intro, Up Next and the player controls show again on 64-bit Android TVs with 3 GB of RAM or less (2015 Shield, newer Fire TV sticks). The video was drawn over them.
+
+- Version 1.1.38+115 (Samsung packages 1.1.3800, 1.1.3801, 1.1.3802).
 
 ## 1.1.37
 

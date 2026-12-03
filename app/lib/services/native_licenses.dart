@@ -44,6 +44,11 @@ List<NativeLicense> nativeLicenses({bool? apple, bool? tizen, bool? tvos, bool? 
         note: 'Decodes audio and video. This build is under the GNU Lesser General Public License, version 3 or later, which is read together with the GNU General Public License, version 3. Source: https://ffmpeg.org (this build, with its changes and build scripts: $ours). To run Liquiflux with your own build, see docs/native-licenses.md in Liquiflux\'s source.',
         files: const ['ffmpeg.txt', 'LGPL-3.0.txt', 'GPL-3.0.txt'],
       ),
+      (
+        name: 'libplacebo',
+        note: 'Draws the picture for mpv (gpu-next), including Dolby Vision colours. GNU Lesser General Public License, version 2.1 or later. Source: https://code.videolan.org/videolan/libplacebo (built by $ours).',
+        files: const ['LGPL-2.1.txt'],
+      ),
     ];
   }
   return [

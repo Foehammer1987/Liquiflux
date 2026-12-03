@@ -49,6 +49,13 @@ android {
         }
     }
 
+    // Android Player's FFmpeg audio decoder (src/main/cpp/ffmpeg/README.md).
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/ffmpeg/CMakeLists.txt")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -84,6 +91,14 @@ dependencies {
     // Works around crashes with desugaring on Android 12L and later (flutter_local_notifications README).
     implementation("androidx.window:window:1.0.0")
     implementation("androidx.window:window-java:1.0.0")
+    // Android's own player (ExoPlane.kt, services/exo_player.dart): Dolby Vision and PGS subtitles.
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    // Plex's conversions are HLS; without it a converted title can't open in Android Player.
+    implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
+    // For the FFmpeg audio decoder's classes (src/main/java/androidx/media3/decoder/ffmpeg).
+    implementation("androidx.media3:media3-decoder:1.11.1")
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {

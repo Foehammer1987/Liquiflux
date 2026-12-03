@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -1081,14 +1082,31 @@ class _SettingsPageState extends State<SettingsPage> {
       if (isTouch)
         ConsolePanel(
           title: 'Touch',
-          child: _Row(
-            label: 'Player Gestures',
-            help: 'Swipe up or down on the right of the picture for volume and on the left for brightness, sideways to skip through, and pinch to fill the screen or fit it.',
-            control: ConsoleSwitch(
-              value: p.gestures,
-              onChanged: (v) => _set(app, p.copyWith(gestures: v)),
-            ),
-            last: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Row(
+                label: 'Player Gestures',
+                help: 'Swipe up or down on the right of the picture for volume and on the left for brightness, sideways to skip through, and pinch to fill the screen or fit it.',
+                control: ConsoleSwitch(
+                  value: p.gestures,
+                  onChanged: (v) => _set(app, p.copyWith(gestures: v)),
+                ),
+                last: defaultTargetPlatform != TargetPlatform.android,
+              ),
+              // Android only (MainActivity hears the screen go off); an iPhone stops by itself.
+              // defaultTargetPlatform is Platform.isAndroid on a device and can be set in tests.
+              if (defaultTargetPlatform == TargetPlatform.android)
+                _Row(
+                  label: 'Pause When the Screen Is Off',
+                  help: 'Pause when the screen turns off or locks; press play to carry on. Off keeps the sound playing.',
+                  control: ConsoleSwitch(
+                    value: p.pauseScreenOff,
+                    onChanged: (v) => _set(app, p.copyWith(pauseScreenOff: v)),
+                  ),
+                  last: true,
+                ),
+            ],
           ),
         ),
       ConsolePanel(
@@ -1393,10 +1411,21 @@ class _SettingsPageState extends State<SettingsPage> {
                   : 'Direct has the TV draw the picture itself, which uses far less memory. Subtitles are then drawn by Liquiflux, and picture-based ones are burned in by the server. Enhanced renders with mpv for HDR tone mapping and the picture options below. Applies to the next title.',
               control: ConsoleDropdown<String>(
                 width: 200,
-                options: [('auto', isLowMemoryTv ? 'Auto (Video Plane)' : 'Auto (Enhanced)'), if (isLowMemoryTv) ('plane', 'Video Plane'), ('direct', 'Direct'), ('mpv', 'Enhanced')],
-                // Video Plane needs a 32-bit TV's window; elsewhere it runs as Direct.
-                value: !isLowMemoryTv && p.videoOutput == 'plane' ? 'direct' : p.videoOutput,
+                options: [('auto', seeThroughWindow ? 'Auto (Video Plane)' : 'Auto (Enhanced)'), if (seeThroughWindow) ('plane', 'Video Plane'), ('direct', 'Direct'), ('mpv', 'Enhanced')],
+                // Video Plane needs the see-through window; elsewhere it runs as Direct.
+                value: !seeThroughWindow && p.videoOutput == 'plane' ? 'direct' : p.videoOutput,
                 onChanged: (v) => _set(app, p.copyWith(videoOutput: v)),
+              ),
+            ),
+          if (Platform.isAndroid)
+            _Row(
+              label: 'Player',
+              help: 'Android Player is the TV\'s own player: it plays Dolby Vision as Dolby Vision and draws picture-based subtitles itself, so 4K HDR titles with them aren\'t converted by the server. It needs Video Output on Auto or Video Plane. A title it can\'t open plays with mpv; mpv here plays every title with mpv. Applies to the next title on a low-memory TV, and the next time Liquiflux starts elsewhere.',
+              control: ConsoleDropdown<String>(
+                width: 200,
+                options: const [('exo', 'Android Player'), ('mpv', 'mpv')],
+                value: p.player,
+                onChanged: (v) => _set(app, p.copyWith(player: v)),
               ),
             ),
           if (DisplayMatch.supported)

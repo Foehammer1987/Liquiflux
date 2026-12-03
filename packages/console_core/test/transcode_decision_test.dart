@@ -47,6 +47,24 @@ void main() {
       expect(d.reason, 'No transcode target for this client.');
     });
 
+    test('the stream the server will send: its height and bitrate (#145)', () async {
+      final plex = client({
+        'generalDecisionCode': 1001,
+        'Metadata': [
+          {
+            'Media': [
+              {'height': 404, 'width': 720, 'bitrate': 1786, 'videoResolution': 'sd'},
+            ],
+          },
+        ],
+      });
+      final d = await plex.transcodeDecision(plex.transcodeUrl(movie(), session: 's9'));
+      expect(d.height, 404);
+      expect(d.bitrateKbps, 1786);
+      final none = await client({'generalDecisionCode': 1001}).transcodeDecision(plex.transcodeUrl(movie(), session: 's10'));
+      expect(none.height, isNull);
+    });
+
     test('a server without decision codes is not a refusal', () async {
       final plex = client({});
       final d = await plex.transcodeDecision(plex.transcodeUrl(movie(), session: 's3'));
@@ -119,10 +137,17 @@ void main() {
 
     test('Windows, Android and iOS keep the server\'s own profile, as before', () {
       for (final p in ['Windows', 'Android', 'iOS']) {
-        final plex = on(p);
-        expect(plex.headers.containsKey('X-Plex-Client-Profile-Name'), isFalse, reason: p);
-        expect(Uri.parse(plex.transcodeUrl(movie(), session: 's')).queryParameters.containsKey('X-Plex-Client-Profile-Extra'), isFalse, reason: p);
+        expect(on(p).headers.containsKey('X-Plex-Client-Profile-Name'), isFalse, reason: p);
       }
+      for (final p in ['Windows', 'iOS']) {
+        expect(Uri.parse(on(p).transcodeUrl(movie(), session: 's')).queryParameters.containsKey('X-Plex-Client-Profile-Extra'), isFalse, reason: p);
+      }
+    });
+
+    test('Android states the HLS target, so AC3 and E-AC3 5.1 come through (#144)', () {
+      final extra = Uri.parse(on('Android').transcodeUrl(movie(), session: 's')).queryParameters['X-Plex-Client-Profile-Extra'];
+      expect(extra, PlexClient.hlsProfileExtra);
+      expect(extra, contains('audioCodec=eac3,ac3,aac'));
     });
 
     test('the decision is asked with the same profile', () async {

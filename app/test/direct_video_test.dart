@@ -6,6 +6,23 @@ import 'package:console_app/ui/player/decoders.dart';
 import 'package:console_app/ui/player/player_session.dart';
 
 void main() {
+  group('Android player on a phone (S25)', () {
+    test('Dolby Vision with no base layer under it is told apart from profiles 7 and 8', () {
+      PlexStream v(Map<String, dynamic> dv) => PlexStream.fromJson({'streamType': 1, 'codec': 'hevc', ...dv});
+      expect(v({'DOVIPresent': true, 'DOVIProfile': 5, 'DOVIBLCompatID': 0}).dolbyVisionOnly, isTrue);
+      expect(v({'DOVIPresent': true, 'DOVIProfile': 8, 'DOVIBLCompatID': 1}).dolbyVisionOnly, isFalse);
+      expect(v({'DOVIPresent': true, 'DOVIProfile': 7, 'DOVIBLCompatID': 6}).dolbyVisionOnly, isFalse);
+      expect(v({}).dolbyVisionOnly, isFalse);
+    });
+
+    test('Yellowstone: TrueHD it has no decoder for starts with the AC3 beside it', () {
+      final truehd = PlexStream(streamType: 2, id: 1, index: 1, codec: 'truehd', channels: 6, languageCode: 'eng');
+      final ac3 = PlexStream(streamType: 2, id: 2, index: 2, codec: 'ac3', channels: 6, languageCode: 'eng');
+      expect(PlayerSession.exoAudio([truehd, ac3], [truehd, ac3], truehd, [false, true]), same(ac3));
+      expect(PlayerSession.exoAudio([truehd, ac3], [truehd, ac3], truehd, [true, true]), same(truehd));
+    });
+  });
+
   group('video output', () {
     test('auto is direct only on a low-memory Android TV', () {
       const p = PlaybackPrefs();

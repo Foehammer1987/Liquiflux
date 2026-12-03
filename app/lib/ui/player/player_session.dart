@@ -10,6 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../app_info.dart';
 import '../../platform.dart';
+import 'app_subtitles.dart' show subtitleLook;
 import 'audio_output.dart';
 import 'decoders.dart';
 import 'keep_awake.dart';
@@ -18,6 +19,7 @@ import '../../services/display_match.dart';
 import '../../services/gpu_memory.dart';
 import '../../services/aether_player.dart';
 import '../../services/avplay_player.dart';
+import '../../services/exo_player.dart';
 import '../../services/live_players.dart';
 import '../../services/mpv_tls.dart';
 import '../../services/playback_prefs.dart';
@@ -48,7 +50,7 @@ class PlayerSession extends ChangeNotifier {
     this.scrobbler,
     SleepTimer? sleep,
   }) : sleep = sleep ?? SleepTimer.instance,
-       quality = local ? prefs.localQuality : prefs.remoteQuality,
+       quality = startQuality(prefs, local: local, ratingKey: item.ratingKey),
        subtitleSize = prefs.subtitleSize,
        subtitleRaise = prefs.subtitleRaise,
        subtitleColor = prefs.subtitleColor,
@@ -107,7 +109,7 @@ class PlayerSession extends ChangeNotifier {
   /// way, so the player page draws text ones and Plex burns in picture-based ones.
   /// On a Samsung TV, Samsung's player always works this way: it draws on the TV's own
   /// video plane and the app draws the subtitles ([AvPlayPlayer]).
-  late final bool direct = isTizen || isTvOS || prefs.directVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv);
+  late final bool direct = isTizen || isTvOS || (prefs.directVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow) && !_reshape);
 
   /// Widget tests have no libmpv: they stand in a player that plays nothing.
   @visibleForTesting
@@ -124,7 +126,9 @@ class PlayerSession extends ChangeNotifier {
     // same API (Samsung's AVPlay, AetherEngine on tvOS).
     final p = Player(
       configuration: config,
-      platformPlayer: testPlayer?.call(config) ?? (isTizen ? AvPlayPlayer(configuration: config) : (isTvOS ? AetherPlayer(configuration: config) : null)),
+      platformPlayer: testPlayer?.call(config) ?? (isTizen
+          ? AvPlayPlayer(configuration: config)
+          : (isTvOS ? AetherPlayer(configuration: config) : (exo ? ExoPlayer(configuration: config, passthrough: (prefs.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough')) : null))),
     );
     // Leaving the app lets it go first, if the page hasn't yet (see LivePlayers).
     LivePlayers.add(p, _releasePlayer);
@@ -147,13 +151,96 @@ class PlayerSession extends ChangeNotifier {
   /// itself through [_planeSurface]; there is no media_kit [video] controller then. This is
   /// how Plex's app and Plezy show 4K on the 2019 Shield, where a texture got Liquiflux killed.
   /// On Windows the plane is how HDR reaches an HDR monitor ([VideoPlane.windowsHdr]).
-  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv) || VideoPlane.windowsHdr;
+  // On Android the window decides (seeThroughWindow): a low-memory TV, or Android Player chosen at start.
+  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow) || VideoPlane.windowsHdr;
+
+  /// Dolby Vision profile 5 with no Dolby Vision decoder here (Galaxy S25, a TV without one):
+  /// mpv with gpu-next (libplacebo) on the plane, decoding in hardware (mediacodec-copy). Our
+  /// FFmpeg hands each frame its Dolby Vision metadata, which MediaCodec itself drops, so
+  /// libplacebo reshapes to the right colours. Plex refuses to convert profile 5.
+  late final bool _reshape = _dvReshape.contains(item.ratingKey);
+  static final _dvReshape = <String>{};
+
+  /// Whether [video] is profile 5 that this device can only show right through gpu-next: no
+  /// Dolby Vision decoder, and not a low-memory TV: a 2019 Shield can't copy 4K frames out of
+  /// its decoder fast enough (5-20 drops a second in busy scenes), so it keeps the plane's wrong
+  /// colours until Android Player's shader route.
+  /// [slowHeight]: the height this device was too slow at ([PlaybackPrefs.dvReshapeSlowHeight]).
+  static bool reshapesDv({PlexStream? video, required bool dvDecoder, required bool lowMemory, int slowHeight = 0}) =>
+      (video?.dolbyVisionOnly ?? false) && !dvDecoder && !lowMemory && (slowHeight == 0 || (video?.height ?? 0) < slowHeight);
+
+  Timer? _reshapeCheck;
+  int _droppedBefore = 0;
+  int _slowWindows = 0;
+  int _windows = 0;
+
+  /// Titles handed to the hardware way this run (so one can't go back and forth).
+  static final _dvTooSlow = <String>{};
+
+  /// Shown by the next session (this one closes for it).
+  static String? _handOverNote;
+
+  /// Every 5 s of a [_reshape] title: if the software decoder dropped a second's worth of frames
+  /// in that time, two windows in a row (the Galaxy S25 drops half of a 4K film's once a busy scene comes), this device
+  /// plays profile 5 this tall the hardware way from now on (wrong colours, smooth), starting
+  /// with this title, from here.
+  Future<void> _checkReshape() async {
+    final n = _native;
+    if (n == null || _disposed) return;
+    final total = int.tryParse(await n.getProperty('frame-drop-count')) ?? 0;
+    final dropped = total - _droppedBefore;
+    final behind = (double.tryParse(await n.getProperty('avsync').catchError((Object _) => '')) ?? 0).abs();
+    _droppedBefore = total;
+    if (_disposed || !player.state.playing) return;
+    // The first 20 s don't count: starting up drops frames in bursts (the 2019 Shield drops 30-70
+    // in hardware before it settles to none).
+    if (!countsWindow(++_windows)) return;
+    // Two heavy windows in a row: one alone can be a seek, a turn of the phone or picture-in-picture.
+    _slowWindows = tooSlowToReshape(dropped: dropped, fps: _videoStream?.frameRate, behind: behind) ? _slowWindows + 1 : 0;
+    if (_slowWindows < 2) return;
+    _reshapeCheck?.cancel();
+    final height = _video?.height;
+    debugPrint('player: software Dolby Vision too slow here at ${height}p ($dropped frames dropped, picture ${behind.toStringAsFixed(1)} s behind), hardware from now on at that size');
+    // Saved now, not after the usual pause: the next session reads it as it starts. Without a
+    // height only this title (this run) goes the hardware way.
+    if (height != null && height > 0) {
+      _saveTimer?.cancel();
+      onPrefs(prefs = prefs.copyWith(dvReshapeSlowHeight: height));
+    }
+    _dvTooSlow.add(item.ratingKey);
+    _dvReshape.remove(item.ratingKey);
+    if (_resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
+    _handOverNote = 'Too slow for Dolby Vision colours here: playing the faster way';
+    return onPlay(item);
+  }
+
+  /// The speed check's 5 s windows from the fifth on: the first 20 s of playing don't count.
+  @visibleForTesting
+  static bool countsWindow(int window) => window > 4;
+
+  /// A second's worth of dropped frames (24 when the rate is unknown), or the picture a second behind
+  /// the sound (a slow decoder that mostly shows frames late, as on the 2019 Shield, drops few).
+  @visibleForTesting
+  static bool tooSlowToReshape({required int dropped, double? fps, double behind = 0}) =>
+      behind >= 1 || dropped >= ((fps ?? 0) > 0 ? fps!.round() : 24);
+
+  /// Android's own player ([ExoPlayer]) instead of mpv: Settings' Player, or the probe's
+  /// `player=exo` / `player=mpv`. It draws on the plane, so it needs one; a title it couldn't
+  /// play this run ([_exoFailed]) goes to mpv.
+  late final bool exo = Platform.isAndroid && plane && (Probe.value('player') ?? prefs.player) == 'exo' && !_exoFailed.contains(item.ratingKey);
+
+  /// Titles Android's player couldn't play since the app started.
+  static final _exoFailed = <String>{};
+
+  /// Where Android's player stopped mid-title, for mpv to carry on from there rather than
+  /// from the last place Plex was told (up to 10 s back) or the resume question.
+  static final _exoStoppedAt = <String, Duration>{};
 
   late final VideoController? video = plane || isTizen || isTvOS || testPlayer != null
       ? null
       : VideoController(
           player,
-          configuration: direct ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec') : VideoControllerConfiguration(hwdec: prefs.hwdec),
+          configuration: direct ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec') : VideoControllerConfiguration(vo: _reshape ? 'gpu-next' : null, hwdec: _reshape ? 'no' : prefs.hwdec),
         );
   NativePlayer? get _native => player.platform is NativePlayer ? player.platform as NativePlayer : null;
 
@@ -164,6 +251,7 @@ class PlayerSession extends ChangeNotifier {
   Timer? _report;
   Timer? _probeVideo;
   bool _probeSought = false;
+  int _probePlayed = 0;
   bool _disposed = false;
   bool _finished = false;
 
@@ -250,7 +338,16 @@ class PlayerSession extends ChangeNotifier {
   /// The sleep timer's last minute is running out: the warning shows.
   bool get sleepWarning => sleep.warning;
 
-  Duration get position => _pendingSeek ?? _streamPosition() + offset;
+  Duration get position => _pendingSeek ?? _streamPosition() + streamStart;
+
+  /// Where in the title the transcode's own clock reads zero. mpv counts from where the
+  /// stream began ([offset]); Android Player counts from the title's start (issue #146: a
+  /// resume at 20:00 showed 40:00). Both say the stream is the whole title long, so the
+  /// player is what tells them apart. A direct play is 0.
+  Duration get streamStart => streamStartFor(exo: player.platform is ExoPlayer, offset: offset);
+
+  @visibleForTesting
+  static Duration streamStartFor({required bool exo, required Duration offset}) => exo ? Duration.zero : offset;
 
   /// The last position from mpv that made sense, held while it reports one that doesn't.
   Duration _goodPosition = Duration.zero;
@@ -260,7 +357,7 @@ class PlayerSession extends ChangeNotifier {
   Duration _streamPosition() {
     final mpv = player.state.position;
     if (!transcoding) return mpv;
-    final p = sanePosition(mpv, length: duration - offset);
+    final p = sanePosition(mpv, length: duration - streamStart);
     if (p != null) _goodPosition = p;
     return p ?? _goodPosition;
   }
@@ -310,6 +407,35 @@ class PlayerSession extends ChangeNotifier {
   bool get isEpisode => item.type == 'episode';
   StreamQuality get streamQuality => qualityFor(quality);
 
+  /// What the server says it sends in this transcode ("404p · 1.8 Mbps"), or null where it
+  /// doesn't say. It can be under the step picked: Plex picks the size from the bitrate, and
+  /// the bitrate is capped near the file's own (issue #145).
+  String? delivered;
+
+  /// The badge's words for a transcode: what the server sends, or the step picked.
+  String get transcodeLabel => streamQuality.isOriginal ? 'Original' : (delivered ?? streamQuality.label);
+
+  @visibleForTesting
+  static String? deliveredLabel({required int height, int? kbps}) {
+    final s = [if (height > 0) '${height}p', if (kbps != null && kbps > 0) '${(kbps / 1000).toStringAsFixed(1)} Mbps'].join(' · ');
+    return s.isEmpty ? null : s;
+  }
+
+  /// The quality a session for [ratingKey] starts at: Settings' (or the probe's), never one
+  /// an earlier session dropped to, such as Original after Plex refused a transcode (#143).
+  @visibleForTesting
+  static int startQuality(PlaybackPrefs prefs, {required bool local, required String ratingKey}) =>
+      probeQuality(Probe.value('quality'), playing: Probe.isTitle(ratingKey)) ?? (local ? prefs.localQuality : prefs.remoteQuality);
+
+  /// The probe's `quality=KBPS`, only for the title the probe plays (as `from=`, also after
+  /// a hand-over to mpv), and only one of Settings' steps: any other number is ignored, so
+  /// Settings' quality applies.
+  @visibleForTesting
+  static int? probeQuality(String? value, {required bool playing}) {
+    final q = playing ? int.tryParse(value ?? '') : null;
+    return streamingQualities.any((s) => s.kbps == q) ? q : null;
+  }
+
   PlexChapter? chapterAt(Duration t) {
     final ms = t.inMilliseconds;
     return chapters.where((c) => ms >= c.startMs && ms < c.endMs).firstOrNull;
@@ -318,6 +444,12 @@ class PlayerSession extends ChangeNotifier {
   // ---------------------------------------------------------------- start / stop
 
   Future<void> start() async {
+    // Taken before the first await: the session handing over disposes after this starts.
+    final carried = _exoStoppedAt.remove(item.ratingKey);
+    // Probe `resetdv`: forget the height this device was too slow at.
+    if (Probe.has('resetdv') && prefs.dvReshapeSlowHeight != 0) onPrefs(prefs = prefs.copyWith(dvReshapeSlowHeight: 0));
+    final note = _handOverNote;
+    _handOverNote = null;
     sleep.addListener(_sleepChanged);
     if (TvSleep.supported) unawaited(TvSleep.check());
     _sleepCheck = Timer.periodic(const Duration(seconds: 1), (_) => _checkSleep());
@@ -346,6 +478,8 @@ class PlayerSession extends ChangeNotifier {
           if (d > Duration.zero && !ready) {
             ready = true;
             if (_passthroughOn) _armPassthroughCheck();
+            if (note != null) flash(note);
+            if (_reshape && !Probe.has('nofallback')) _reshapeCheck = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_checkReshape()));
             _scrobbleState(player.state.playing);
             notifyListeners();
           }
@@ -373,10 +507,22 @@ class PlayerSession extends ChangeNotifier {
     final picked = _pickTracks();
     audio = picked.audio;
     subtitle = picked.subtitle;
+    final dvDecoder = !Platform.isAndroid || !(_video?.dolbyVisionOnly ?? false) || await ExoPlayer.dolbyVision;
+    if (_disposed) return;
+    // Android Player colours profile 5 itself (ExoPlayer.dv5); mpv reshapes it when mpv plays.
+    if (Platform.isAndroid && !exo && !_reshape && !_dvTooSlow.contains(item.ratingKey) && reshapesDv(video: _video, dvDecoder: dvDecoder, lowMemory: isLowMemoryTv && !Probe.has('reshape'), slowHeight: Probe.has('reshape') ? 0 : prefs.dvReshapeSlowHeight)) {
+      _dvReshape.add(item.ratingKey);
+      return onPlay(item);
+    }
+    if (exo && exoUnfit(subtitle: subtitle)) {
+      _exoFailed.add(item.ratingKey);
+      return onPlay(item);
+    }
+    if (player.platform case final ExoPlayer ex) ex.dv5 = exoShadesDv(video: _video, dvDecoder: dvDecoder);
     // An old save could hold 0 from muting; never start a title silent.
     final volume = prefs.volume.clamp(0, prefs.volumeBoost ? 200 : 100).toDouble();
     // A title the probe starts by itself plays silent.
-    await player.setVolume(Probe.playing ? 0 : (volume > 0 ? volume : 100));
+    await player.setVolume(Probe.isTitle(item.ratingKey) ? 0 : (volume > 0 ? volume : 100));
     if (_disposed) return;
     // A low-memory TV needs the graphics memory the app's artwork holds for the video
     // decoder, including the artwork on the pages behind the player. Until 1.0.4 that was
@@ -393,7 +539,12 @@ class PlayerSession extends ChangeNotifier {
     await applyMpvPrefs();
     if (_disposed) return;
     _displayReady = _matchDisplay(stream: _videoStream?.frameRate);
-    final start = startPoint(viewOffsetMs: item.viewOffset, durationMs: item.duration, resume: resume && !bumper, choose: choose && !bumper, mode: prefs.resumeMode);
+    final probeFrom = Probe.isTitle(item.ratingKey) ? int.tryParse(Probe.value('from') ?? '') : null;
+    final start = carried != null
+        ? (from: carried, ask: false)
+        : probeFrom != null
+        ? (from: Duration(seconds: probeFrom), ask: false)
+        : startPoint(viewOffsetMs: item.viewOffset, durationMs: item.duration, resume: resume && !bumper, choose: choose && !bumper, mode: prefs.resumeMode);
     if (start.ask) {
       resumeOffer = start.from;
       notifyListeners();
@@ -451,9 +602,12 @@ class PlayerSession extends ChangeNotifier {
     // Windows HDR may have been switched meanwhile; the next title goes by the new setting.
     unawaited(VideoPlane.checkWindowsHdr());
     _disposed = true;
+    // Nobody took the place over (the player closed instead): it mustn't outlive this title.
+    _exoStoppedAt.remove(item.ratingKey);
     _report?.cancel();
     _probeVideo?.cancel();
     _passthroughCheck?.cancel();
+    _reshapeCheck?.cancel();
     _toastTimer?.cancel();
     _countdownTimer?.cancel();
     _sleepCheck?.cancel();
@@ -499,6 +653,16 @@ class PlayerSession extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------- opening
+
+  /// Asks before a title Plex refused plays at Original ([refusalPlaysOriginal]), given about
+  /// how many Mbps it needs; set by the player page. Without it, it just plays.
+  Future<bool> Function(int? mbps)? askOriginal;
+
+  /// Whether a transcode Plex refused at [quality] should play the file at Original instead:
+  /// only at a set quality (Original refused has nothing left to try), and only where the
+  /// device can [directPlay] it.
+  @visibleForTesting
+  static bool refusalPlaysOriginal({required int quality, required bool directPlay}) => quality != 0 && directPlay;
 
   Future<void> _open(Duration from) async {
     if (_disposed) return;
@@ -570,8 +734,25 @@ class PlayerSession extends ChangeNotifier {
         return null;
       });
       if (_disposed) return;
-      if (decision != null) debugPrint('transcode decision: $decision');
+      if (decision != null) debugPrint('transcode decision: $decision${decision.height != null ? ', sends ${decision.height}p ${decision.bitrateKbps} kbps' : ''}');
+      delivered = decision?.height != null ? deliveredLabel(height: decision!.height!, kbps: decision.bitrateKbps) : null;
       if (decision != null && decision.refused) {
+        // Plex converts nothing in some formats (Dolby Vision profile 5: "DoVi (Profile 5)
+        // color space is not supported", issue #143). A device that plays the file itself
+        // plays it at Original instead, for this title only; any other gets the error.
+        if (refusalPlaysOriginal(quality: quality, directPlay: prefs.allowDirectPlay && !_directFailed && !needsServer)) {
+          final kbps = media?.bitrate;
+          final ask = askOriginal;
+          final play = ask == null || await ask(kbps != null && kbps > 0 ? (kbps / 1000).ceil() : null);
+          if (_disposed) return;
+          if (play) {
+            debugPrint('transcode refused at $quality kbps: playing Original');
+            quality = 0;
+            return _open(from);
+          }
+          debugPrint('transcode refused at $quality kbps: Original declined');
+        }
+        _clearToast();
         error = 'Your Plex server can’t convert this title. ${decision.reason}';
         notifyListeners();
         return;
@@ -645,16 +826,25 @@ class PlayerSession extends ChangeNotifier {
 
   /// With [direct] output, what the player can't show itself goes through Plex: a
   /// picture-based subtitle (burned in) or a video codec the hardware decoder doesn't take.
-  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
+  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
 
   PlexStream? get _video => streams.where((s) => s.isVideo).firstOrNull;
+
+  /// Titles Android's player can't show right, so mpv plays them: styled ASS/SSA subtitles
+  /// (anime Signs & Songs), which only mpv's libass places and styles.
+  static bool exoUnfit({PlexStream? subtitle}) => subtitle?.codec == 'ass' || subtitle?.codec == 'ssa';
+
+  /// Dolby Vision with no HDR10/SDR picture under it (profile 5) and no DV decoder here (Galaxy
+  /// S25, a TV without Dolby Vision): Android Player decodes it as plain HEVC and colours each
+  /// frame from its Dolby Vision metadata itself (Dv5Gl.kt). Plex refuses to convert profile 5.
+  static bool exoShadesDv({PlexStream? video, required bool dvDecoder}) => (video?.dolbyVisionOnly ?? false) && !dvDecoder;
 
   /// Only the sound has to go through Plex (this platform's player has no decoder for it, see
   /// [PlayerDecoders]): Plex converts the sound and sends the picture as it is (see [_open]).
   bool get soundNeedsServer => !PlayerDecoders.current.playsAudio(audio?.codec);
 
   /// The sound goes through Plex but nothing about the picture does.
-  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS, appleTv: isTvOS);
+  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS);
 
   /// Whether a track [decoders] can't decode sends the title through Plex. On a Mac, iPhone
   /// or iPad, and on Windows and Android, a film with Dolby TrueHD sound played silently
@@ -715,13 +905,39 @@ class PlayerSession extends ChangeNotifier {
     await _open(resume ? at : Duration.zero);
   }
 
+  /// The same title again in mpv, from where Android's player is (no notice: it just carries on).
+  void _exoToMpv() {
+    _exoFailed.add(item.ratingKey);
+    if (player.state.duration > Duration.zero && _resumeAt > Duration.zero) _exoStoppedAt[item.ratingKey] = _resumeAt;
+    onPlay(item);
+  }
+
   /// mpv reports recoverable problems (a hardware decoder it skipped, a bad packet) on the
   /// same stream as fatal ones, so only act if nothing has started playing.
   void _onError(String e) {
     debugPrint('player: $e');
+    // Android's player can't play it (it failed to open, has no decoder for a track picked,
+    // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
+    if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) {
+      // Profile 5's own colours couldn't start on this GPU (Dv5Gl): mpv shows it as it can.
+      if (e.contains(ExoPlayer.dv5Failed)) _handOverNote = "Couldn't draw Dolby Vision colours here: playing with mpv";
+      return _exoToMpv();
+    }
     final wasTranscoding = transcoding;
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
-      if (_disposed || player.state.duration > Duration.zero || transcoding != wasTranscoding) return;
+    // A track this build has no decoder for (MPEG-2 on a phone without a hardware one: sound,
+    // no picture) is fatal even once playing: Plex converts it.
+    // mpv also says it when a hardware decoder fails and software takes over, so only if no
+    // picture is coming 1.5 s later.
+    final noDecoder = e == 'Could not open codec.';
+    Future<void>.delayed(const Duration(milliseconds: 1500), () async {
+      if (noDecoder && player.state.duration > Duration.zero && !_disposed) {
+        final n = _native;
+        final w = n == null ? '' : await n.getProperty('video-params/w').catchError((Object _) => '');
+        if (w.isNotEmpty || player.state.tracks.video.length <= 2) return; // a picture, or no video at all
+      } else if (player.state.duration > Duration.zero) {
+        return;
+      }
+      if (_disposed || transcoding != wasTranscoding) return;
       if (!transcoding) {
         _directFailed = true;
         unawaited(_open(_resumeAt));
@@ -806,7 +1022,8 @@ class PlayerSession extends ChangeNotifier {
     final total = duration;
     var to = t < Duration.zero ? Duration.zero : t;
     if (total > Duration.zero && to > total) to = total - const Duration(seconds: 1);
-    if (transcoding && !seekStaysInStream(to: to, offset: offset, playing: _streamPosition(), buffered: player.state.buffer)) {
+    final start = streamStart;
+    if (transcoding && !seekStaysInStream(to: to, offset: offset, playing: _streamPosition() + start - offset, buffered: player.state.buffer + start - offset)) {
       // Not safely inside this transcode: restart it there, once held keys stop repeating.
       _pendingSeek = to;
       _seekTimer?.cancel();
@@ -819,7 +1036,7 @@ class PlayerSession extends ChangeNotifier {
       _seekTimer?.cancel();
       _pendingSeek = null;
     }
-    await player.seek(to - offset);
+    await player.seek(to - start);
   }
 
   /// Whether a seek to [to] can be made inside the running transcode, which starts at
@@ -897,6 +1114,11 @@ class PlayerSession extends ChangeNotifier {
         return;
       }
     }
+    final picked = audio, android = player.platform;
+    if (picked != null && android is ExoPlayer) {
+      audio = exoAudio(streams, _inFile(audioStreams), picked, android.audioSupported);
+      if (audio != picked) debugPrint('player audio: Android player has no decoder for ${picked.codec}, starting with ${audio?.codec} ${audio?.channels}ch');
+    }
     final a = audio;
     if (a != null) {
       final k = _inFile(audioStreams).indexWhere((s) => s.id == a.id);
@@ -947,6 +1169,15 @@ class PlayerSession extends ChangeNotifier {
     return (audio: sound, subtitle: picked.subtitle);
   }
 
+  /// Android's player's sound: [picked], or when nothing here takes it ([supported]: each of
+  /// [inFile]'s tracks, in file order, as ExoPlayer reports it, decoder or Passthrough) a
+  /// same-language track it plays, by [playableAudio]'s rule, before falling back to mpv.
+  @visibleForTesting
+  static PlexStream exoAudio(List<PlexStream> streams, List<PlexStream> inFile, PlexStream picked, List<bool> supported) {
+    final plays = {for (var i = 0; i < inFile.length && i < supported.length; i++) if (supported[i]) inFile[i].codec};
+    return playableAudio(streams, picked, plays.contains) ?? picked;
+  }
+
   /// Whether this platform's player plays [codec] without Plex converting it.
   bool _playsAudio(String? codec) => audioPlaysHere(codec, decoders: PlayerDecoders.current, samsung: isTizen && direct);
 
@@ -986,6 +1217,18 @@ class PlayerSession extends ChangeNotifier {
     subtitle = s;
     notifyListeners();
     _remember(subtitleId: s?.id ?? 0);
+    // Styled ASS picked while Android's player plays: mpv draws those (libass), from here.
+    if (exo && !_disposed && exoUnfit(subtitle: s)) {
+      // The next session reads the choice as it starts, so it is saved first, not after a pause.
+      if (_saveTimer?.isActive ?? false) {
+        _saveTimer!.cancel();
+        onPrefs(prefs);
+      }
+      final p = part;
+      if (p != null) await plex.selectStreams(p.id, subtitleStreamId: s!.id).catchError((Object e) => debugPrint('select streams: $e'));
+      if (!_disposed) _exoToMpv();
+      return;
+    }
     // A transcode burns subtitles in, and direct output hands picture-based ones to Plex.
     if (transcoding || needsServer) return _reopen();
     await _applySubtitle();
@@ -1133,7 +1376,7 @@ class PlayerSession extends ChangeNotifier {
       await VideoPlane.show(_planeSurface);
       return;
     }
-    await _set('hwdec', 'mediacodec');
+    await _set('hwdec', _reshape ? 'mediacodec-copy' : 'mediacodec');
     // media_kit's Android controller's list: mpv's own leaves out MPEG-2 and MPEG-4.
     await _set('hwdec-codecs', 'h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1');
     await _set('force-window', 'yes');
@@ -1169,7 +1412,8 @@ class PlayerSession extends ChangeNotifier {
   /// The order of mpv properties follows media_kit's own Android controller.
   @visibleForTesting
   Future<void> attachSurface(int wid, int width, int height) => _surfaceQueue = _surfaceQueue.then((_) async {
-    if (_disposed || !plane) return;
+    // Android's player takes the plane's surface itself (ExoPlane.kt).
+    if (_disposed || !plane || exo) return;
     if (wid == _wid) {
       if (wid != 0 && !Platform.isWindows) await _set('android-surface-size', '${width}x$height');
       return;
@@ -1183,7 +1427,9 @@ class PlayerSession extends ChangeNotifier {
     }
     if (!Platform.isWindows) await _set('android-surface-size', '${width}x$height');
     await _set('wid', '$wid');
-    await _set('vo', Platform.isWindows ? 'gpu-next' : 'mediacodec_embed');
+    // DV5 reshape: mpv draws with gpu-next on the plane's surface itself, timed to the display.
+    if (_reshape) await _set('gpu-context', 'android');
+    await _set('vo', Platform.isWindows || _reshape ? 'gpu-next' : 'mediacodec_embed');
     await _set('vid', 'auto');
     // The decoder restarts on the new surface; carry on from where playback is.
     if (ready && !_disposed) await player.seek(player.state.position);
@@ -1282,7 +1528,13 @@ class PlayerSession extends ChangeNotifier {
     final n = _native;
     if (n != null) await MpvTls.apply(n);
     // Direct output only works with the hardware decoder it was set up with.
-    if (!direct) await _set('hwdec', p.hwdec);
+    if (!direct && !plane) await _set('hwdec', _reshape ? 'mediacodec-copy' : p.hwdec);
+    // The reshape's 4K frames: the cheap scalers and no extras keep each frame's GPU time even.
+    if (_reshape) {
+      for (final (k, v) in const [('scale', 'bilinear'), ('dscale', 'bilinear'), ('correct-downscaling', 'no'), ('linear-downscaling', 'no'), ('sigmoid-upscaling', 'no'), ('dither', 'no'), ('deband', 'no'), ('hdr-compute-peak', 'no')]) {
+        await _set(k, v);
+      }
+    }
     // mpv keeps as much already-played video as it reads ahead; at 4K bitrates that is a lot
     // of memory a low-memory TV doesn't have, for little more than instant short skips back.
     if (isLowMemoryTv) await _set('demuxer-max-back-bytes', '${8 * 1024 * 1024}');
@@ -1328,6 +1580,11 @@ class PlayerSession extends ChangeNotifier {
     for (final (name, value) in p.mpvOptionPairs) {
       if (mpvOptionAllowed(name) && !(direct && name == 'hwdec')) await _set(name, value);
     }
+    // Probe `mpv=name~value/name~value`: mpv options for one measuring launch.
+    for (final o in (Probe.value('mpv') ?? '').split('/').where((o) => o.contains('~'))) {
+      final name = o.substring(0, o.indexOf('~'));
+      if (mpvOptionAllowed(name)) await _set(name, o.substring(o.indexOf('~') + 1));
+    }
   }
 
   Future<void> _setAudioDevice(String name) async {
@@ -1355,6 +1612,11 @@ class PlayerSession extends ChangeNotifier {
 
   /// Size, height, colour and background of text subtitles (libass draws them in mpv).
   Future<void> applySubtitleStyle() async {
+    // Android's player draws them (ExoPlane.kt): the same look as the app's own ([AppSubtitles]).
+    if (player.platform case final ExoPlayer android) {
+      final look = subtitleLook(height: 1, size: subtitleSize, raise: subtitleRaise, controlsShown: _controlsShown);
+      return android.setSubtitleStyle(color: subtitleSwatch.toARGB32(), background: subtitleBackground, size: look.fontSize, bottom: look.bottom, restyle: prefs.restyleSubtitles);
+    }
     await _set('sub-scale', (subtitleSize / 100).toStringAsFixed(2));
     await _set('sub-pos', '${100 - subtitleRaise - (_controlsShown ? 12 : 0)}');
     await _set('sub-color', _hex(subtitleSwatch));
@@ -1389,6 +1651,7 @@ class PlayerSession extends ChangeNotifier {
     if (shown == _controlsShown) return;
     _controlsShown = shown;
     unawaited(_set('sub-pos', '${100 - subtitleRaise - (shown ? 12 : 0)}'));
+    if (player.platform is ExoPlayer) unawaited(applySubtitleStyle());
     // With direct output the player page draws the subtitles, so it needs to move them.
     if (direct) notifyListeners();
   }
@@ -1645,18 +1908,28 @@ class PlayerSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// An error replaces any note still showing (a refusal right after "plays at Original").
+  void _clearToast() {
+    _toastTimer?.cancel();
+    toast = null;
+  }
+
   // ---------------------------------------------------------------- stats
 
   /// For the probe's log: how smoothly mpv is getting frames on screen.
   Future<void> _logVideo() async {
-    final n = _native;
-    if (n == null || _disposed) return;
+    if (_disposed) return;
     final at = int.tryParse(Probe.value('at') ?? '');
-    if (at != null && !_probeSought && ready && Probe.playing) {
+    // After 20 s of playing, so the seek is one made mid-title, not at the open.
+    if (at != null && ready && Probe.isTitle(item.ratingKey) && player.state.playing) _probePlayed++;
+    if (at != null && !_probeSought && _probePlayed >= 20) {
       _probeSought = true;
-      debugPrint('probe: seeking to ${at}s');
+      debugPrint('probe: seeking to ${at}s${transcoding ? ' (transcode from ${offset.inSeconds}s)' : ''}');
       await seekDirect(Duration(seconds: at));
     }
+    if (player.platform case final ExoPlayer android) return debugPrint('probe video: exo ${await android.stats()} pos ${position.inSeconds}s stream ${player.state.position.inSeconds}/${player.state.duration.inSeconds}s${player.state.buffering ? ' buffering' : ''}');
+    final n = _native;
+    if (n == null) return;
     Future<String> g(String p) async {
       try {
         return await n.getProperty(p);
@@ -1679,6 +1952,7 @@ class PlayerSession extends ChangeNotifier {
 
   /// What mpv is actually doing, for the info overlay.
   Future<List<(String, String)>> stats() async {
+    if (player.platform case final ExoPlayer android) return exoStats(await android.stats());
     final n = _native;
     if (n == null) return playerStats();
     Future<String> g(String p) async {
@@ -1699,7 +1973,7 @@ class PlayerSession extends ChangeNotifier {
     String fps(String v) => double.tryParse(v)?.toStringAsFixed(3) ?? '';
     final m = media;
     return [
-      ('Playback', transcoding ? 'Transcode · ${streamQuality.isOriginal ? 'Original' : streamQuality.label}' : 'Direct Play'),
+      ('Playback', transcoding ? 'Transcode · $transcodeLabel' : 'Direct Play'),
       if (m != null) ('File', [m.container?.toUpperCase(), m.resolutionLabel, if (m.bitrate != null) '${(m.bitrate! / 1000).toStringAsFixed(1)} Mbps'].whereType<String>().join(' · ')),
       ('Video', [mpvCodecLabel(r[0]), if (r[1].isNotEmpty) '${r[1]}×${r[2]}', if (r[3].isNotEmpty) '${fps(r[3])} fps'].where((s) => s.isNotEmpty).join(' · ')),
       ('Colour', [mpvPixelFormat(r[5], r[19]), if (r[6] == 'pq') 'HDR10 / PQ' else if (r[6] == 'hlg') 'HLG' else if (r[6].isNotEmpty) 'SDR'].where((s) => s.isNotEmpty).join(' · ')),
@@ -1730,16 +2004,25 @@ extension on PlayerSession {
     final st = player.state;
     String up(String? s) => s?.toUpperCase() ?? '';
     return [
-      ('Playback', transcoding ? 'Transcode · ${streamQuality.isOriginal ? 'Original' : streamQuality.label}' : 'Direct Play'),
+      ('Playback', transcoding ? 'Transcode · $transcodeLabel' : 'Direct Play'),
       if (m != null) ('File', [m.container?.toUpperCase(), m.resolutionLabel, if (m.bitrate != null) '${(m.bitrate! / 1000).toStringAsFixed(1)} Mbps'].whereType<String>().join(' · ')),
       ('Video', [up(v?.codec ?? m?.videoCodec), if (v?.width != null && v?.height != null) '${v!.width}×${v.height}', if (v?.frameRate != null) '${v!.frameRate!.toStringAsFixed(3)} fps'].where((s) => s.isNotEmpty).join(' · ')),
       ('Picture', st.width != null && st.height != null && st.width! > 0 ? '${st.width}×${st.height}' : ''),
       ('Audio', a == null ? '' : [a.label, if (a.channels != null) '${a.channels} ch', if (a.bitrate != null) '${a.bitrate} kbps'].join(' · ')),
-      ('Subtitles', sub == null ? 'Off' : [sub.label, if (sub.isImageSubtitle || transcoding) 'burned in by the server'].join(' · ')),
+      // Only a transcode burns them in: on direct play the player draws them or Plex was asked.
+      ('Subtitles', sub == null ? 'Off' : [sub.label, if (transcoding) 'burned in by the server'].join(' · ')),
       if (rate != 1) ('Speed', '$rate×'),
-      ('Player', isTizen ? 'Samsung TV player' : 'System player'),
+      ('Player', isTizen ? 'Samsung TV player' : (player.platform is ExoPlayer ? 'Android Player' : 'System player')),
     ];
   }
+
+  /// Playback Info for Android's player: Plex's view of the file, then what ExoPlayer reports.
+  List<(String, String)> exoStats(Map<Object?, Object?> x) => [
+    ...playerStats(),
+    ('Decoder', [x['videoDecoder'], if (x['audio'] != null) 'sound ${x['audio']}, ${x['channels']} ch'].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
+    ('Colour', exoPictureLabel(x)),
+    ('Dropped', '${x['dropped'] ?? 0} of ${x['rendered'] ?? 0} frames'),
+  ];
 }
 
 /// A deep shade of the title's colour for frosted panels and fades, at [alpha].

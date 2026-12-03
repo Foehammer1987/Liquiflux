@@ -21,6 +21,8 @@ class PlaybackPrefs {
     this.allowDirectStream = true,
     this.hwdec = 'auto-safe',
     this.videoOutput = 'auto',
+    this.player = 'exo',
+    this.dvReshapeSlowHeight = 0,
     this.skipBack = 10,
     this.skipForward = 30,
     this.skipIntro = SkipMode.button,
@@ -42,6 +44,7 @@ class PlaybackPrefs {
     this.audioChannels = 'auto',
     this.nightMode = false,
     this.gestures = true,
+    this.pauseScreenOff = true,
     this.volumeBoost = false,
     this.audioDevice = 'auto',
     this.aspect = 'fit',
@@ -84,8 +87,27 @@ class PlaybackPrefs {
   bool directVideo({required bool android, required bool lowMemory}) =>
       android && (videoOutput == 'direct' || videoOutput == 'plane' || (videoOutput == 'auto' && lowMemory));
 
-  /// Whether the picture goes on the surface behind the app; see [videoOutput].
+  /// Whether the picture goes on the surface behind the app; see [videoOutput]. The session
+  /// passes the see-through window (seeThroughWindow: a low-memory TV, or Android Player) as
+  /// [lowMemory], here and in [directVideo].
   bool planeVideo({required bool android, required bool lowMemory}) => android && lowMemory && (videoOutput == 'plane' || videoOutput == 'auto');
+
+  /// Android: 'exo' (the default) for Android's own player (Media3 ExoPlayer, services/exo_player.dart),
+  /// which opens the Dolby Vision decoder and draws picture subtitles itself. It plays where the
+  /// picture is on the video plane ([planeVideo]); mpv everywhere else, and for a title it can't play.
+  /// 'mpv' keeps mpv on the plane too.
+  final String player;
+
+  static const players = ['mpv', 'exo'];
+
+  /// The picture height (rows) at which this device was too slow to decode Dolby Vision profile 5
+  /// in software for gpu-next's colours (found by PlayerSession; 0 = never): profile 5 that tall
+  /// or taller plays the hardware way, smaller still gets the right colours.
+  final int dvReshapeSlowHeight;
+
+  /// The Android libmpv build a saved [dvReshapeSlowHeight] was measured with; a newer one is
+  /// measured again (liquiflux4's FFmpeg 8.1 decodes 4K where liquiflux3's couldn't).
+  static const dvDecoderBuild = 'v1.1.7-liquiflux5';
 
   /// Seconds for the skip back / forward buttons and arrow keys.
   final int skipBack;
@@ -154,6 +176,9 @@ class PlaybackPrefs {
   /// and fit or fill (ui/player/player_gestures.dart).
   final bool gestures;
 
+  /// On a phone or tablet: pause when the screen turns off or locks (off keeps playing, sound only).
+  final bool pauseScreenOff;
+
   /// Lets the volume go to 200%.
   final bool volumeBoost;
 
@@ -183,6 +208,8 @@ class PlaybackPrefs {
     bool? allowDirectStream,
     String? hwdec,
     String? videoOutput,
+    String? player,
+    int? dvReshapeSlowHeight,
     int? skipBack,
     int? skipForward,
     SkipMode? skipIntro,
@@ -204,6 +231,7 @@ class PlaybackPrefs {
     String? audioChannels,
     bool? nightMode,
     bool? gestures,
+    bool? pauseScreenOff,
     bool? volumeBoost,
     String? audioDevice,
     String? aspect,
@@ -220,6 +248,8 @@ class PlaybackPrefs {
     allowDirectStream: allowDirectStream ?? this.allowDirectStream,
     hwdec: hwdec ?? this.hwdec,
     videoOutput: videoOutput ?? this.videoOutput,
+    player: player ?? this.player,
+    dvReshapeSlowHeight: dvReshapeSlowHeight ?? this.dvReshapeSlowHeight,
     skipBack: skipBack ?? this.skipBack,
     skipForward: skipForward ?? this.skipForward,
     skipIntro: skipIntro ?? this.skipIntro,
@@ -241,6 +271,7 @@ class PlaybackPrefs {
     audioChannels: audioChannels ?? this.audioChannels,
     nightMode: nightMode ?? this.nightMode,
     gestures: gestures ?? this.gestures,
+    pauseScreenOff: pauseScreenOff ?? this.pauseScreenOff,
     volumeBoost: volumeBoost ?? this.volumeBoost,
     audioDevice: audioDevice ?? this.audioDevice,
     aspect: aspect ?? this.aspect,
@@ -264,6 +295,9 @@ class PlaybackPrefs {
     'allowDirectStream': allowDirectStream,
     'hwdec': hwdec,
     'videoOutput': videoOutput,
+    'player': player,
+    'dvReshapeSlowHeight': dvReshapeSlowHeight,
+    'dvReshapeSlowDecoder': dvDecoderBuild,
     'skipBack': skipBack,
     'skipForward': skipForward,
     'skipIntro': skipIntro.name,
@@ -285,6 +319,7 @@ class PlaybackPrefs {
     'audioChannels': audioChannels,
     'nightMode': nightMode,
     'gestures': gestures,
+    'pauseScreenOff': pauseScreenOff,
     'volumeBoost': volumeBoost,
     'audioDevice': audioDevice,
     'aspect': aspect,
@@ -318,6 +353,9 @@ class PlaybackPrefs {
       videoOutput: j['videoOutput'] == 'overlay' ? 'plane' : (videoOutputs.contains(j['videoOutput']) ? j['videoOutput'] as String : d.videoOutput),
       // 'external4kApp' (4K in Another App, removed in 0.9.49: it handed the Plex token to
       // whatever video app the TV picked) is ignored in old files and dropped on the next save.
+      player: players.contains(j['player']) ? j['player'] as String : d.player,
+      // Measured with another software decoder (an older libmpv): measure again.
+      dvReshapeSlowHeight: j['dvReshapeSlowDecoder'] == dvDecoderBuild ? n('dvReshapeSlowHeight', d.dvReshapeSlowHeight, 0, 100000) : 0,
       skipBack: n('skipBack', d.skipBack, 1, 600),
       skipForward: n('skipForward', d.skipForward, 1, 600),
       skipIntro: SkipMode.parse(j['skipIntro'], d.skipIntro),
@@ -339,6 +377,7 @@ class PlaybackPrefs {
       audioChannels: v('audioChannels', d.audioChannels),
       nightMode: v('nightMode', d.nightMode),
       gestures: v('gestures', d.gestures),
+      pauseScreenOff: v('pauseScreenOff', d.pauseScreenOff),
       volumeBoost: v('volumeBoost', d.volumeBoost),
       audioDevice: v('audioDevice', d.audioDevice),
       aspect: v('aspect', d.aspect),

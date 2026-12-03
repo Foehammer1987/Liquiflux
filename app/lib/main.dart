@@ -70,6 +70,9 @@ Future<void> _main() async {
   await Probe.init();
   // Before anything asks whether this is a low-memory TV.
   if (Probe.has('lowmem')) forceLowMemory = true;
+  if (Platform.isAndroid) {
+    seeThroughWindow = await const MethodChannel('liquiflux/window').invokeMethod<bool>('seeThrough').catchError((Object _) => null) ?? isLowMemoryTv;
+  }
   if (isTizen) debugPrint('Samsung TV, Tizen ${Platform.environment['TIZEN_API_VERSION']}, ${deviceRamMb ?? '?'} MB RAM');
   if (Platform.isAndroid) debugPrint('memory: ${deviceRamMb ?? '?'} MB RAM, ${is32BitAndroid ? '32' : '64'}-bit, low-memory mode ${isLowMemoryTv ? 'on' : 'off'}');
   if (Probe.has('blank')) {
@@ -153,7 +156,7 @@ class ConsoleApp extends StatelessWidget {
           // On a desktop the player has a layer of its own over the app, to shrink into a
           // corner of (see [PlayerDock]).
           // On a phone the design system lays out compactly (see [TouchDensity]).
-          final page = FocusTraversalGroup(policy: TvTraversalPolicy(), child: isTv ? TvCanvas(child: child!) : (PlayerDock.enabled ? PlayerDockHost(child: child!) : TouchDensity(child: child!)));
+          final page = FocusTraversalGroup(policy: TvTraversalPolicy(), child: isTv ? TvCanvas(child: child!) : (PlayerDock.enabled ? (isTouch ? TouchDensity(child: PlayerDockHost(child: child!)) : PlayerDockHost(child: child!)) : TouchDensity(child: child!)));
           return IntroGate(enabled: _intro, child: Platform.isAndroid ? BackKeyGuard(child: page) : page);
         },
         home: const Shell(),

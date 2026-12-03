@@ -14,6 +14,7 @@ import '../../services/aether_player.dart';
 import '../../services/avplay_player.dart';
 import '../../services/network_watch.dart';
 import '../../services/pip.dart';
+import '../../services/screen_off.dart';
 import '../../services/channels.dart';
 import '../../state/scope.dart';
 import '../../services/screen_brightness.dart';
@@ -33,6 +34,7 @@ import '../../services/open_party.dart';
 import '../../services/window_fullscreen.dart';
 import '../together/together_panel.dart';
 import '../tv_focus.dart';
+import '../tv_popups.dart';
 import '../player/seek_bar.dart';
 import '../spoiler.dart';
 import '../window_buttons.dart';
@@ -145,6 +147,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       server: app.server?.machineIdentifier ?? '',
       scrobbler: app.scrobbler,
     )..addListener(_changed);
+    _s.askOriginal = (mbps) => mounted ? confirmPlayOriginal(context, mbps: mbps) : Future.value(false);
     _riptide = Riptide(plex: app.plex!, server: app.settings.riptideServer, token: app.settings.riptideSignInToken)
       ..follow(widget.item)
       ..addListener(_changed);
@@ -264,15 +267,23 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
   /// The player on a phone or tablet: turned on its side and full screen (the status and
   /// navigation bars come back with a swipe), and on Android it floats in a picture-in-picture
   /// window when you go Home while it plays.
+  VoidCallback? _unwatchScreen;
+
   void _touchStart() {
     unawaited(SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     Pip.active.addListener(_pipChanged);
-    _touchPlaying = _s.player.stream.playing.listen((on) => unawaited(Pip.playing(on, aspect: _videoAspect)));
+    // Full window or in its corner, unless Settings says keep playing; waking doesn't resume.
+    _unwatchScreen = ScreenOff.watch(
+      enabled: () => mounted && AppScope.read(context).settings.playback.pauseScreenOff,
+      pause: () => unawaited(_s.player.pause()),
+    );
+    _touchPlaying = _s.player.stream.playing.listen((on) => unawaited(Pip.playing(on && !_mini, aspect: _videoAspect)));
   }
 
   void _touchEnd() {
     Pip.active.removeListener(_pipChanged);
+    _unwatchScreen?.call();
     unawaited(_touchPlaying?.cancel());
     // Only once the last player has gone (Up Next can open the next one first).
     if (_live.isNotEmpty) return;
@@ -337,8 +348,9 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
   bool get _mini => PlayerDock.enabled && PlayerDock.instance.mini;
 
   /// shortcut: no mini player with the Windows HDR plane, whose window fills the app's; move
-  /// the plane to the corner's rect if it's missed.
-  bool get _canMini => PlayerDock.enabled && !_s.plane;
+  /// the plane to the corner's rect if it's missed. A phone's or tablet's mini player works over
+  /// the plane (1.1.49).
+  bool get _canMini => PlayerDock.enabled && (isTouch || !_s.plane);
   bool _wasMini = false;
 
   /// Shrinks the player into its corner; it keeps playing while the app is used behind it.
@@ -352,6 +364,13 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     final mini = _mini;
     if (mini == _wasMini) return;
     _wasMini = mini;
+    // A phone: the app turns with the phone while the player is in its corner, with its bars.
+    if (isTouch) {
+      unawaited(SystemChrome.setPreferredOrientations(mini ? const [] : const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]));
+      unawaited(SystemChrome.setEnabledSystemUIMode(mini ? SystemUiMode.edgeToEdge : SystemUiMode.immersiveSticky));
+      // Going Home from the mini player doesn't float it over other apps.
+      unawaited(Pip.playing(!mini && _s.player.state.playing, aspect: _videoAspect));
+    }
     if (mini) {
       // Panels, the info and the pause screen don't fit in the corner.
       _pauseTimer?.cancel();
@@ -940,9 +959,10 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       key: const ValueKey('picture'),
       child: !isTouch
           ? pictureTaps
-          // Phones and tablets: swipes and pinches on the picture, off while a panel is open.
+          // Phones and tablets: swipes and pinches on the picture, off while a panel is open, and in
+          // the corner, where a drag moves the mini player (a swipe there used to seek).
           : PlayerGestures(
-              enabled: _s.prefs.gestures && _sheet == null && !_together && !_info && offer == null && !_pip,
+              enabled: _s.prefs.gestures && _sheet == null && !_together && !_info && offer == null && !_pip && !mini,
               position: () => _s.position,
               duration: () => _s.duration,
               volume: () => _s.player.state.volume.clamp(0, 100).toDouble(),
@@ -1076,12 +1096,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                           const SizedBox(width: Space.space2),
                           _RoundButton(icon: LucideIcons.info, label: 'Playback Info (I)', on: _info, tint: tint, onTap: () => setState(() => _info = !_info)),
                           const SizedBox(width: Space.space2),
-                          if (Pip.supported) ...[
+                          // A phone's picture-in-picture button is the in-app mini player (the app stays
+                          // usable around it); the system's PiP is for leaving the app.
+                          if (Pip.supported && !(isTouch && PlayerDock.enabled)) ...[
                             _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Picture in Picture', tint: tint, onTap: offer == null ? () => unawaited(Pip.enter(aspect: _videoAspect)) : null),
                             const SizedBox(width: Space.space2),
                           ],
                           if (_canMini) ...[
-                            _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
+                            _RoundButton(icon: LucideIcons.pictureInPicture2, label: isTouch ? 'Picture in Picture' : 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
                             const SizedBox(width: Space.space2),
                           ],
                           if (isDesktop && customTitleBar && !_fullscreen) const Padding(padding: EdgeInsets.only(top: 0), child: WindowButtons(height: 36)) else const SizedBox(width: Space.space4),
@@ -1431,7 +1453,7 @@ class _TitleBlock extends StatelessWidget {
               episode ? '${item.episodeCode} · ${item.title}' : [if (item.year != null) '${item.year}', if (item.contentRating != null) item.contentRating!].join(' · '),
               style: ConsoleText.body.copyWith(color: Colors.white.withValues(alpha: 0.8)),
             ),
-            if (s.ready) _Tag(s.transcoding ? 'Transcode${q.isOriginal ? '' : ' · ${q.label}'}' : 'Direct Play', color: s.transcoding ? const Color(0xFFFFB547) : accent),
+            if (s.ready) _Tag(s.transcoding ? 'Transcode${q.isOriginal ? '' : ' · ${s.transcodeLabel}'}' : 'Direct Play', color: s.transcoding ? const Color(0xFFFFB547) : accent),
             if (s.rate != 1) _Tag('${s.rate}×', color: accent),
           ],
         ),
@@ -1522,7 +1544,7 @@ class _BottomBar extends StatelessWidget {
                     child: SeekBar(
                       position: pos,
                       duration: total,
-                      buffered: s.player.state.buffer + s.offset,
+                      buffered: s.player.state.buffer + s.streamStart,
                       color: tint,
                       accent: accent,
                       markers: s.markers,
@@ -2184,7 +2206,8 @@ class _MiniControlsState extends State<_MiniControls> {
 
   Widget _build(PlayerSession s, bool playing) {
     // Paused, the controls stay up, so it's clear why the picture has stopped.
-    final show = _hover || !playing;
+    // No hover on a touch screen: the buttons stay up (tap the picture to go back to full).
+    final show = _hover || !playing || isTouch;
     return MouseRegion(
         // Clicks between the buttons go on to the picture, which expands it.
         opaque: false,
