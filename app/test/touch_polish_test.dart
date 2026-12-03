@@ -107,8 +107,9 @@ void main() {
   });
 
   group('phone layout', () {
-    testWidgets('a title on a phone on its side: the poster beside the details', (t) async {
-      await touchApp(t, size: const Size(874, 402), padding: const EdgeInsets.only(left: 62, right: 62, bottom: 21));
+    // Flat: Frosted Glass puts the art in a banner instead (phone_layout_test checks Play there).
+    testWidgets('a title on a phone on its side: the poster beside the details (Flat)', (t) async {
+      await touchApp(t, size: const Size(874, 402), padding: const EdgeInsets.only(left: 62, right: 62, bottom: 21), glass: false);
       ShellNav.of(t.element(find.descendant(of: find.byType(ShellNav), matching: find.byType(Navigator)).first)).push(const ItemDest('1'));
       for (var i = 0; i < 15; i++) {
         await t.pump(const Duration(milliseconds: 200));

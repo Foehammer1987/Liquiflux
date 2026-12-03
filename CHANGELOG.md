@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.37
+
+Show and movie pages without the boxes, with a full-width banner, in Frosted Glass.
+
+- **A banner at the top, like Home.** The title's art runs the full width of the screen from the top edge, under the search bar, and fades into the page. Its logo (when Plex has one) or name sits over the art with the year, length, genres, age rating and the ratings, and Play and the other buttons right under it. On a phone held upright the poster fills the banner and everything is centred.
+- **Open rows instead of boxes.** Cast & Crew, Episodes, Extras, More Like This, Reviews and Not in Your Library sit straight on the backdrop with headings like Home's rows. The same goes for titles from Seerr that aren't in your library yet.
+- **Ratings are links on phones, tablets and computers.** The IMDb score opens the title's IMDb page, the TMDB score its TMDB page (films and shows), and the Rotten Tomatoes scores a Rotten Tomatoes search for the title. On TVs they show as before and are never focused. The scores lost their pill outlines everywhere, also in the Home spotlight.
+- Flat theme keeps its panels. Back on the banner is a small filled button, readable on bright art.
+- Version 1.1.37+114 (Samsung packages 1.1.3700, 1.1.3701, 1.1.3702).
+
 ## 1.1.36
 
 Your own sidebar.

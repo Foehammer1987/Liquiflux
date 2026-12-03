@@ -7,9 +7,12 @@ import 'package:console_app/ui/detail/episode_list.dart';
 import 'package:console_app/ui/home/spotlight.dart';
 import 'package:console_app/ui/nav.dart';
 import 'package:console_app/ui/touch.dart';
+import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'tv_harness.dart';
 
@@ -27,6 +30,17 @@ Future<void> _open(WidgetTester t, Dest d) async {
 }
 
 void main() {
+  testWidgets('upright: a title page that fails to load keeps Retry below the search strip', (t) async {
+    // Frosted Glass title pages run to the top edge, under their banner; the error note must not.
+    final broken = MockClient((req) async => req.url.path.startsWith('/library/metadata/') ? http.Response('', 500) : fakeServers().get(req.url));
+    await touchApp(t, size: _upright, padding: _uprightPad, before: (s) => s.plex = PlexClient(baseUrl: 'http://plex.test:32400', token: 'tok', clientId: 'c', http: JsonHttp(client: broken)));
+    await _open(t, const ItemDest('1'));
+    final retry = find.text('Retry');
+    expect(retry, findsOneWidget);
+    final search = t.getRect(find.byType(TextField).first);
+    expect(t.getRect(retry).top, greaterThan(search.bottom));
+  }, skip: !isTouch);
+
   testWidgets('upright: episode titles get most of the width beside a smaller still', (t) async {
     await touchApp(t, size: _upright, padding: _uprightPad);
     await _open(t, const ItemDest('201'));

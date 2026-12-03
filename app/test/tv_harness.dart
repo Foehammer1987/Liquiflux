@@ -32,6 +32,14 @@ Map<String, dynamic> movie(int i) => {
   'art': '/library/metadata/$i/art/1',
   'audienceRating': 9.5 - (i % 40) / 10,
   'contentRating': 'PG-13',
+  // The two title pages in the goldens show every score glyph: fresh and rotten.
+  if (i == 1 || i == 201)
+    'Rating': [
+      {'image': 'imdb://image.rating', 'value': 7.9, 'type': 'audience'},
+      {'image': i == 1 ? 'rottentomatoes://image.rating.ripe' : 'rottentomatoes://image.rating.rotten', 'value': i == 1 ? 9.4 : 4.1, 'type': 'critic'},
+      {'image': i == 1 ? 'rottentomatoes://image.rating.upright' : 'rottentomatoes://image.rating.spilled', 'value': i == 1 ? 8.8 : 5.5, 'type': 'audience'},
+      {'image': 'themoviedb://image.rating', 'value': 7.6, 'type': 'audience'},
+    ],
   'duration': 6000000,
   'librarySectionID': 1,
   if (i <= 6) 'lastViewedAt': 1700000000 + i,
@@ -288,6 +296,7 @@ Future<AppState> touchApp(
   double textScale = 1,
   int settle = 40,
   void Function(AppState)? before,
+  bool glass = true,
 }) async {
   const ratio = 3.0;
   t.view.physicalSize = size * ratio;
@@ -311,8 +320,8 @@ Future<AppState> touchApp(
     AppScope(
       state: state,
       child: MaterialApp(
-        theme: ConsoleTheme.dark(),
-        darkTheme: ConsoleTheme.dark(),
+        theme: ConsoleTheme.dark(glass: glass),
+        darkTheme: ConsoleTheme.dark(glass: glass),
         themeMode: ThemeMode.dark,
         navigatorObservers: [rootRoutes, rootStack],
         builder: (context, child) => FocusTraversalGroup(policy: TvTraversalPolicy(), child: TouchDensity(child: child!)),
