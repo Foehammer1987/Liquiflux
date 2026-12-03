@@ -1,10 +1,26 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// The picture's Android SurfaceView behind the Flutter UI on 32-bit TVs (VideoPlane.kt),
-/// for the 'plane' video output. The player page leaves its area transparent so it shows.
+/// for the 'plane' video output, and on Windows the window mpv draws HDR into behind the UI
+/// (windows/runner/video_plane.cpp). The player page leaves its area transparent so it shows.
 class VideoPlane {
   static const _channel = MethodChannel('liquiflux/video_plane');
+
+  /// Windows: the monitor is in HDR, so the picture goes on the plane in HDR instead of
+  /// through an 8-bit Flutter texture. Read at launch and after each player closes.
+  static bool windowsHdr = false;
+
+  static Future<void> checkWindowsHdr() async {
+    if (!Platform.isWindows) return;
+    try {
+      windowsHdr = await _channel.invokeMethod<bool>('hdr') ?? false;
+    } catch (e) {
+      debugPrint('video plane hdr: $e');
+    }
+  }
 
   /// Called with the surface's JNI reference and size when it appears or changes, and with
   /// zeros when it goes. One player at a time owns the plane.

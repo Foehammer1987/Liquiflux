@@ -139,7 +139,8 @@ class PlayerSession extends ChangeNotifier {
   /// The picture is on a surface of its own behind the app ([VideoPlane]), which reports
   /// itself through [_planeSurface]; there is no media_kit [video] controller then. This is
   /// how Plex's app and Plezy show 4K on the 2019 Shield, where a texture got Liquiflux killed.
-  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv);
+  /// On Windows the plane is how HDR reaches an HDR monitor ([VideoPlane.windowsHdr]).
+  late final bool plane = prefs.planeVideo(android: Platform.isAndroid, lowMemory: isLowMemoryTv) || VideoPlane.windowsHdr;
 
   late final VideoController? video = plane || isTizen || isTvOS
       ? null
@@ -439,6 +440,8 @@ class PlayerSession extends ChangeNotifier {
   @override
   void dispose() {
     _awake.release();
+    // Windows HDR may have been switched meanwhile; the next title goes by the new setting.
+    unawaited(VideoPlane.checkWindowsHdr());
     _disposed = true;
     _report?.cancel();
     _probeVideo?.cancel();
@@ -1106,6 +1109,19 @@ class PlayerSession extends ChangeNotifier {
   Future<void> _setUpPlane() async {
     await _set('vo', 'null');
     await _set('vid', 'no');
+    if (Platform.isWindows) {
+      // mpv's own D3D11 output tells Windows the picture is HDR10 when it is, and stays SDR
+      // otherwise. Its window takes no input: the app's controls get it all.
+      await _set('hwdec', prefs.hwdec);
+      await _set('gpu-api', 'd3d11');
+      await _set('target-colorspace-hint', 'yes');
+      await _set('input-cursor', 'no');
+      await _set('input-vo-keyboard', 'no');
+      await _set('cursor-autohide', 'no');
+      _subs.add(player.stream.videoParams.listen((_) => _planeAspect()));
+      await VideoPlane.show(_planeSurface);
+      return;
+    }
     await _set('hwdec', 'mediacodec');
     // media_kit's Android controller's list: mpv's own leaves out MPEG-2 and MPEG-4.
     await _set('hwdec-codecs', 'h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1');
@@ -1121,6 +1137,11 @@ class PlayerSession extends ChangeNotifier {
     if (player.platform case final AvPlayPlayer av) unawaited(av.setFit(aspect));
     if (player.platform case final AetherPlayer ae) unawaited(ae.setFit(aspect));
     if (!plane) return;
+    // mpv fits the picture in its window itself; Fill shows as Fit, as on Android.
+    if (Platform.isWindows) {
+      unawaited(_set('keepaspect', aspect == 'stretch' ? 'no' : 'yes'));
+      return;
+    }
     final v = player.state.videoParams;
     final turned = v.rotate == 90 || v.rotate == 270;
     final w = (turned ? v.dh : v.dw) ?? 0;
@@ -1139,7 +1160,7 @@ class PlayerSession extends ChangeNotifier {
   Future<void> attachSurface(int wid, int width, int height) => _surfaceQueue = _surfaceQueue.then((_) async {
     if (_disposed || !plane) return;
     if (wid == _wid) {
-      if (wid != 0) await _set('android-surface-size', '${width}x$height');
+      if (wid != 0 && !Platform.isWindows) await _set('android-surface-size', '${width}x$height');
       return;
     }
     _wid = wid;
@@ -1149,9 +1170,9 @@ class PlayerSession extends ChangeNotifier {
       await _set('wid', '0');
       return;
     }
-    await _set('android-surface-size', '${width}x$height');
+    if (!Platform.isWindows) await _set('android-surface-size', '${width}x$height');
     await _set('wid', '$wid');
-    await _set('vo', 'mediacodec_embed');
+    await _set('vo', Platform.isWindows ? 'gpu-next' : 'mediacodec_embed');
     await _set('vid', 'auto');
     // The decoder restarts on the new surface; carry on from where playback is.
     if (ready && !_disposed) await player.seek(player.state.position);
@@ -1591,11 +1612,12 @@ class PlayerSession extends ChangeNotifier {
     final r = await Future.wait([
       g('frame-drop-count'), g('decoder-frame-drop-count'), g('mistimed-frame-count'), g('vo-delayed-frame-count'), //
       g('container-fps'), g('estimated-vf-fps'), g('display-fps'), g('video-sync'), g('hwdec-current'), g('video-params/w'), g('video-params/h'),
-      g('avsync'), g('time-pos'),
+      g('avsync'), g('time-pos'), g('video-params/gamma'), g('video-target-params/gamma'), g('video-target-params/primaries'), g('current-vo'),
     ]);
     debugPrint(
       'probe video: dropped ${r[0]} (decoder ${r[1]}), mistimed ${r[2]}, delayed ${r[3]}, fps ${r[4]} file / ${r[5]} shown, display ${r[6]}, '
-      'sync ${r[7]}, hwdec ${r[8]}, ${r[9]}x${r[10]}, avsync ${r[11]}, at ${r[12]}',
+      'sync ${r[7]}, hwdec ${r[8]}, ${r[9]}x${r[10]}, avsync ${r[11]}, at ${r[12]}, '
+      'file ${r[13]} -> out ${r[14]}/${r[15]}, vo ${r[16]}',
     );
   }
 

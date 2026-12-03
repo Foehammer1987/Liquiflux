@@ -23,6 +23,7 @@ import 'services/trusted_roots.dart';
 import 'state/app_state.dart';
 import 'ui/nav.dart' show rootRoutes, rootStack, showHidden;
 import 'ui/player/player_dock.dart';
+import 'ui/player/video_plane.dart';
 import 'state/scope.dart';
 import 'ui/back_key.dart';
 import 'ui/intro.dart';
@@ -98,6 +99,7 @@ Future<void> _main() async {
     SystemChrome.setSystemUIOverlayStyle(touchOverlayStyle);
   }
   await GpuMemory.init();
+  await VideoPlane.checkWindowsHdr();
   GpuMemory.showHidden = showHidden;
   if (isDesktop) {
     await windowManager.ensureInitialized();
