@@ -50,7 +50,7 @@ class PlayerSession extends ChangeNotifier {
     this.scrobbler,
     SleepTimer? sleep,
   }) : sleep = sleep ?? SleepTimer.instance,
-       quality = _probeQuality() ?? (local ? prefs.localQuality : prefs.remoteQuality),
+       quality = probeQuality(Probe.value('quality'), playing: Probe.playing) ?? (local ? prefs.localQuality : prefs.remoteQuality),
        subtitleSize = prefs.subtitleSize,
        subtitleRaise = prefs.subtitleRaise,
        subtitleColor = prefs.subtitleColor,
@@ -401,8 +401,9 @@ class PlayerSession extends ChangeNotifier {
 
   /// The probe's `quality=KBPS`, only for the title the probe plays (as `from=`), and only
   /// one of Settings' steps: any other number is ignored, so Settings' quality applies.
-  static int? _probeQuality() {
-    final q = Probe.playing ? int.tryParse(Probe.value('quality') ?? '') : null;
+  @visibleForTesting
+  static int? probeQuality(String? value, {required bool playing}) {
+    final q = playing ? int.tryParse(value ?? '') : null;
     return streamingQualities.any((s) => s.kbps == q) ? q : null;
   }
 
