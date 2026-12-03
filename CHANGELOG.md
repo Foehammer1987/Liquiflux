@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.52
+
+Passthrough no longer freezes a title when the sound can't go out as a bitstream (issue #131).
+
+- **With Passthrough on and an audio output that can't take Dolby or DTS as a bitstream** (a virtual device such as Voicemeeter, or Windows refusing exclusive mode), mpv gave up on the sound and the picture stayed on its first frame. Now, if no audio output has opened after a few seconds of playing (not while paused, buffering or seeking), the title opens again where it was with Passthrough off, so Liquiflux decodes the sound itself, and a short note says so. That sound format on that output then gets decoded sound for the rest of the app's run (TrueHD failed: later TrueHD titles go straight to decoded sound), while a title with another format (AC3, DTS) still tries Passthrough (Plex names DTS and DTS-HD MA the same, so those two count as one), and so does picking another sound track mid-title; choosing another Audio Output or starting the app again tries Passthrough again. The setting itself stays on.
+- Version 1.1.52+130 (Samsung packages 1.1.5200, 1.1.5201, 1.1.5202).
+
 ## 1.1.45
 
 Home no longer redraws the screen every frame while it sits still.
