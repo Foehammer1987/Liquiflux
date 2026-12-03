@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Colours taken from artwork, lifted so they read on a dark page.
@@ -9,42 +10,27 @@ import 'package:flutter/material.dart';
 abstract final class ArtColor {
   static final _cache = <String, Future<List<Color>>>{};
 
-  static void clear() {
-    _cache.clear();
-    _working.clear();
-  }
+  static void clear() => _cache.clear();
 
-  static final _working = <String>{};
-
-  /// How many palettes are still being worked out. The golden pictures wait for none (their
-  /// decodes finish in real time, their callbacks in test time), so a tint isn't caught midway.
+  /// Golden tests only: every artwork gets this palette at once, and [ArtTint] shows it
+  /// without fading, so a picture never depends on when a real decode finishes.
   @visibleForTesting
-  static int get working => _working.length;
-
-  static int _asks = 0;
-
-  /// How many times a palette has been asked for, cached or not. A tint whose palette was
-  /// cached still fades in over 600 ms, so the golden pictures wait until no new ones come.
-  @visibleForTesting
-  static int get asks => _asks;
+  static List<Color>? fixed;
 
   /// The artwork's most vivid colour.
   static Future<Color?> of(String url, {Map<String, String>? headers}) => paletteOf(url, headers: headers).then((p) => p.firstOrNull);
 
   /// Up to five distinct colours from the artwork, strongest first.
-  static Future<List<Color>> paletteOf(String url, {Map<String, String>? headers}) {
-    _asks++;
-    return _cache.putIfAbsent(url, () {
-      _working.add(url);
-      return _extract(ResizeImage(NetworkImage(url, headers: headers), width: 32, height: 48))
-          .catchError((Object _) {
-            // A passing failure (too many at once, a timeout) gets another try next time.
-            _cache.remove(url);
-            return const <Color>[];
-          })
-          .whenComplete(() => _working.remove(url));
-    });
-  }
+  static Future<List<Color>> paletteOf(String url, {Map<String, String>? headers}) => fixed != null
+      ? SynchronousFuture(fixed!)
+      : _cache.putIfAbsent(
+    url,
+    () => _extract(ResizeImage(NetworkImage(url, headers: headers), width: 32, height: 48)).catchError((Object _) {
+      // A passing failure (too many at once, a timeout) gets another try next time.
+      _cache.remove(url);
+      return const <Color>[];
+    }),
+  );
 
   static Future<List<Color>> _extract(ImageProvider provider) async {
     final done = Completer<ui.Image>();
@@ -187,7 +173,7 @@ class _ArtTintState extends State<ArtTint> {
     final row = i == null ? null : DistinctTints.colorAt(context, i);
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: row ?? _color ?? widget.fallback),
-      duration: const Duration(milliseconds: 600),
+      duration: ArtColor.fixed != null ? Duration.zero : const Duration(milliseconds: 600),
       curve: Curves.easeOut,
       builder: (context, c, _) => widget.builder(context, c ?? widget.fallback),
     );

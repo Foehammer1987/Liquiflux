@@ -39,4 +39,33 @@ void main() {
     expect(HSLColor.fromColor(p.first).hue, lessThan(30));
     expect(ArtColor.accent(p, p.first), p[1]);
   });
+
+  test('a turned colour sits opposite on the wheel and lift keeps it bright enough to read', () {
+    // The TV rail's edge tab is the backdrop colour turned 180 degrees, then lifted.
+    final tab = ArtColor.lift(ArtColor.rotate(orange, 180));
+    expect(ArtColor.hueDistance(tab, orange), closeTo(180, 1));
+    final hsl = HSLColor.fromColor(ArtColor.lift(const Color(0xFF102040)));
+    expect(hsl.lightness, inInclusiveRange(0.54, 0.69)); // 0.55-0.68, give or take 8-bit rounding
+    expect(hsl.saturation, greaterThanOrEqualTo(0.6));
+  });
+
+  testWidgets('ArtTint shows its fallback with no artwork, and a fixed palette at once', (t) async {
+    Color? seen;
+    Widget tint(String? url) => ArtTint(
+      url: url,
+      fallback: blue,
+      builder: (_, c) {
+        seen = c;
+        return const SizedBox();
+      },
+    );
+    await t.pumpWidget(tint(null));
+    expect(seen, blue);
+
+    ArtColor.fixed = const [amber];
+    addTearDown(() => ArtColor.fixed = null);
+    await t.pumpWidget(tint('/art/1'));
+    await t.pump();
+    expect(seen, amber, reason: 'no 600 ms fade under the golden palette');
+  });
 }

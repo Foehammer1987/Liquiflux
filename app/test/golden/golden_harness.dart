@@ -46,9 +46,13 @@ void goldenSetUp() {
     debugNetworkImageHttpClientProvider = () => _FakeImages();
     // The same spotlights and rows every run.
     HomePage.random = () => Random(7);
-    ArtColor.clear();
+    // One tint for all artwork, there at once: real ones decode in real time and land late.
+    ArtColor.fixed = const [Color(0xFF3DDC97), Color(0xFFFFB347)];
   });
-  tearDownAll(() => HomePage.random = Random.new);
+  tearDownAll(() {
+    HomePage.random = Random.new;
+    ArtColor.fixed = null;
+  });
 }
 
 /// Redraws [view] at [ratio] device pixels per logical pixel without changing the layout,
@@ -64,32 +68,11 @@ void goldenScale(WidgetTester t, {double ratio = 1}) {
   t.view.viewInsets = FakeViewPadding(left: i.left * f, top: i.top * f, right: i.right * f, bottom: i.bottom * f);
 }
 
-/// Lets pictures decode (real time) and pages settle (test time). Then, while artwork
-/// colours are still being worked out (ArtTint, such as the rail's edge tab), keeps going
-/// until they're in and their 600 ms fade is done: on a busy runner the fixed rounds weren't
-/// always enough, and the tab was drawn in a colour from partway through.
+/// Lets pictures decode (real time) and pages settle (test time).
 Future<void> goldenSettle(WidgetTester t, {int rounds = 12}) async {
-  Future<void> round() async {
+  for (var i = 0; i < rounds; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
     await t.pump(const Duration(milliseconds: 250));
-  }
-
-  final asked = ArtColor.asks;
-  for (var i = 0; i < rounds; i++) {
-    await round();
-  }
-  if (ArtColor.working == 0 && ArtColor.asks == asked) return;
-  // A tint is on its way: go on until for three rounds (750 ms, past its 600 ms fade) none
-  // is being worked out and none newly asked for. A cached one fades in all the same.
-  var quiet = 0, seen = ArtColor.asks;
-  for (var i = 0; i < 200 && quiet < 3; i++) {
-    await round();
-    if (ArtColor.working == 0 && ArtColor.asks == seen) {
-      quiet++;
-    } else {
-      quiet = 0;
-      seen = ArtColor.asks;
-    }
   }
 }
 
