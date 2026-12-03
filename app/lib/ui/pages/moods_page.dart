@@ -1,11 +1,10 @@
-import 'dart:math';
-
 import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../../state/scope.dart';
 import '../common.dart';
+import 'home_page.dart';
 
 /// Netflix-style browsing of your own library: every mood that has enough titles
 /// ("Feel-Good Comedies", "Dark Sci-Fi", "Waiting on Your Shelf"…), then every Plex genre.
@@ -22,7 +21,7 @@ class _MoodsPageState extends State<MoodsPage> {
   String _kind = 'all';
   List<MoodRow> _moods = const [];
   List<MoodRow> _genres = const [];
-  final _rng = Random();
+  final _rng = HomePage.random();
 
   @override
   void initState() {

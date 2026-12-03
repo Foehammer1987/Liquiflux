@@ -10,6 +10,7 @@ import '../../platform.dart';
 import '../../state/app_state.dart';
 import '../../state/scope.dart';
 import '../nav.dart';
+import '../pages/home_page.dart';
 import '../play.dart';
 
 /// The filters last used, so Shuffle opens the way you left it.
@@ -54,7 +55,7 @@ class _Shuffle extends StatefulWidget {
 }
 
 class _ShuffleState extends State<_Shuffle> {
-  final _rng = Random();
+  final _rng = HomePage.random();
   ShuffleFilter _filter = _last;
   List<PlexItem> _pool = const [];
   List<String> _genres = const [];

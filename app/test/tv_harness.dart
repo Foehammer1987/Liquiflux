@@ -252,7 +252,7 @@ class _NoSecrets implements SecretStore {
 /// [brandRows] false is the Apple one (no streaming-service rows on Trending). [samsung] is
 /// the Samsung store build: no brand rows, "Popular on" rows from Seerr's services, and
 /// Trending and outside rows only while Seerr answers.
-Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)? before, bool tvNetworks = true, bool brandRows = true, bool samsung = false}) async {
+Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)? before, bool tvNetworks = true, bool brandRows = true, bool samsung = false, bool canvas = true}) async {
   t.view.physicalSize = const Size(1920, 1080);
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
@@ -274,7 +274,7 @@ Future<AppState> tvApp(WidgetTester t, {int settle = 60, void Function(AppState)
         darkTheme: ConsoleTheme.dark(),
         themeMode: ThemeMode.dark,
         navigatorObservers: [rootRoutes, rootStack],
-        builder: (context, child) => FocusTraversalGroup(policy: TvTraversalPolicy(), child: TvCanvas(child: child!)),
+        builder: (context, child) => FocusTraversalGroup(policy: TvTraversalPolicy(), child: canvas ? TvCanvas(child: child!) : child!),
         home: const Shell(),
       ),
     ),
@@ -297,6 +297,7 @@ Future<AppState> touchApp(
   int settle = 40,
   void Function(AppState)? before,
   bool glass = true,
+  bool tvNetworks = false,
 }) async {
   const ratio = 3.0;
   t.view.physicalSize = size * ratio;
@@ -306,7 +307,7 @@ Future<AppState> touchApp(
   t.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(t.view.reset);
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
-  final state = AppState(SettingsStore(secrets: _NoSecrets()), channels: ChannelStore(disk: false), tvPack: fakeTvPack(), tvNetworks: false, brandRows: false)
+  final state = AppState(SettingsStore(secrets: _NoSecrets()), channels: ChannelStore(disk: false), tvPack: fakeTvPack(), tvNetworks: tvNetworks, brandRows: false)
     ..settings = const Settings(clientId: 'c', plexUrl: 'http://plex.test:32400', plexToken: 'tok', seerrUrl: 'http://seerr.test', seerrApiKey: 'key', seerrEnabled: true)
     ..plex = PlexClient(baseUrl: 'http://plex.test:32400', token: 'tok', clientId: 'c', http: JsonHttp(client: fakeServers()))
     ..seerr = SeerrClient(baseUrl: 'http://seerr.test', apiKey: 'key', http: JsonHttp(client: fakeServers()))
