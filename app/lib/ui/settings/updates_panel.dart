@@ -136,12 +136,13 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
   }
 
   String get _help {
-    if (!_u.selfUpdate) return 'Asks GitHub about new releases, at most twice a day. The app store this copy came from installs them.';
+    if (!_u.selfUpdate) return 'The app store this copy came from keeps it up to date.';
     if (isTv) {
-      return 'Asks GitHub about new releases, at most twice a day. Updates are checked, then Android asks you to confirm. '
+      return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked, then Android asks you to confirm. '
           'Android turns the sleep timer’s “turn the TV off” permission off when it updates an app, so switch it on again from the sleep timer afterwards.';
     }
-    if (!Updater.installedWithSetup) return 'Asks GitHub about new releases, at most twice a day. This is the portable copy, so download new ones from GitHub.';
-    return 'Asks GitHub about new releases, at most twice a day. Updates are checked before they install, and Liquiflux restarts.';
+    if (formBuild == 'mobile') return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked, then Android asks you to confirm.';
+    if (!Updater.installedWithSetup) return 'Asks GitHub about new releases, each time Liquiflux starts. This is the portable copy, so download new ones from GitHub.';
+    return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked before they install, and Liquiflux restarts.';
   }
 }

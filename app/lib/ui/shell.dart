@@ -352,6 +352,11 @@ class _ShellState extends State<Shell> {
           _dismiss(t);
           unawaited(updater.skip(t.version));
         },
+        // Back or the X is a "Not Now" too; only timing out unseen brings it back next launch.
+        onClose: () {
+          _dismiss(t);
+          unawaited(updater.skip(t.version));
+        },
         onDismiss: () => _dismiss(t),
         takeFocus: takeFocus,
         // Longer on a TV, where the remote has further to go to reach it.

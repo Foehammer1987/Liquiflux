@@ -157,9 +157,6 @@ class Updater extends ChangeNotifier {
   final Abi _abi;
   final MethodChannel _channel;
 
-  /// How often the automatic check runs at most.
-  static const interval = Duration(hours: 12);
-
   UpdateStage stage = UpdateStage.idle;
   UpdateInfo? available;
   String? error;
@@ -169,7 +166,6 @@ class Updater extends ChangeNotifier {
 
   /// Check for updates at launch (Settings > Advanced).
   bool auto = true;
-  DateTime? _checkedAt;
 
   /// A version the user said "Not now" to: no card for it again, Settings still offers it.
   String _skipped = '';
@@ -182,6 +178,7 @@ class Updater extends ChangeNotifier {
   final found = StreamController<UpdateInfo>.broadcast();
 
   bool _loaded = false;
+  bool _launchChecked = false;
 
   Future<File> _file() async => File('${(await _folder()).path}${Platform.pathSeparator}update.json');
 
@@ -194,7 +191,6 @@ class Updater extends ChangeNotifier {
         final j = jsonDecode(await f.readAsString());
         if (j is Map<String, dynamic>) {
           auto = j['auto'] is bool ? j['auto'] as bool : true;
-          _checkedAt = j['checkedAt'] is String ? DateTime.tryParse(j['checkedAt'] as String) : null;
           _skipped = j['skipped'] is String ? j['skipped'] as String : '';
         }
       }
@@ -227,7 +223,7 @@ class Updater extends ChangeNotifier {
     try {
       await writeAtomically(
         await _file(),
-        jsonEncode({'auto': auto, if (_checkedAt != null) 'checkedAt': _checkedAt!.toUtc().toIso8601String(), 'skipped': _skipped}),
+        jsonEncode({'auto': auto, 'skipped': _skipped}),
       );
     } catch (e) {
       debugPrint('update settings save: ${e.runtimeType}');
@@ -246,11 +242,13 @@ class Updater extends ChangeNotifier {
     await _save();
   }
 
-  /// The launch check: at most every [interval], and only if [auto].
-  Future<void> checkInBackground({DateTime? now}) async {
+  /// The launch check: once each time the app starts, and only if [auto]. Quiet when offline,
+  /// and on Android when a store installed the app (the store updates it, so no nagging).
+  Future<void> checkInBackground() async {
+    if (_launchChecked) return;
+    _launchChecked = true;
     await load();
-    final t = now ?? DateTime.now();
-    if (!auto || (_checkedAt != null && t.difference(_checkedAt!) < interval && !t.isBefore(_checkedAt!))) return;
+    if (!auto || (_os == 'android' && !selfUpdate)) return;
     final info = await check();
     if (info != null && info.version != _skipped) found.add(info);
   }
@@ -278,8 +276,6 @@ class Updater extends ChangeNotifier {
         if (j is! Map<String, dynamic>) throw const FormatException('unexpected answer');
         available = parseRelease(j, current: currentVersion, assetName: assetNameFor(os: _os, abi: _abi, mobile: formBuild == 'mobile'));
       }
-      _checkedAt = DateTime.now();
-      unawaited(_save());
       stage = available == null ? UpdateStage.upToDate : UpdateStage.available;
     } catch (e) {
       debugPrint('update check: ${errorText(e)}');

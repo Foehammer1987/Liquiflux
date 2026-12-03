@@ -156,7 +156,7 @@ void main() {
     });
   });
 
-  test('the launch check runs at most every 12 hours and announces once', () async {
+  test('the launch check runs once per start and announces once', () async {
     final tmp = Directory.systemTemp.createTempSync('upd');
     addTearDown(() => tmp.deleteSync(recursive: true));
     var calls = 0;
@@ -181,14 +181,22 @@ void main() {
     // Linux has nothing to install: Settings links to the release instead.
     expect(u.canInstall, isFalse);
 
-    // "Not now" is remembered: a later check stays quiet about that version.
+    // "Not now" is remembered: the next start checks again but stays quiet about that version.
     await u.skip('99.0.1');
     final again = Updater(os: 'linux', abi: Abi.linuxX64, folder: () async => tmp, client: MockClient((r) async => http.Response(jsonEncode(_release()), 200)));
     final later = <UpdateInfo>[];
     again.found.stream.listen(later.add);
-    await again.checkInBackground(now: DateTime.now().add(const Duration(hours: 13)));
+    await again.checkInBackground();
     await Future<void>.delayed(Duration.zero);
     expect(later, isEmpty);
     expect(again.available?.version, '99.0.1');
+
+    // A newer version than the skipped one is announced again on the next start.
+    final third = Updater(os: 'linux', abi: Abi.linuxX64, folder: () async => tmp, client: MockClient((r) async => http.Response(jsonEncode(_release(tag: 'v99.0.2')), 200)));
+    final newer = <UpdateInfo>[];
+    third.found.stream.listen(newer.add);
+    await third.checkInBackground();
+    await Future<void>.delayed(Duration.zero);
+    expect(newer.single.version, '99.0.2');
   });
 }
