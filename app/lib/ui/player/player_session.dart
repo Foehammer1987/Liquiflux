@@ -333,16 +333,13 @@ class PlayerSession extends ChangeNotifier {
   Duration get position => _pendingSeek ?? _streamPosition() + streamStart;
 
   /// Where in the title the transcode's own clock reads zero. mpv counts from where the
-  /// stream began ([offset]); Android Player reads Plex's playlist as the whole title and
-  /// counts from its start (issue #146: a resume at 20:00 showed 40:00). A direct play is 0.
-  Duration get streamStart => streamStartFor(stream: player.state.duration, title: duration, offset: offset);
+  /// stream began ([offset]); Android Player counts from the title's start (issue #146: a
+  /// resume at 20:00 showed 40:00). Both say the stream is the whole title long, so the
+  /// player is what tells them apart. A direct play is 0.
+  Duration get streamStart => streamStartFor(exo: player.platform is ExoPlayer, offset: offset);
 
-  /// [streamStart] for a transcode begun at [offset] in a title [title] long, whose stream
-  /// the player says is [stream] long (zero while it doesn't know yet): a stream longer than
-  /// what was left of the title is the whole title.
   @visibleForTesting
-  static Duration streamStartFor({required Duration stream, required Duration title, required Duration offset}) =>
-      stream > title - offset + const Duration(minutes: 1) ? Duration.zero : offset;
+  static Duration streamStartFor({required bool exo, required Duration offset}) => exo ? Duration.zero : offset;
 
   /// The last position from mpv that made sense, held while it reports one that doesn't.
   Duration _goodPosition = Duration.zero;
