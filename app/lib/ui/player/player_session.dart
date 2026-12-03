@@ -50,7 +50,7 @@ class PlayerSession extends ChangeNotifier {
     this.scrobbler,
     SleepTimer? sleep,
   }) : sleep = sleep ?? SleepTimer.instance,
-       quality = startQuality(prefs, local: local),
+       quality = startQuality(prefs, local: local, ratingKey: item.ratingKey),
        subtitleSize = prefs.subtitleSize,
        subtitleRaise = prefs.subtitleRaise,
        subtitleColor = prefs.subtitleColor,
@@ -411,14 +411,15 @@ class PlayerSession extends ChangeNotifier {
   static String deliveredLabel({required int height, int? kbps}) =>
       [if (height > 0) '${height}p', if (kbps != null && kbps > 0) '${(kbps / 1000).toStringAsFixed(1)} Mbps'].join(' · ');
 
-  /// The probe's `quality=KBPS`, only for the title the probe plays (as `from=`), and only
-  /// one of Settings' steps: any other number is ignored, so Settings' quality applies.
-  /// The quality a session starts at: Settings' (or the probe's), never one an earlier
-  /// session dropped to, such as Original after Plex refused a transcode (issue #143).
+  /// The quality a session for [ratingKey] starts at: Settings' (or the probe's), never one
+  /// an earlier session dropped to, such as Original after Plex refused a transcode (#143).
   @visibleForTesting
-  static int startQuality(PlaybackPrefs prefs, {required bool local}) =>
-      probeQuality(Probe.value('quality'), playing: Probe.playing) ?? (local ? prefs.localQuality : prefs.remoteQuality);
+  static int startQuality(PlaybackPrefs prefs, {required bool local, required String ratingKey}) =>
+      probeQuality(Probe.value('quality'), playing: Probe.isTitle(ratingKey)) ?? (local ? prefs.localQuality : prefs.remoteQuality);
 
+  /// The probe's `quality=KBPS`, only for the title the probe plays (as `from=`, also after
+  /// a hand-over to mpv), and only one of Settings' steps: any other number is ignored, so
+  /// Settings' quality applies.
   @visibleForTesting
   static int? probeQuality(String? value, {required bool playing}) {
     final q = playing ? int.tryParse(value ?? '') : null;
@@ -510,7 +511,7 @@ class PlayerSession extends ChangeNotifier {
     // An old save could hold 0 from muting; never start a title silent.
     final volume = prefs.volume.clamp(0, prefs.volumeBoost ? 200 : 100).toDouble();
     // A title the probe starts by itself plays silent.
-    await player.setVolume(Probe.playing ? 0 : (volume > 0 ? volume : 100));
+    await player.setVolume(Probe.isTitle(item.ratingKey) ? 0 : (volume > 0 ? volume : 100));
     if (_disposed) return;
     // A low-memory TV needs the graphics memory the app's artwork holds for the video
     // decoder, including the artwork on the pages behind the player. Until 1.0.4 that was
@@ -527,7 +528,7 @@ class PlayerSession extends ChangeNotifier {
     await applyMpvPrefs();
     if (_disposed) return;
     _displayReady = _matchDisplay(stream: _videoStream?.frameRate);
-    final probeFrom = Probe.playing ? int.tryParse(Probe.value('from') ?? '') : null;
+    final probeFrom = Probe.isTitle(item.ratingKey) ? int.tryParse(Probe.value('from') ?? '') : null;
     final start = carried != null
         ? (from: carried, ask: false)
         : probeFrom != null
@@ -1828,7 +1829,7 @@ class PlayerSession extends ChangeNotifier {
     if (_disposed) return;
     final at = int.tryParse(Probe.value('at') ?? '');
     // After 20 s of playing, so the seek is one made mid-title, not at the open.
-    if (at != null && ready && Probe.playing && player.state.playing) _probePlayed++;
+    if (at != null && ready && Probe.isTitle(item.ratingKey) && player.state.playing) _probePlayed++;
     if (at != null && !_probeSought && _probePlayed >= 20) {
       _probeSought = true;
       debugPrint('probe: seeking to ${at}s${transcoding ? ' (transcode from ${offset.inSeconds}s)' : ''}');

@@ -100,8 +100,8 @@ void main() {
 
   test("a drop to Original stays with that title: the next starts at Settings' quality", () {
     // The fallback only sets the session's own quality; the next episode gets a new session.
-    expect(PlayerSession.startQuality(const PlaybackPrefs(remoteQuality: 4000), local: false), 4000);
-    expect(PlayerSession.startQuality(const PlaybackPrefs(localQuality: 8000), local: true), 8000);
+    expect(PlayerSession.startQuality(const PlaybackPrefs(remoteQuality: 4000), local: false, ratingKey: '2'), 4000);
+    expect(PlayerSession.startQuality(const PlaybackPrefs(localQuality: 8000), local: true, ratingKey: '2'), 8000);
   });
 
   // Issue #145: the badge says what the server sends, not only the step picked.

@@ -96,6 +96,12 @@ abstract final class Probe {
   /// The probe started the player (`play`); it plays muted.
   static bool get playing => _playing;
   static bool _playing = false;
+
+  /// Whether [ratingKey] is the title `play` started. The switches for it (`from`, `at`,
+  /// `quality`, muting) follow the title, not the page: Android Player hands an ASS title to
+  /// mpv on a new page after `play` has returned, and that page must get them too.
+  static bool isTitle(String ratingKey) => _title == ratingKey;
+  static String? _title;
   static bool has(String flag) => _flags.contains(flag);
 
   /// The N of a `key=N` switch.
@@ -350,6 +356,7 @@ abstract final class Probe {
     _phase = 'playing ${item.title} ($ratingKey)';
     log();
     _playing = true;
+    _title = ratingKey;
     if (Platform.isWindows && has('full')) await windowManager.setFullScreen(true);
     if (!context.mounted) return;
     final mini = int.tryParse(value('mini') ?? '');
