@@ -2,6 +2,10 @@ package com.foehammer.console_app
 
 import android.annotation.TargetApi
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.Build
@@ -46,6 +50,7 @@ class MainActivity : FlutterActivity() {
     private var updater: AppUpdater? = null
     private var displayModes: DisplayModes? = null
     private var pip: PictureInPicture? = null
+    private var screenOff: BroadcastReceiver? = null
     private var exo: ExoPlane? = null
 
     /**
@@ -99,6 +104,15 @@ class MainActivity : FlutterActivity() {
         val pipChannel = MethodChannel(messenger, PictureInPicture.CHANNEL)
         pip = PictureInPicture(this, pipChannel).also { pipChannel.setMethodCallHandler(it::onMethodCall) }
         MethodChannel(messenger, ScreenBrightness.CHANNEL).setMethodCallHandler(ScreenBrightness(this)::onMethodCall)
+        // The screen going off or locking (services/screen_off.dart): the player pauses unless set not to.
+        val screenChannel = MethodChannel(messenger, "liquiflux/screen")
+        screenOff?.let { unregisterReceiver(it) }
+        screenOff = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = screenChannel.invokeMethod("off", null)
+        }.also {
+            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(it, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(it, filter)
+        }
         val exoChannel = MethodChannel(messenger, ExoPlane.CHANNEL)
         exo = ExoPlane(this, exoChannel, plane).also { exoChannel.setMethodCallHandler(it::onMethodCall) }
         MethodChannel(messenger, "liquiflux/probe").setMethodCallHandler { call, result ->
@@ -131,6 +145,8 @@ class MainActivity : FlutterActivity() {
         // Leaving the app before Dart has let go: the decoder and the sound stop with it.
         exo?.close()
         exo = null
+        screenOff?.let { unregisterReceiver(it) }
+        screenOff = null
         pip = null
         updater?.dispose()
         updater = null

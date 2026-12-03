@@ -1,7 +1,7 @@
 name: console_app
 description: "Liquiflux, a Plex client with Seerr requests built in."
 publish_to: none
-version: 1.1.53+131
+version: 1.1.54+132
 
 environment:
   sdk: ^3.8.0

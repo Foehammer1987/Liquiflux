@@ -44,6 +44,7 @@ class PlaybackPrefs {
     this.audioChannels = 'auto',
     this.nightMode = false,
     this.gestures = true,
+    this.pauseScreenOff = true,
     this.volumeBoost = false,
     this.audioDevice = 'auto',
     this.aspect = 'fit',
@@ -175,6 +176,9 @@ class PlaybackPrefs {
   /// and fit or fill (ui/player/player_gestures.dart).
   final bool gestures;
 
+  /// On a phone or tablet: pause when the screen turns off or locks (off keeps playing, sound only).
+  final bool pauseScreenOff;
+
   /// Lets the volume go to 200%.
   final bool volumeBoost;
 
@@ -227,6 +231,7 @@ class PlaybackPrefs {
     String? audioChannels,
     bool? nightMode,
     bool? gestures,
+    bool? pauseScreenOff,
     bool? volumeBoost,
     String? audioDevice,
     String? aspect,
@@ -266,6 +271,7 @@ class PlaybackPrefs {
     audioChannels: audioChannels ?? this.audioChannels,
     nightMode: nightMode ?? this.nightMode,
     gestures: gestures ?? this.gestures,
+    pauseScreenOff: pauseScreenOff ?? this.pauseScreenOff,
     volumeBoost: volumeBoost ?? this.volumeBoost,
     audioDevice: audioDevice ?? this.audioDevice,
     aspect: aspect ?? this.aspect,
@@ -313,6 +319,7 @@ class PlaybackPrefs {
     'audioChannels': audioChannels,
     'nightMode': nightMode,
     'gestures': gestures,
+    'pauseScreenOff': pauseScreenOff,
     'volumeBoost': volumeBoost,
     'audioDevice': audioDevice,
     'aspect': aspect,
@@ -370,6 +377,7 @@ class PlaybackPrefs {
       audioChannels: v('audioChannels', d.audioChannels),
       nightMode: v('nightMode', d.nightMode),
       gestures: v('gestures', d.gestures),
+      pauseScreenOff: v('pauseScreenOff', d.pauseScreenOff),
       volumeBoost: v('volumeBoost', d.volumeBoost),
       audioDevice: v('audioDevice', d.audioDevice),
       aspect: v('aspect', d.aspect),

@@ -14,6 +14,7 @@ import '../../services/aether_player.dart';
 import '../../services/avplay_player.dart';
 import '../../services/network_watch.dart';
 import '../../services/pip.dart';
+import '../../services/screen_off.dart';
 import '../../services/channels.dart';
 import '../../state/scope.dart';
 import '../../services/screen_brightness.dart';
@@ -268,11 +269,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     unawaited(SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     Pip.active.addListener(_pipChanged);
+    ScreenOff.listen();
+    ScreenOff.count.addListener(_screenOff);
     _touchPlaying = _s.player.stream.playing.listen((on) => unawaited(Pip.playing(on && !_mini, aspect: _videoAspect)));
   }
 
   void _touchEnd() {
     Pip.active.removeListener(_pipChanged);
+    ScreenOff.count.removeListener(_screenOff);
     unawaited(_touchPlaying?.cancel());
     // Only once the last player has gone (Up Next can open the next one first).
     if (_live.isNotEmpty) return;
@@ -281,6 +285,12 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     unawaited(Pip.playing(false));
     unawaited(SystemChrome.setPreferredOrientations(const []));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  }
+
+  /// The screen went off or locked: pause, full window or in its corner, unless Settings says
+  /// keep playing. Waking doesn't start it again; play does.
+  void _screenOff() {
+    if (mounted && AppScope.read(context).settings.playback.pauseScreenOff) unawaited(_s.player.pause());
   }
 
   double? get _videoAspect {

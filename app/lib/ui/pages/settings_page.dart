@@ -1081,14 +1081,30 @@ class _SettingsPageState extends State<SettingsPage> {
       if (isTouch)
         ConsolePanel(
           title: 'Touch',
-          child: _Row(
-            label: 'Player Gestures',
-            help: 'Swipe up or down on the right of the picture for volume and on the left for brightness, sideways to skip through, and pinch to fill the screen or fit it.',
-            control: ConsoleSwitch(
-              value: p.gestures,
-              onChanged: (v) => _set(app, p.copyWith(gestures: v)),
-            ),
-            last: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Row(
+                label: 'Player Gestures',
+                help: 'Swipe up or down on the right of the picture for volume and on the left for brightness, sideways to skip through, and pinch to fill the screen or fit it.',
+                control: ConsoleSwitch(
+                  value: p.gestures,
+                  onChanged: (v) => _set(app, p.copyWith(gestures: v)),
+                ),
+                last: Platform.isIOS,
+              ),
+              // An iPhone pauses by itself: the app has no background audio.
+              if (!Platform.isIOS)
+                _Row(
+                  label: 'Pause When the Screen Is Off',
+                  help: 'Pause when the screen turns off or locks; press play to carry on. Off keeps the sound playing.',
+                  control: ConsoleSwitch(
+                    value: p.pauseScreenOff,
+                    onChanged: (v) => _set(app, p.copyWith(pauseScreenOff: v)),
+                  ),
+                  last: true,
+                ),
+            ],
           ),
         ),
       ConsolePanel(

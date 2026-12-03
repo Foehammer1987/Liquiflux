@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.54
+
+Phones and tablets pause when the screen turns off (issue #139).
+
+- **Pause When the Screen Is Off** (Settings > Playback > Touch), on by default: when the screen turns off or locks, the title pauses, full window or in its corner, in Android Player or mpv. Waking the phone doesn't start it again; press play. Turn it off to keep the sound playing, as before. Going Home or into picture-in-picture doesn't count as the screen going off. Android only: an iPhone already stops.
+- The audio track asked for stays the one that plays after picking a subtitle file: Media3 then renames the tracks ("0:2"), and the order fix in 1.1.53 stopped applying.
+- Version 1.1.54+132 (Samsung packages 1.1.5400, 1.1.5401, 1.1.5402).
+
 ## 1.1.53
 
 Passthrough off on a TV box without Dolby or DTS decoders stays in Android Player (issue #137).

@@ -9,7 +9,7 @@ import 'package:console_app/ui/nav.dart';
 import 'package:console_app/ui/pages/settings_page.dart';
 import 'package:console_app/ui/touch.dart';
 import 'package:console_core/console_core.dart' show playbackLanguages;
-import 'package:console_ui/console_ui.dart' show Focusable, LucideIcons;
+import 'package:console_ui/console_ui.dart' show ConsoleSwitch, Focusable, LucideIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +79,22 @@ void main() {
       expect(find.text('Quality'), findsOneWidget);
       expect(find.text('ACCOUNT'), findsNothing);
       expect(find.byType(TouchSettingRow), findsWidgets);
+      expect(t.takeException(), isNull);
+    }, skip: skip);
+
+    testWidgets('Playback has Pause When the Screen Is Off, on; a tap turns it off (issue #139)', (t) async {
+      await touchApp(t);
+      _nav(t).go(const SettingsDest());
+      await _wait(t);
+      await _tap(t, find.text('Playback'));
+      final label = find.text('Pause When the Screen Is Off');
+      await t.scrollUntilVisible(label, 300, scrollable: find.byType(Scrollable).last);
+      await _wait(t, 3);
+      final toggle = find.descendant(of: find.ancestor(of: label, matching: find.byType(TouchSettingRow)), matching: find.byType(ConsoleSwitch));
+      expect(t.widget<ConsoleSwitch>(toggle).value, isTrue);
+      expect(_wordsWhole(t, label), isTrue);
+      await _tap(t, toggle);
+      expect(t.widget<ConsoleSwitch>(toggle).value, isFalse);
       expect(t.takeException(), isNull);
     }, skip: skip);
 
