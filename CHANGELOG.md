@@ -4,7 +4,7 @@
 
 A transcoded TrueHD 7.1 title plays its sound with Passthrough on in Android Player (issue #149).
 
-- **TrueHD 7.1 over a transcode, Passthrough on:** at a set quality, the server turned a TrueHD 7.1 track into E-AC3 7.1. In the transcode's stream, Android Player read its two parts as two different sound formats (5.1 and 4 channels) and rebuilt the sound output for each, so no sound came out and the picture stalled with it. Android now asks the server for E-AC3 no wider than 5.1, which goes out as a bitstream. Direct Play, Passthrough off, and AC3, E-AC3 and DTS sources were right and are unchanged; mpv on macOS and Linux still gets 7.1.
+- **TrueHD 7.1 over a transcode, Passthrough on:** at a set quality, the server turned a TrueHD 7.1 track into E-AC3 7.1. In the transcode's stream, Android Player read its two parts as two different sound formats (5.1 and 4 channels) and rebuilt the sound output for each, so no sound came out and the picture stalled with it. Android now asks the server for E-AC3 no wider than 5.1, which goes out as a bitstream. With Passthrough off the sound was right, and a 7.1 source now comes over a transcode as 5.1 there too (Android decodes it for the TV's speakers). Direct Play is unchanged, and so is mpv on macOS and Linux, which still gets 7.1.
 - Version 1.1.56+134 (Samsung packages 1.1.5600, 1.1.5601, 1.1.5602).
 
 ## 1.1.55
