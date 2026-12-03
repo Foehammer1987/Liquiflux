@@ -194,7 +194,8 @@ String _seed(Uri url) {
   return inner ?? url.path;
 }
 
-/// A 16x24 PNG, a slanted blend of two colours taken from [seed].
+/// A 16x24 PNG (400x160 for a clear logo, wide and big like Plex's), a slanted blend of two
+/// colours taken from [seed].
 Uint8List _picture(String seed) => _pictures.putIfAbsent(seed, () {
   var h = 0x811c9dc5;
   for (final c in seed.codeUnits) {
@@ -202,7 +203,8 @@ Uint8List _picture(String seed) => _pictures.putIfAbsent(seed, () {
   }
   final a = HSVColor.fromAHSV(1, (h % 360).toDouble(), 0.55, 0.75).toColor();
   final b = HSVColor.fromAHSV(1, ((h >> 9) % 360).toDouble(), 0.6, 0.3).toColor();
-  const w = 16, ht = 24;
+  final logo = seed.contains('clearLogo');
+  final w = logo ? 400 : 16, ht = logo ? 160 : 24;
   final raw = BytesBuilder();
   for (var y = 0; y < ht; y++) {
     raw.addByte(0);

@@ -892,6 +892,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     final offer = _s.resumeOffer;
     final mini = _mini;
     final screen = MediaQuery.sizeOf(context);
+    // The safe area the controls keep inside; the tints behind them reach past it (see _Bleed).
+    final safe = MediaQuery.paddingOf(context);
     final fromBottom = playerSheetFromBottom(screen);
     final showChrome = (_visible || _keepVisible) && !_paused && !_dismissed && offer == null && !mini && !_pip;
     _s.setControlsShown(showChrome);
@@ -911,6 +913,9 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           PlayerDock.instance.expand();
         } else if (_sheet != null || _together) {
           _closePanels();
+        } else if (_paused) {
+          // A tap beside the pause screen (in a phone's camera strip) lands here: resume, as on it.
+          _toggle();
         } else if (isTouch) {
           _touchTap(showChrome);
         } else {
@@ -971,6 +976,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
         Positioned.fill(
           child: SafeArea(
             child: Stack(
+              // The tints and the pause screen reach out past the safe area to the screen's edges.
+              clipBehavior: Clip.none,
               children: [
         // Direct video output: mpv draws no subtitles, so text ones are drawn here.
         if (_s.direct) Positioned.fill(child: IgnorePointer(child: AppSubtitles(session: _s))),
@@ -1009,8 +1016,13 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
             ),
           ),
 
-        // The pause screen: what you're watching, over a dimmed, softened picture.
-        Positioned.fill(
+        // The pause screen: what you're watching, over a dimmed, softened picture. It covers the
+        // whole screen and keeps its own text inside the safe area.
+        Positioned(
+          left: -safe.left,
+          top: -safe.top,
+          right: -safe.right,
+          bottom: -safe.bottom,
           child: IgnorePointer(
             ignoring: !_paused || _pip,
             child: AnimatedOpacity(
@@ -1025,7 +1037,10 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _toggle,
-                  child: PauseScreen(session: _s, riptide: _riptide, tint: tint, accent: accent),
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(padding: safe),
+                    child: PauseScreen(session: _s, riptide: _riptide, tint: tint, accent: accent),
+                  ),
                 ),
               ),
             ),
@@ -1037,41 +1052,44 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           visible: showChrome,
           child: Align(
             alignment: Alignment.topCenter,
-            child: Container(
-              height: 120,
+            child: _Bleed(
+              by: safe.copyWith(bottom: 0),
               decoration: BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [playerShade(tint, 0.8), Colors.transparent]),
               ),
-              child: Stack(
-                children: [
-                  if (isDesktop && customTitleBar && !_fullscreen) const Positioned.fill(child: DragToMoveArea(child: SizedBox.expand())),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Space.space4, Space.space4, 0, 0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _RoundButton(icon: LucideIcons.arrowLeft, label: 'Back', onTap: _exit),
-                        const SizedBox(width: Space.space3),
-                        Expanded(
-                          child: _TitleBlock(item: it, session: _s, tint: tint, accent: accent),
-                        ),
-                        _TogetherButton(tint: tint, ratingKey: it.ratingKey, open: _together, focusNode: _togetherFocus, onTap: _toggleTogether),
-                        const SizedBox(width: Space.space2),
-                        _RoundButton(icon: LucideIcons.info, label: 'Playback Info (I)', on: _info, tint: tint, onTap: () => setState(() => _info = !_info)),
-                        const SizedBox(width: Space.space2),
-                        if (Pip.supported) ...[
-                          _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Picture in Picture', tint: tint, onTap: offer == null ? () => unawaited(Pip.enter(aspect: _videoAspect)) : null),
+              child: SizedBox(
+                height: 120,
+                child: Stack(
+                  children: [
+                    if (isDesktop && customTitleBar && !_fullscreen) const Positioned.fill(child: DragToMoveArea(child: SizedBox.expand())),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.space4, Space.space4, 0, 0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _RoundButton(icon: LucideIcons.arrowLeft, label: 'Back', onTap: _exit),
+                          const SizedBox(width: Space.space3),
+                          Expanded(
+                            child: _TitleBlock(item: it, session: _s, tint: tint, accent: accent),
+                          ),
+                          _TogetherButton(tint: tint, ratingKey: it.ratingKey, open: _together, focusNode: _togetherFocus, onTap: _toggleTogether),
                           const SizedBox(width: Space.space2),
-                        ],
-                        if (_canMini) ...[
-                          _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
+                          _RoundButton(icon: LucideIcons.info, label: 'Playback Info (I)', on: _info, tint: tint, onTap: () => setState(() => _info = !_info)),
                           const SizedBox(width: Space.space2),
+                          if (Pip.supported) ...[
+                            _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Picture in Picture', tint: tint, onTap: offer == null ? () => unawaited(Pip.enter(aspect: _videoAspect)) : null),
+                            const SizedBox(width: Space.space2),
+                          ],
+                          if (_canMini) ...[
+                            _RoundButton(icon: LucideIcons.pictureInPicture2, label: 'Mini Player (B)', tint: tint, onTap: offer == null ? _minimize : null),
+                            const SizedBox(width: Space.space2),
+                          ],
+                          if (isDesktop && customTitleBar && !_fullscreen) const Padding(padding: EdgeInsets.only(top: 0), child: WindowButtons(height: 36)) else const SizedBox(width: Space.space4),
                         ],
-                        if (isDesktop && customTitleBar && !_fullscreen) const Padding(padding: EdgeInsets.only(top: 0), child: WindowButtons(height: 36)) else const SizedBox(width: Space.space4),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1135,8 +1153,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           child: IgnorePointer(
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: Container(
-                height: 320,
+              child: _Bleed(
+                by: safe.copyWith(top: 0),
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
                     center: const Alignment(-0.7, 1.3),
@@ -1145,6 +1163,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                     stops: const [0, 0.45, 1],
                   ),
                 ),
+                child: Container(height: 320),
               ),
             ),
           ),
@@ -1155,38 +1174,41 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           visible: showChrome,
           child: Align(
             alignment: Alignment.bottomCenter,
-            child: Container(
+            child: _Bleed(
+              by: safe.copyWith(top: 0),
               decoration: BoxDecoration(
                 gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [playerShade(tint, 0.75), Colors.transparent]),
               ),
-              padding: const EdgeInsets.fromLTRB(Space.space5, Space.space10, Space.space5, Space.space5),
-              child: MouseRegion(
-                onEnter: (_) => _overControls = true,
-                onExit: (_) {
-                  _overControls = false;
-                  // The pause screen hiding the bar isn't the pointer moving.
-                  if (!_paused) _poke();
-                },
-                child: _BottomBar(
-                  session: _s,
-                  tint: tint,
-                  accent: accent,
-                  showRemaining: _showRemaining,
-                  fullscreen: _fullscreen,
-                  sheet: _sheet,
-                  hasCast: _riptide.cast.isNotEmpty,
-                  onToggleRemaining: () => setState(() => _showRemaining = !_showRemaining),
-                  onPlayPause: _toggle,
-                  onFullscreen: _toggleFullscreen,
-                  onSheet: _openSheet,
-                  onScrub: (v) {
-                    _scrubbing = v;
-                    // The hide timer may have run out mid-scrub; start it again.
-                    if (!v && isTv) _poke();
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(Space.space5, Space.space10, Space.space5, Space.space5),
+                child: MouseRegion(
+                  onEnter: (_) => _overControls = true,
+                  onExit: (_) {
+                    _overControls = false;
+                    // The pause screen hiding the bar isn't the pointer moving.
+                    if (!_paused) _poke();
                   },
-                  playFocus: _playFocus,
-                  seekFocus: _seekFocus,
-                  sheetFocus: _sheetButtons,
+                  child: _BottomBar(
+                    session: _s,
+                    tint: tint,
+                    accent: accent,
+                    showRemaining: _showRemaining,
+                    fullscreen: _fullscreen,
+                    sheet: _sheet,
+                    hasCast: _riptide.cast.isNotEmpty,
+                    onToggleRemaining: () => setState(() => _showRemaining = !_showRemaining),
+                    onPlayPause: _toggle,
+                    onFullscreen: _toggleFullscreen,
+                    onSheet: _openSheet,
+                    onScrub: (v) {
+                      _scrubbing = v;
+                      // The hide timer may have run out mid-scrub; start it again.
+                      if (!v && isTv) _poke();
+                    },
+                    playFocus: _playFocus,
+                    seekFocus: _seekFocus,
+                    sheetFocus: _sheetButtons,
+                  ),
                 ),
               ),
             ),
@@ -1335,6 +1357,31 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       ),
     );
   }
+}
+
+/// A tint behind [child] that reaches [by] further out: past the safe area the player's
+/// controls keep inside (a phone's camera cutout, rounded corners), so it doesn't stop short of
+/// the screen's edge. Every Stack above it must leave its overflow unclipped.
+class _Bleed extends StatelessWidget {
+  const _Bleed({required this.by, required this.decoration, required this.child});
+  final EdgeInsets by;
+  final Decoration decoration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned(
+        left: -by.left,
+        top: -by.top,
+        right: -by.right,
+        bottom: -by.bottom,
+        child: IgnorePointer(child: DecoratedBox(decoration: decoration)),
+      ),
+      child,
+    ],
+  );
 }
 
 class _Fade extends StatelessWidget {
@@ -1524,7 +1571,7 @@ class _BottomBar extends StatelessWidget {
                 builder: (context, _) {
                   final pos = s.position;
                   final left = s.duration - pos;
-                  final ends = DateTime.now().add(Duration(milliseconds: (left.inMilliseconds / (s.rate <= 0 ? 1 : s.rate)).round()));
+                  final ends = PlayerSession.now().add(Duration(milliseconds: (left.inMilliseconds / (s.rate <= 0 ? 1 : s.rate)).round()));
                   final chapter = s.chapterAt(pos);
                   final sleep = s.sleep.left;
                   return Text(
