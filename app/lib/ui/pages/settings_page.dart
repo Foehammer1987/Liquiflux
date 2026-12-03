@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -1091,10 +1092,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   value: p.gestures,
                   onChanged: (v) => _set(app, p.copyWith(gestures: v)),
                 ),
-                last: Platform.isIOS,
+                last: defaultTargetPlatform != TargetPlatform.android,
               ),
-              // An iPhone pauses by itself: the app has no background audio.
-              if (!Platform.isIOS)
+              // Android only (MainActivity hears the screen go off); an iPhone stops by itself.
+              // defaultTargetPlatform is Platform.isAndroid on a device and can be set in tests.
+              if (defaultTargetPlatform == TargetPlatform.android)
                 _Row(
                   label: 'Pause When the Screen Is Off',
                   help: 'Pause when the screen turns off or locks; press play to carry on. Off keeps the sound playing.',

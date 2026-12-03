@@ -17,4 +17,16 @@ abstract final class ScreenOff {
       if (call.method == 'off') count.value++;
     });
   }
+
+  /// Calls [pause] each time the screen goes off while [enabled] says so (read then, so a
+  /// change in Settings counts at once). Waking calls nothing. Returns the way to stop.
+  static VoidCallback watch({required bool Function() enabled, required void Function() pause}) {
+    listen();
+    void off() {
+      if (enabled()) pause();
+    }
+
+    count.addListener(off);
+    return () => count.removeListener(off);
+  }
 }

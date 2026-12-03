@@ -10,6 +10,7 @@ import 'package:console_app/ui/pages/settings_page.dart';
 import 'package:console_app/ui/touch.dart';
 import 'package:console_core/console_core.dart' show playbackLanguages;
 import 'package:console_ui/console_ui.dart' show ConsoleSwitch, Focusable, LucideIcons;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,6 +97,20 @@ void main() {
       await _tap(t, toggle);
       expect(t.widget<ConsoleSwitch>(toggle).value, isFalse);
       expect(t.takeException(), isNull);
+    }, skip: skip);
+
+    testWidgets('an iPhone has no Pause When the Screen Is Off: it stops by itself', (t) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await touchApp(t);
+      _nav(t).go(const SettingsDest());
+      await _wait(t);
+      await _tap(t, find.text('Playback'));
+      final gestures = find.text('Player Gestures');
+      await t.scrollUntilVisible(gestures, 300, scrollable: find.byType(Scrollable).last);
+      await _wait(t, 3);
+      expect(find.text('Pause When the Screen Is Off'), findsNothing);
+      debugDefaultTargetPlatformOverride = null;
     }, skip: skip);
 
     testWidgets('Back from a section returns to the list, then Back leaves Settings', (t) async {

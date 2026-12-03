@@ -265,18 +265,23 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
   /// The player on a phone or tablet: turned on its side and full screen (the status and
   /// navigation bars come back with a swipe), and on Android it floats in a picture-in-picture
   /// window when you go Home while it plays.
+  VoidCallback? _unwatchScreen;
+
   void _touchStart() {
     unawaited(SystemChrome.setPreferredOrientations(const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     Pip.active.addListener(_pipChanged);
-    ScreenOff.listen();
-    ScreenOff.count.addListener(_screenOff);
+    // Full window or in its corner, unless Settings says keep playing; waking doesn't resume.
+    _unwatchScreen = ScreenOff.watch(
+      enabled: () => mounted && AppScope.read(context).settings.playback.pauseScreenOff,
+      pause: () => unawaited(_s.player.pause()),
+    );
     _touchPlaying = _s.player.stream.playing.listen((on) => unawaited(Pip.playing(on && !_mini, aspect: _videoAspect)));
   }
 
   void _touchEnd() {
     Pip.active.removeListener(_pipChanged);
-    ScreenOff.count.removeListener(_screenOff);
+    _unwatchScreen?.call();
     unawaited(_touchPlaying?.cancel());
     // Only once the last player has gone (Up Next can open the next one first).
     if (_live.isNotEmpty) return;
@@ -285,12 +290,6 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     unawaited(Pip.playing(false));
     unawaited(SystemChrome.setPreferredOrientations(const []));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
-  }
-
-  /// The screen went off or locked: pause, full window or in its corner, unless Settings says
-  /// keep playing. Waking doesn't start it again; play does.
-  void _screenOff() {
-    if (mounted && AppScope.read(context).settings.playback.pauseScreenOff) unawaited(_s.player.pause());
   }
 
   double? get _videoAspect {

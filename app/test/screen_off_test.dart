@@ -27,4 +27,36 @@ void main() {
     expect(ScreenOff.count.value, before + 2);
   });
 
+
+  testWidgets('a screen-off pauses playback while the setting is on, and not while it is off', (t) async {
+    var on = true, playing = true, pauses = 0;
+    final stop = ScreenOff.watch(
+      enabled: () => on,
+      pause: () {
+        pauses++;
+        playing = false;
+      },
+    );
+    addTearDown(stop);
+    Future<void> send(String method) => t.binding.defaultBinaryMessenger.handlePlatformMessage(
+      'liquiflux/screen',
+      const StandardMethodCodec().encodeMethodCall(MethodCall(method)),
+      (_) {},
+    );
+    await send('off');
+    expect((pauses, playing), (1, false));
+    // Waking doesn't start it again.
+    await send('on');
+    expect((pauses, playing), (1, false));
+    // Turned off in Settings: the next screen-off leaves it playing.
+    playing = true;
+    on = false;
+    await send('off');
+    expect((pauses, playing), (1, true));
+    // Once the player has gone, nothing more.
+    stop();
+    on = true;
+    await send('off');
+    expect(pauses, 1);
+  });
 }
