@@ -29,17 +29,23 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
   @override
   void initState() {
     super.initState();
-    unawaited(_u.load().then((_) {
-      if (!mounted) return;
-      if (widget.start && _u.canInstall) {
-        unawaited(_install());
-      } else if (_u.stage == UpdateStage.idle) {
-        unawaited(_u.check());
-      }
-    }));
+    unawaited(
+      _u.load().then((_) {
+        if (!mounted) return;
+        if (widget.start && _u.canInstall) {
+          unawaited(_install());
+        } else if (_u.stage == UpdateStage.idle) {
+          unawaited(_u.check());
+        }
+      }),
+    );
   }
 
-  Future<void> _install() => _u.install(beforeExit: LivePlayers.releaseAll);
+  // install only comes back when the app didn't close for the installer.
+  Future<void> _install() async {
+    await _u.install(beforeExit: LivePlayers.releaseAll);
+    LivePlayers.stayed();
+  }
 
   /// A button that can't be pressed right now. On a TV it stays focusable (and does nothing),
   /// since the remote skips a disabled button: Down from the tabs went past the whole row
@@ -77,9 +83,20 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
               const SizedBox(height: Space.space3),
               _buttons([
                 if (info != null && _u.canInstall)
-                  ConsoleButton(label: 'Update to ${info.version}', icon: LucideIcons.download, kind: ButtonKind.primary, expand: isTv, onPressed: _unless(busy, () => unawaited(_install()))),
+                  ConsoleButton(
+                    label: 'Update to ${info.version}',
+                    icon: LucideIcons.download,
+                    kind: ButtonKind.primary,
+                    expand: isTv,
+                    onPressed: _unless(busy, () => unawaited(_install())),
+                  ),
                 if (info != null)
-                  ConsoleButton(label: _u.canInstall ? 'What’s New' : 'Get It on GitHub', icon: LucideIcons.externalLink, expand: isTv, onPressed: () => unawaited(openExternal(info.pageUrl))),
+                  ConsoleButton(
+                    label: _u.canInstall ? 'What’s New' : 'Get It on GitHub',
+                    icon: LucideIcons.externalLink,
+                    expand: isTv,
+                    onPressed: () => unawaited(openExternal(info.pageUrl)),
+                  ),
                 ConsoleButton(label: 'Check Now', expand: isTv, onPressed: _unless(busy, () => unawaited(_u.check()))),
               ]),
               const SizedBox(height: Space.space4),
@@ -127,7 +144,11 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
             ),
           ),
           const SizedBox(width: Space.space4),
-          isTv ? ExcludeFocus(child: ConsoleSwitch(value: _u.auto, onChanged: (v) => unawaited(_u.setAuto(v)))) : ConsoleSwitch(value: _u.auto, onChanged: (v) => unawaited(_u.setAuto(v))),
+          isTv
+              ? ExcludeFocus(
+                  child: ConsoleSwitch(value: _u.auto, onChanged: (v) => unawaited(_u.setAuto(v))),
+                )
+              : ConsoleSwitch(value: _u.auto, onChanged: (v) => unawaited(_u.setAuto(v))),
         ],
       ),
     );
@@ -142,7 +163,8 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
           'Android turns the sleep timer’s “turn the TV off” permission off when it updates an app, so switch it on again from the sleep timer afterwards.';
     }
     if (formBuild == 'mobile') return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked, then Android asks you to confirm.';
-    if (!Updater.installedWithSetup) return 'Asks GitHub about new releases, each time Liquiflux starts. This is the portable copy, so download new ones from GitHub.';
+    if (!Updater.installedWithSetup)
+      return 'Asks GitHub about new releases, each time Liquiflux starts. This is the portable copy, so download new ones from GitHub.';
     return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked before they install, and Liquiflux restarts.';
   }
 }

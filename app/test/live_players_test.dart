@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group('LivePlayers', () {
+    setUp(LivePlayers.stayed);
     test('releaseAll lets go of open players and waits for ones already closing', () async {
       final a = Object(), b = Object();
       final closingB = Completer<void>();
@@ -40,7 +41,19 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(s);
       }
       expect(LivePlayers.leaving, isTrue, reason: 'going away is not coming back');
+      var released = false;
+      final late = Object();
+      LivePlayers.add(late, () async => released = true);
+      await tester.pump();
+      expect(released, isTrue, reason: 'one opened while leaving is let go at once');
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(LivePlayers.leaving, isFalse);
+    });
+
+    test('an update that did not close the app opens players up again', () async {
+      await LivePlayers.releaseAll(limit: const Duration(milliseconds: 10));
+      expect(LivePlayers.leaving, isTrue);
+      LivePlayers.stayed();
       expect(LivePlayers.leaving, isFalse);
     });
   });

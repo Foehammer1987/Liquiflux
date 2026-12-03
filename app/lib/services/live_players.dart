@@ -22,7 +22,14 @@ class LivePlayers {
 
   /// [player] is open; [release] lets it go (its owner's own way, surface first and so on)
   /// and reports through [going].
-  static void add(Object player, Future<void> Function() release) => _live[player] = release;
+  /// One opened while the app is [leaving] is let go at once.
+  static void add(Object player, Future<void> Function() release) {
+    _live[player] = release;
+    if (!leaving) return;
+    debugPrint('player opened while leaving the app: released');
+    // A microtask: the owner is still building it (a late field can't read itself yet).
+    unawaited(Future.microtask(release).catchError((Object e) => debugPrint('player release: $e')));
+  }
 
   /// [player] is being let go; [done] completes once it has. Returns [done], errors dropped.
   static Future<void> going(Object player, Future<void> done) {
@@ -40,14 +47,17 @@ class LivePlayers {
   static bool get leaving => _back != null;
   static AppLifecycleListener? _back;
 
+  /// The app didn't leave after all (an update that failed to start): players may open again.
+  static void stayed() {
+    _back?.dispose();
+    _back = null;
+  }
+
   /// Lets go of every open player and waits (at most [limit]) for all of them, including
   /// ones already on their way out.
   static Future<void> releaseAll({Duration limit = const Duration(seconds: 3)}) async {
     // Coming back (an Apple TV keeps the app suspended; an update that didn't install) opens up again.
-    _back ??= AppLifecycleListener(onResume: () {
-      _back?.dispose();
-      _back = null;
-    });
+    _back ??= AppLifecycleListener(onResume: stayed);
     for (final release in _live.values.toList()) {
       try {
         unawaited(release());
