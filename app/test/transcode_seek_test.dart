@@ -103,4 +103,10 @@ void main() {
     expect(PlayerSession.startQuality(const PlaybackPrefs(remoteQuality: 4000), local: false), 4000);
     expect(PlayerSession.startQuality(const PlaybackPrefs(localQuality: 8000), local: true), 8000);
   });
+
+  // Issue #145: the badge says what the server sends, not only the step picked.
+  test('the delivered stream reads as height and bitrate', () {
+    expect(PlayerSession.deliveredLabel(height: 404, kbps: 1786), '404p · 1.8 Mbps');
+    expect(PlayerSession.deliveredLabel(height: 720), '720p');
+  });
 }

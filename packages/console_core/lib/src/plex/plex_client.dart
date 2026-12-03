@@ -445,16 +445,21 @@ int? _toInt(Object? v) => v is num && v.isFinite ? v.toInt() : null;
 /// 1xxx the title can be played (directly or converted), 2xxx it can't, 3xxx the server
 /// or the file isn't available. Each comes with a sentence saying why.
 class TranscodeDecision {
-  const TranscodeDecision({this.generalCode, this.generalText, this.transcodeCode, this.transcodeText});
+  const TranscodeDecision({this.generalCode, this.generalText, this.transcodeCode, this.transcodeText, this.height, this.bitrateKbps});
 
   factory TranscodeDecision.fromJson(Map<String, dynamic> c) {
     int? code(Object? v) => v is int ? v : int.tryParse('${v ?? ''}');
     String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    // The stream the server will send: Metadata[0].Media[0].
+    Map<String, dynamic>? first(Object? v) => v is List && v.isNotEmpty && v.first is Map<String, dynamic> ? v.first as Map<String, dynamic> : null;
+    final out = first(first(c['Metadata'])?['Media']);
     return TranscodeDecision(
       generalCode: code(c['generalDecisionCode']),
       generalText: text(c['generalDecisionText']),
       transcodeCode: code(c['transcodeDecisionCode']),
       transcodeText: text(c['transcodeDecisionText']),
+      height: code(out?['height']),
+      bitrateKbps: code(out?['bitrate']),
     );
   }
 
@@ -462,6 +467,11 @@ class TranscodeDecision {
   final String? generalText;
   final int? transcodeCode;
   final String? transcodeText;
+
+  /// The picture height and total bitrate the server will send, where it says (issue #145:
+  /// a 4 Mbps step came out 404 lines high at 1.8 Mbps, from a 1.9 Mbps file).
+  final int? height;
+  final int? bitrateKbps;
 
   /// The server said it can't play or convert this (a 2xxx or 3xxx general code, or a
   /// transcode code from 2000 up). No answer at all doesn't count: older servers skip it.

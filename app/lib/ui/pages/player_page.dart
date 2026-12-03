@@ -1399,7 +1399,7 @@ class _TitleBlock extends StatelessWidget {
               episode ? '${item.episodeCode} · ${item.title}' : [if (item.year != null) '${item.year}', if (item.contentRating != null) item.contentRating!].join(' · '),
               style: ConsoleText.body.copyWith(color: Colors.white.withValues(alpha: 0.8)),
             ),
-            if (s.ready) _Tag(s.transcoding ? 'Transcode${q.isOriginal ? '' : ' · ${q.label}'}' : 'Direct Play', color: s.transcoding ? const Color(0xFFFFB547) : accent),
+            if (s.ready) _Tag(s.transcoding ? 'Transcode${q.isOriginal ? '' : ' · ${s.transcodeLabel}'}' : 'Direct Play', color: s.transcoding ? const Color(0xFFFFB547) : accent),
             if (s.rate != 1) _Tag('${s.rate}×', color: accent),
           ],
         ),

@@ -399,6 +399,18 @@ class PlayerSession extends ChangeNotifier {
   bool get isEpisode => item.type == 'episode';
   StreamQuality get streamQuality => qualityFor(quality);
 
+  /// What the server says it sends in this transcode ("404p · 1.8 Mbps"), or null where it
+  /// doesn't say. It can be under the step picked: Plex picks the size from the bitrate, and
+  /// the bitrate is capped near the file's own (issue #145).
+  String? delivered;
+
+  /// The badge's words for a transcode: what the server sends, or the step picked.
+  String get transcodeLabel => streamQuality.isOriginal ? 'Original' : (delivered ?? streamQuality.label);
+
+  @visibleForTesting
+  static String deliveredLabel({required int height, int? kbps}) =>
+      [if (height > 0) '${height}p', if (kbps != null && kbps > 0) '${(kbps / 1000).toStringAsFixed(1)} Mbps'].join(' · ');
+
   /// The probe's `quality=KBPS`, only for the title the probe plays (as `from=`), and only
   /// one of Settings' steps: any other number is ignored, so Settings' quality applies.
   /// The quality a session starts at: Settings' (or the probe's), never one an earlier
@@ -703,7 +715,8 @@ class PlayerSession extends ChangeNotifier {
         return null;
       });
       if (_disposed) return;
-      if (decision != null) debugPrint('transcode decision: $decision');
+      if (decision != null) debugPrint('transcode decision: $decision${decision.height != null ? ', sends ${decision.height}p ${decision.bitrateKbps} kbps' : ''}');
+      delivered = decision?.height != null ? deliveredLabel(height: decision!.height!, kbps: decision.bitrateKbps) : null;
       if (decision != null && decision.refused) {
         // Plex converts nothing in some formats (Dolby Vision profile 5: "DoVi (Profile 5)
         // color space is not supported", issue #143). A device that plays the file itself
@@ -1866,7 +1879,7 @@ class PlayerSession extends ChangeNotifier {
     String fps(String v) => double.tryParse(v)?.toStringAsFixed(3) ?? '';
     final m = media;
     return [
-      ('Playback', transcoding ? 'Transcode · ${streamQuality.isOriginal ? 'Original' : streamQuality.label}' : 'Direct Play'),
+      ('Playback', transcoding ? 'Transcode · $transcodeLabel' : 'Direct Play'),
       if (m != null) ('File', [m.container?.toUpperCase(), m.resolutionLabel, if (m.bitrate != null) '${(m.bitrate! / 1000).toStringAsFixed(1)} Mbps'].whereType<String>().join(' · ')),
       ('Video', [mpvCodecLabel(r[0]), if (r[1].isNotEmpty) '${r[1]}×${r[2]}', if (r[3].isNotEmpty) '${fps(r[3])} fps'].where((s) => s.isNotEmpty).join(' · ')),
       ('Colour', [mpvPixelFormat(r[5], r[19]), if (r[6] == 'pq') 'HDR10 / PQ' else if (r[6] == 'hlg') 'HLG' else if (r[6].isNotEmpty) 'SDR'].where((s) => s.isNotEmpty).join(' · ')),
@@ -1897,7 +1910,7 @@ extension on PlayerSession {
     final st = player.state;
     String up(String? s) => s?.toUpperCase() ?? '';
     return [
-      ('Playback', transcoding ? 'Transcode · ${streamQuality.isOriginal ? 'Original' : streamQuality.label}' : 'Direct Play'),
+      ('Playback', transcoding ? 'Transcode · $transcodeLabel' : 'Direct Play'),
       if (m != null) ('File', [m.container?.toUpperCase(), m.resolutionLabel, if (m.bitrate != null) '${(m.bitrate! / 1000).toStringAsFixed(1)} Mbps'].whereType<String>().join(' · ')),
       ('Video', [up(v?.codec ?? m?.videoCodec), if (v?.width != null && v?.height != null) '${v!.width}×${v.height}', if (v?.frameRate != null) '${v!.frameRate!.toStringAsFixed(3)} fps'].where((s) => s.isNotEmpty).join(' · ')),
       ('Picture', st.width != null && st.height != null && st.width! > 0 ? '${st.width}×${st.height}' : ''),
