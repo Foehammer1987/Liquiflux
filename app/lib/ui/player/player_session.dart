@@ -50,7 +50,7 @@ class PlayerSession extends ChangeNotifier {
     this.scrobbler,
     SleepTimer? sleep,
   }) : sleep = sleep ?? SleepTimer.instance,
-       quality = local ? prefs.localQuality : prefs.remoteQuality,
+       quality = int.tryParse(Probe.value('quality') ?? '') ?? (local ? prefs.localQuality : prefs.remoteQuality),
        subtitleSize = prefs.subtitleSize,
        subtitleRaise = prefs.subtitleRaise,
        subtitleColor = prefs.subtitleColor,
@@ -1760,15 +1760,16 @@ class PlayerSession extends ChangeNotifier {
 
   /// For the probe's log: how smoothly mpv is getting frames on screen.
   Future<void> _logVideo() async {
-    if (player.platform case final ExoPlayer android when !_disposed) return debugPrint('probe video: exo ${await android.stats()}');
-    final n = _native;
-    if (n == null || _disposed) return;
+    if (_disposed) return;
     final at = int.tryParse(Probe.value('at') ?? '');
     if (at != null && !_probeSought && ready && Probe.playing) {
       _probeSought = true;
-      debugPrint('probe: seeking to ${at}s');
+      debugPrint('probe: seeking to ${at}s${transcoding ? ' (transcode from ${offset.inSeconds}s)' : ''}');
       await seekDirect(Duration(seconds: at));
     }
+    if (player.platform case final ExoPlayer android) return debugPrint('probe video: exo ${await android.stats()} pos ${position.inSeconds}s${player.state.buffering ? ' buffering' : ''}');
+    final n = _native;
+    if (n == null) return;
     Future<String> g(String p) async {
       try {
         return await n.getProperty(p);

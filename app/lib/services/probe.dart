@@ -49,7 +49,9 @@ import 'gpu_memory.dart';
 /// * `nointro`: no logo animation at launch.
 /// * `playat=T`: `play` starts T seconds after launch instead of 30.
 /// * `full`: on Windows, `play` puts the window full screen first.
-/// * `at=T`: the title `play` starts plays from T seconds in.
+/// * `at=T`: once the title `play` starts is playing, it seeks to T seconds in (any player).
+/// * `quality=KBPS`: the player streams at that quality for this launch, whatever Settings
+///   says (a Plex transcode; 0 is Original), as one of Settings' steps such as 8000 or 2000.
 /// * `mpv=NAME~VALUE/NAME~VALUE`: mpv options set after the saved ones, for this launch.
 /// * `dv5sdr`: Android Player's own profile 5 colours (no Dolby Vision decoder) go out tone-mapped to SDR
 ///   even on an HDR screen.
