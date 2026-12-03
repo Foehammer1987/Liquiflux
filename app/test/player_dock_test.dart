@@ -132,6 +132,23 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('Back closes the full-window player; in its corner it is the app\'s', (tester) async {
+    await pumpApp(tester);
+    expect(dock.back(), isFalse, reason: 'nothing open');
+    dock.open((_) => player());
+    await tester.pumpAndSettle();
+    dock.minimize();
+    await tester.pumpAndSettle();
+    expect(dock.back(), isFalse, reason: 'in the corner, Back steps the app back');
+    expect(dock.active, isTrue);
+    dock.expand();
+    await tester.pumpAndSettle();
+    expect(dock.back(), isTrue);
+    await tester.pumpAndSettle();
+    expect(dock.active, isFalse);
+    expect(find.text('Library'), findsOneWidget);
+  });
+
   testWidgets('opening another title replaces the one playing, mini or not', (tester) async {
     await pumpApp(tester);
     var firstClosed = false;
