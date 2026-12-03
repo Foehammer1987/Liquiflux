@@ -146,8 +146,14 @@ void main() {
 
     test('Android states the HLS target, so AC3 and E-AC3 5.1 come through (#144)', () {
       final extra = Uri.parse(on('Android').transcodeUrl(movie(), session: 's')).queryParameters['X-Plex-Client-Profile-Extra'];
-      expect(extra, PlexClient.hlsProfileExtra);
+      expect(extra, startsWith(PlexClient.hlsProfileExtra));
       expect(extra, contains('audioCodec=eac3,ac3,aac'));
+    });
+
+    test('Android asks for E-AC3 no wider than 5.1; mpv elsewhere keeps 7.1 (#149)', () {
+      final extra = Uri.parse(on('Android').transcodeUrl(movie(), session: 's')).queryParameters['X-Plex-Client-Profile-Extra'];
+      expect(extra, contains('+add-limitation(scope=videoAudioCodec&scopeName=eac3&type=upperBound&name=audio.channels&value=6)'));
+      expect(Uri.parse(on('macOS').transcodeUrl(movie(), session: 's')).queryParameters['X-Plex-Client-Profile-Extra'], PlexClient.hlsProfileExtra);
     });
 
     test('the decision is asked with the same profile', () async {

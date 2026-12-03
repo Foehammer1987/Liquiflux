@@ -307,6 +307,12 @@ class PlexClient {
   /// listed, the server chose it over AAC).
   static const hlsProfileExtra = 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=eac3,ac3,aac&replace=true)';
 
+  /// Android's target: E-AC3 no wider than 5.1 (issue #149). From a 7.1 source (TrueHD) the
+  /// server sent E-AC3 7.1, whose second substream Android Player reads in MPEG-TS as a
+  /// 4-channel format of its own; with Passthrough on, the sound output was rebuilt for
+  /// each, never started, and the picture stalled with it.
+  static const androidProfileExtra = '$hlsProfileExtra+add-limitation(scope=videoAudioCodec&scopeName=eac3&type=upperBound&name=audio.channels&value=6)';
+
   /// How much the player buffers ahead, in KB, told to the server with each transcode as
   /// Plex's own apps do (mediaBufferSize), so its throttling leaves the player enough room.
   static const mediaBufferKb = 102400;
@@ -361,7 +367,7 @@ class PlexClient {
     // is said outright: Generic has no transcode target of its own. Android says it too:
     // the server's Android profile turned AC3 and E-AC3 5.1 into stereo AAC (issue #144),
     // and both of Android's players decode AC3 and E-AC3 (or pass them through).
-    if (profileName != null || platform == 'Android') 'X-Plex-Client-Profile-Extra': hlsProfileExtra,
+    if (platform == 'Android') 'X-Plex-Client-Profile-Extra': androidProfileExtra else if (profileName != null) 'X-Plex-Client-Profile-Extra': hlsProfileExtra,
     'X-Plex-Token': token,
     'X-Plex-Client-Identifier': clientId,
   }).toString();
