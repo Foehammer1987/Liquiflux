@@ -5,6 +5,7 @@
 Phones and tablets pause when the screen turns off (issue #139).
 
 - **Pause When the Screen Is Off** (Settings > Playback > Touch), on by default: when the screen turns off or locks, the title pauses, full window or in its corner, in Android Player or mpv. Waking the phone doesn't start it again; press play. Turn it off to keep the sound playing, as before. Going Home or into picture-in-picture doesn't count as the screen going off. Android only: an iPhone already stops.
+- Developer: three probe switches for test runs, so Settings stay as they are: `quality=KBPS` (one of Settings' steps; 0 is Original), `from=T` (start T seconds in, as Resume does) and `at=T` (after 20 s of playing, seek to T seconds in). Android Player's probe line logs its position and buffering.
 - Version 1.1.54+132 (Samsung packages 1.1.5400, 1.1.5401, 1.1.5402).
 
 ## 1.1.53

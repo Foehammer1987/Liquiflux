@@ -50,7 +50,7 @@ class PlayerSession extends ChangeNotifier {
     this.scrobbler,
     SleepTimer? sleep,
   }) : sleep = sleep ?? SleepTimer.instance,
-       quality = int.tryParse(Probe.value('quality') ?? '') ?? (local ? prefs.localQuality : prefs.remoteQuality),
+       quality = _probeQuality() ?? (local ? prefs.localQuality : prefs.remoteQuality),
        subtitleSize = prefs.subtitleSize,
        subtitleRaise = prefs.subtitleRaise,
        subtitleColor = prefs.subtitleColor,
@@ -389,6 +389,13 @@ class PlayerSession extends ChangeNotifier {
   List<PlexChapter> get chapters => item.chapters;
   bool get isEpisode => item.type == 'episode';
   StreamQuality get streamQuality => qualityFor(quality);
+
+  /// The probe's `quality=KBPS`, only for the title the probe plays (as `from=`), and only
+  /// one of Settings' steps: any other number is ignored, so Settings' quality applies.
+  static int? _probeQuality() {
+    final q = Probe.playing ? int.tryParse(Probe.value('quality') ?? '') : null;
+    return streamingQualities.any((s) => s.kbps == q) ? q : null;
+  }
 
   PlexChapter? chapterAt(Duration t) {
     final ms = t.inMilliseconds;
