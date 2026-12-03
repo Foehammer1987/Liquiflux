@@ -29,6 +29,7 @@ class Settings {
     this.glass = true,
     this.homeTrailers = true,
     this.spotlightTrailers = false,
+    this.homeBanner = 'continue',
     this.traktClientId = '',
     this.traktClientSecret = '',
     this.anilistClientId = '',
@@ -85,6 +86,10 @@ class Settings {
   /// On 32-bit Android, where [homeTrailers] can't apply: trailers only while focus is on the
   /// spotlight's buttons, their player freed when it leaves. Off until it has proved itself.
   final bool spotlightTrailers;
+
+  /// What the Home banner features: 'continue' (Continue Watching, the library when that's
+  /// empty), 'library' (well-rated titles from every library) or 'mix'.
+  final String homeBanner;
 
   /// A Trakt app's client ID; turns on Trakt's live trending charts. Kept with the other
   /// credentials, since it's what Trakt counts your usage against.
@@ -191,6 +196,7 @@ class Settings {
       glass: s.glass,
       homeTrailers: s.homeTrailers,
       spotlightTrailers: s.spotlightTrailers,
+      homeBanner: s.homeBanner,
       traktClientId: s.traktClientId,
       traktClientSecret: s.traktClientSecret,
       anilistClientId: s.anilistClientId,
@@ -245,6 +251,7 @@ class Settings {
     bool? glass,
     bool? homeTrailers,
     bool? spotlightTrailers,
+    String? homeBanner,
     String? traktClientId,
     String? traktClientSecret,
     String? anilistClientId,
@@ -297,6 +304,7 @@ class Settings {
     glass: glass ?? this.glass,
     homeTrailers: homeTrailers ?? this.homeTrailers,
     spotlightTrailers: spotlightTrailers ?? this.spotlightTrailers,
+    homeBanner: homeBanner ?? this.homeBanner,
     clientId: clientId,
   );
 }
@@ -481,6 +489,7 @@ class SettingsStore {
       glass: _bool(j, 'glass') ?? true,
       homeTrailers: _bool(j, 'homeTrailers') ?? true,
       spotlightTrailers: _bool(j, 'spotlightTrailers') ?? false,
+      homeBanner: const {'continue', 'library', 'mix'}.contains(_str(j, 'homeBanner')) ? _str(j, 'homeBanner')! : 'continue',
       traktClientId: env['CONSOLE_TRAKT_ID'] ?? secrets['traktClientId']!,
       traktClientSecret: secrets['traktClientSecret']!,
       anilistClientId: RegExp(r'^\d{1,10}$').hasMatch(_str(j, 'anilistClientId') ?? '') ? _str(j, 'anilistClientId')! : '',
@@ -539,6 +548,7 @@ class SettingsStore {
       'glass': s.glass,
       'homeTrailers': s.homeTrailers,
       'spotlightTrailers': s.spotlightTrailers,
+      'homeBanner': s.homeBanner,
       'region': s.region,
       'playback': s.playback.toJson(),
       'taste': s.taste.toJson(),

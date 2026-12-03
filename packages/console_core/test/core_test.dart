@@ -276,6 +276,18 @@ void main() {
       expect(picks.every((p) => scoreOf(p) >= 2), isTrue);
     });
 
+    test('Home Banner: Continue Watching, its library fallback, and Mix', () {
+      final pool = [for (var i = 0; i < 12; i++) item('t$i', i.isEven ? 'movie' : 'show', 8)];
+      final deck = [item('d1', 'episode', 0), item('d2', 'movie', 0), item('d3', 'episode', 0, art: false)];
+      expect(pickBanner('continue', deck, pool, random: Random(1)).map((p) => p.ratingKey), ['d1', 'd2']);
+      expect(pickBanner('continue', const [], pool, random: Random(1)).length, 7);
+      expect(pickBanner('library', deck, pool, random: Random(1)).any((p) => p.ratingKey.startsWith('d')), isFalse);
+      final mix = pickBanner('mix', deck, pool, random: Random(1)).map((p) => p.ratingKey).toList();
+      expect(mix.length, 7);
+      expect(mix.take(4).where((k) => k.startsWith('d')), ['d1', 'd2']);
+      expect(mix[0], 'd1');
+    });
+
     test('a re-roll avoids the last set while there are others to pick', () {
       final pool = [for (var i = 0; i < 12; i++) item('t$i', i.isEven ? 'movie' : 'show', 8)];
       final first = pickSpotlights(pool, count: 5, random: Random(3)).map((p) => p.ratingKey).toSet();

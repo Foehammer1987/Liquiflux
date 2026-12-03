@@ -1498,6 +1498,12 @@ class _SettingsPageState extends State<SettingsPage> {
             help: isTv ? 'Flat is lighter on TVs with little memory.' : 'Flat is lighter on older graphics cards.',
             control: ConsoleSegmented<bool>(options: const [(true, 'Frosted Glass'), (false, 'Flat')], value: s.glass, onChanged: app.setGlass),
           ),
+          if (!isTv && !isTouch) const SizedBox(height: Space.space4),
+          ..._choice(
+            label: 'Home Banner',
+            help: 'What the big banner at the top of Home shows. Continue Watching shows your library while there’s nothing to continue.',
+            control: ConsoleSegmented<String>(options: const [('continue', 'Continue Watching'), ('library', 'Whole Library'), ('mix', 'Mix')], value: s.homeBanner, onChanged: app.setHomeBanner),
+          ),
           if (trailersSupported) ...[
             if (!isTv && !isTouch) const SizedBox(height: Space.space4),
             ..._choice(
@@ -1724,7 +1730,7 @@ enum _Section {
   playback('Playback', 'Watching', LucideIcons.play, 'Quality, skipping, Up Next'),
   audio('Audio & Subtitles', 'Watching', LucideIcons.captions, 'Languages, subtitle style, sound'),
   video('Video', 'Watching', LucideIcons.monitor, 'Decoding, picture size'),
-  appearance('Appearance', 'App', LucideIcons.palette, 'Theme, trailers, spoilers'),
+  appearance('Appearance', 'App', LucideIcons.palette, 'Theme, Home banner, trailers, spoilers'),
   notifications('Notifications', 'App', LucideIcons.bell, 'When a request is ready'),
   advanced('Advanced', 'App', LucideIcons.slidersHorizontal, 'Updates, mpv, image cache'),
   about('About', 'App', LucideIcons.info, 'Licenses, privacy policy');

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.35
+
+Pick what the Home banner shows.
+
+- **Home Banner setting** (Settings > Appearance): Continue Watching, Whole Library or Mix. Continue Watching is the new default: the banner rotates through what you're in the middle of, with Resume and the time left, and shows your library while there's nothing to continue. Whole Library is the banner as it was. Mix takes turns between the two, each show once.
+- Banner titles you're partway through are labelled "Continue Watching".
+- **Search shows the banner** before you type anything, edge to edge like Home (no trailers there).
+- Version 1.1.35+112 (Samsung packages 1.1.3500, 1.1.3501, 1.1.3502).
+
 ## 1.1.34
 
 HDR on Windows.

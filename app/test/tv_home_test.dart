@@ -1,4 +1,5 @@
 import 'package:console_app/platform.dart';
+import 'package:console_app/ui/nav.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,5 +49,22 @@ void main() {
     expect(focused(), 'spotlight play');
     // From there Back leaves the app (on Android only, so not here).
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('empty Search shows the banner: Play takes focus, Up reaches the search box and Down comes back', skip: !isTv, (t) async {
+    await tvApp(t);
+    ShellNav.of(t.element(find.descendant(of: find.byType(ShellNav), matching: find.byType(Navigator)).first)).go(const SearchDest(''));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(focused(), 'spotlight play');
+    await press(t, LogicalKeyboardKey.arrowUp);
+    expect(focused(), 'search');
+    await press(t, LogicalKeyboardKey.arrowDown);
+    expect(focused(), 'spotlight play');
+    await press(t, LogicalKeyboardKey.arrowRight);
+    expect(focused(), 'spotlight info');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 1));
   });
 }

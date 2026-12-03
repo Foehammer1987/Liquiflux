@@ -410,6 +410,12 @@ class AppState extends ChangeNotifier {
     await _store.save(settings);
   }
 
+  Future<void> setHomeBanner(String v) async {
+    settings = settings.copyWith(homeBanner: v);
+    notifyListeners();
+    await _store.save(settings);
+  }
+
   Future<void> setHomeTrailers(bool on) async {
     settings = settings.copyWith(homeTrailers: on);
     notifyListeners();
