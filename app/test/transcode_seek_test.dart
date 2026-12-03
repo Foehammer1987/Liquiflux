@@ -77,5 +77,16 @@ void main() {
       expect(exo(const Duration(minutes: 25)), isFalse);
       expect(exo(const Duration(minutes: 20, seconds: 15)), isFalse);
     });
+
+    test('mpv: the same seeks give the same answers on its own clock', () {
+      bool mpv(Duration to) {
+        final s = PlayerSession.streamStartFor(exo: false, offset: from);
+        return PlayerSession.seekStaysInStream(to: to, offset: from, playing: const Duration(seconds: 18) + s - from, buffered: const Duration(minutes: 1) + s - from);
+      }
+
+      expect(mpv(const Duration(minutes: 20, seconds: 30)), isTrue);
+      expect(mpv(const Duration(minutes: 25)), isFalse);
+      expect(mpv(const Duration(minutes: 20, seconds: 15)), isFalse);
+    });
   });
 }
