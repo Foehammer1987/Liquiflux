@@ -59,7 +59,7 @@ powershell -File tools/passthrough-check.ps1 -Platform windows -Titles 'ac3=<key
 signed in to.
 
 It needs a build with the `passthrough`/`nopassthrough` probe switches: Android Player's from
-#109, mpv's and Windows' from #132. Merge those before this pass means anything; this tool itself
+#109, mpv's and Windows' from #132, and `quality`, `from` and `at` from #140. Merge those before this pass means anything; this tool itself
 only reads what the app does. The app reads the switches each time the probe starts it, warm or
 cold, so the runs need no restart in between.
 
@@ -76,12 +76,17 @@ cold, so the runs need no restart in between.
   before or after the pause and the seek.
 - **Windows, on:** the bitstream output opens, or (a virtual device, or Windows refusing
   exclusive mode) the app falls back to decoded sound after about 6 seconds; either way the
-  picture moves and stays in sync. Run once from the start and once from 10 minutes in.
+  picture moves and stays in sync. Run once from the start and once from 10 minutes in
+  (`from=600`, as Resume).
 - **Windows, off:** plays, in sync.
-- **Transcoded:** the same rules. With Passthrough on, the transcode must still bring the format
-  out as a bitstream. If the server converts the sound (to stereo AAC, say), the output is PCM
-  and the run fails; Tautulli's `audio_decision` for the session says what the server did.
-- **Any run, "not delivered as …":** the probe asked for Direct Play or a transcode and the log
-  shows the other (Direct Play off in Settings, or the build is older than 1.1.54).
+- **Transcoded:** the same rules. With Passthrough on, the transcode must still bring AC3, E-AC3
+  or DTS out as a bitstream. If the server converts the sound (to stereo AAC, say), the output is
+  PCM and the run fails; Tautulli's `audio_decision` for the session says what the server did.
+  TrueHD and DTS-HD MA can't ride an HLS transcode, so the server always converts them: for those
+  two, any sound in real time passes (the result says "server converts").
+- **Any run, "not delivered as …":** the probe asked for Direct Play or a transcode and the last
+  `probe stream: direct|transcode` line in the log (written when the player opens a title, by
+  every build since 1.0.14) shows the other: Direct Play off in Settings, a fallback mid-run, or
+  a build older than 1.1.54 that ignores `quality`.
 
 The exit code is 1 if anything failed.

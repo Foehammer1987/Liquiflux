@@ -23,9 +23,13 @@
 # rules apply: with Passthrough on, a transcode must still bring a bitstream out. A run that didn't
 # get the delivery it asked for (the log's "probe stream: direct|transcode") fails.
 #
-# Probe switches used: play, playat, quit (Windows), at (Windows), passthrough / nopassthrough,
-# quality, player (Android), noscrobble, nointro. Nothing in Settings is changed. quality needs a
-# build from 1.1.54 (#140).
+# With Passthrough on, TrueHD and DTS-HD MA through a transcode pass with any sound in real time:
+# HLS can't carry them, so the server converts them.
+#
+# Probe switches used: play, playat, quit (Windows), from (Windows), passthrough / nopassthrough,
+# quality, player (Android), noscrobble, nointro. Nothing in Settings is changed. quality and from
+# need a build from 1.1.54 (#140); "probe stream: direct|transcode" is logged by every build
+# since 1.0.14, when the player opens a title.
 param(
   [Parameter(Mandatory)][ValidateSet('android', 'windows')][string]$Platform,
   # Format=ratingKey pairs, e.g. 'ac3=946,eac3=6953'. Names: ac3, eac3, dts, dtshd, truehd.
@@ -52,7 +56,9 @@ $results = New-Object System.Collections.ArrayList
 $deliveries = if ($Delivery -eq 'both') { @('direct', 'transcode') } else { @($Delivery) }
 # The probe switch for a delivery, and whether the log shows the stream went that way.
 function QualityFlag([string]$d) { if ($d -eq 'transcode') { ",quality=$Quality" } else { ',quality=0' } }
-function DeliveredAs([string]$text, [string]$d) { $text -match "probe stream: $d" }
+# The last "probe stream:" line: a run that falls back from one delivery to the other mid-run
+# counts as the one it ended in.
+function DeliveredAs([string]$text, [string]$d) { $m = [regex]::Matches($text, 'probe stream: (\w+)'); $m.Count -gt 0 -and $m[$m.Count - 1].Groups[1].Value -eq $d }
 function Result([string]$fmt, [string]$mode, [bool]$ok, [string]$detail) {
   [void]$results.Add([pscustomobject]@{ Format = $fmt; Mode = $mode; Result = $(if ($ok) { 'PASS' } else { 'FAIL' }); Detail = $detail })
   Log "$fmt $mode $(if ($ok) { 'PASS' } else { 'FAIL' }): $detail"
@@ -111,8 +117,12 @@ function Run-Android($fmt, $key, [bool]$on, [string]$d) {
   $play = $flows | Select-Object -First 1
   $notes = @()
   $ok = $true
+  # HLS can't carry TrueHD or DTS-HD MA, so a transcode converts them: with Passthrough on, any
+  # sound in real time (PCM, or an AC3/E-AC3 bitstream) passes for those two.
+  $wantBits = $on -and -not ($d -eq 'transcode' -and $fmt -in 'truehd', 'dtshd')
+  if ($on -and -not $wantBits) { $notes += "server converts $fmt in a transcode" }
   if (-not $play) { $ok = $false; $notes += 'no output playing' }
-  elseif ($on -and -not (Bitstream $play.T)) { $ok = $false; $notes += "PCM output ($($play.T.Format), $($play.T.Type)), no bitstream" }
+  elseif ($wantBits -and -not (Bitstream $play.T)) { $ok = $false; $notes += "PCM output ($($play.T.Format), $($play.T.Type)), no bitstream" }
   elseif (-not $on -and (Bitstream $play.T)) { $ok = $false; $notes += "bitstream output ($(($flows | Where-Object { Bitstream $_.T } | ForEach-Object { $_.T.Format }) -join ', ')) with Passthrough off" }
   if ($play) {
     $notes += "$($play.T.Type) $($play.T.Format) $($play.T.Rate) Hz mask $($play.T.Mask), frames x$($play.Real) of real time"
@@ -128,13 +138,13 @@ function Run-Android($fmt, $key, [bool]$on, [string]$d) {
   Adb shell input keyevent KEYCODE_MEDIA_PLAY_PAUSE | Out-Null; Start-Sleep 4
   $r1 = Snap; Start-Sleep 4; $r2 = Snap
   $resumed = Flowing $r1 $r2
-  if (-not $resumed -or ($on -and -not (Bitstream $resumed.T))) { $ok = $false; $notes += 'no bitstream/sound after resume' }
+  if (-not $resumed -or ($wantBits -and -not (Bitstream $resumed.T))) { $ok = $false; $notes += 'no bitstream/sound after resume' }
   elseif (-not $on -and (Bitstream $resumed.T)) { $ok = $false; $notes += 'bitstream after resume with Passthrough off' }
   foreach ($i in 1..3) { Adb shell input keyevent KEYCODE_MEDIA_FAST_FORWARD | Out-Null; Start-Sleep 1 }
   Start-Sleep 6
   $k1 = Snap; Start-Sleep 4; $k2 = Snap
   $sought = Flowing $k1 $k2
-  if (-not $sought -or ($on -and -not (Bitstream $sought.T))) { $ok = $false; $notes += 'no bitstream/sound after seek' }
+  if (-not $sought -or ($wantBits -and -not (Bitstream $sought.T))) { $ok = $false; $notes += 'no bitstream/sound after seek' }
   elseif (-not $on -and (Bitstream $sought.T)) { $ok = $false; $notes += 'bitstream after seek with Passthrough off' }
   elseif (-not (Bitstream $sought.T) -and ($sought.Real -lt 0.9 -or $sought.Real -gt 1.1)) { $ok = $false; $notes += "PCM after seek x$($sought.Real)" }
   $lc = (Adb logcat -d -v time flutter:V ExoPlane:V AndroidRuntime:E '*:S') -join "`n"
@@ -153,7 +163,7 @@ function Run-Windows($fmt, $key, [bool]$on, [int]$at, [string]$d) {
   if ($at) { $mode += " from ${at}s" }
   $tag = "$fmt-$($mode -replace ' ', '-')"
   $quit = 45
-  $env:LIQUIFLUX_PROBE = "play=$key,playat=8,full,quit=$quit,noscrobble,nointro," + $(if ($on) { 'passthrough' } else { 'nopassthrough' }) + $(if ($at) { ",at=$at" } else { '' }) + (QualityFlag $d)
+  $env:LIQUIFLUX_PROBE = "play=$key,playat=8,full,quit=$quit,noscrobble,nointro," + $(if ($on) { 'passthrough' } else { 'nopassthrough' }) + $(if ($at) { ",from=$at" } else { '' }) + (QualityFlag $d)
   $env:LIQUIFLUX_PROBE_LOG = Join-Path $Out "$tag-probe.log"
   Remove-Item $env:LIQUIFLUX_PROBE_LOG -ErrorAction SilentlyContinue
   $p = Start-Process $Exe -WorkingDirectory (Split-Path $Exe) -PassThru
