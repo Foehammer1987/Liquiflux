@@ -491,7 +491,12 @@ class PlayerSession extends ChangeNotifier {
     await applyMpvPrefs();
     if (_disposed) return;
     _displayReady = _matchDisplay(stream: _videoStream?.frameRate);
-    final start = carried != null ? (from: carried, ask: false) : startPoint(viewOffsetMs: item.viewOffset, durationMs: item.duration, resume: resume && !bumper, choose: choose && !bumper, mode: prefs.resumeMode);
+    final probeFrom = Probe.playing ? int.tryParse(Probe.value('from') ?? '') : null;
+    final start = carried != null
+        ? (from: carried, ask: false)
+        : probeFrom != null
+        ? (from: Duration(seconds: probeFrom), ask: false)
+        : startPoint(viewOffsetMs: item.viewOffset, durationMs: item.duration, resume: resume && !bumper, choose: choose && !bumper, mode: prefs.resumeMode);
     if (start.ask) {
       resumeOffer = start.from;
       notifyListeners();

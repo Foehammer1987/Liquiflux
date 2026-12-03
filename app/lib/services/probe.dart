@@ -49,6 +49,8 @@ import 'gpu_memory.dart';
 /// * `nointro`: no logo animation at launch.
 /// * `playat=T`: `play` starts T seconds after launch instead of 30.
 /// * `full`: on Windows, `play` puts the window full screen first.
+/// * `from=T`: the title `play` starts plays from T seconds in, as Resume does (a transcode
+///   starts there).
 /// * `at=T`: once the title `play` starts is playing, it seeks to T seconds in (any player).
 /// * `quality=KBPS`: the player streams at that quality for this launch, whatever Settings
 ///   says (a Plex transcode; 0 is Original), as one of Settings' steps such as 8000 or 2000.
