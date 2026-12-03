@@ -667,9 +667,14 @@ extension on _SpotlightState {
                       children: [
                         const ConsoleLogo(height: 14, ink: LogoInk.white),
                         const SizedBox(width: Space.space2),
-                        Text(
-                          (item.viewOffset ?? 0) > 0 ? 'CONTINUE WATCHING' : (series ? 'SERIES' : 'FILM'),
-                          style: ConsoleText.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2.8, color: Colors.white.withValues(alpha: 0.85), shadows: _shadow),
+                        // "CONTINUE WATCHING" is wider than a 320-wide phone leaves it with large text.
+                        Flexible(
+                          child: Text(
+                            (item.viewOffset ?? 0) > 0 ? 'CONTINUE WATCHING' : (series ? 'SERIES' : 'FILM'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ConsoleText.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2.8, color: Colors.white.withValues(alpha: 0.85), shadows: _shadow),
+                          ),
                         ),
                       ],
                     ),
