@@ -7,7 +7,7 @@ Passthrough off on a TV box without Dolby or DTS decoders stays in Android Playe
 - **Android Player decodes AC3, E-AC3, TrueHD and DTS (including DTS-HD MA) itself** when Passthrough is off and the device has no decoder of its own for them, as on the Shield. Before, those titles went to mpv, so a Dolby Vision profile 5 title lost 1.1.51's colour route. It uses Media3's FFmpeg audio decoder on the FFmpeg already inside the app's libmpv: about 13 KB more per architecture. The device's own decoders still come first, and Passthrough on is unchanged.
 - **Phones too:** with Passthrough off, a phone without its own TrueHD or DTS-HD MA decoder now decodes that track itself, instead of starting on the AC3 track beside it (as since 1.1.44) or going to mpv.
 - If the app's libmpv ever carries another FFmpeg version than the one this was built for, the decoder stays off and Android Player works as in 1.1.51.
-- The audio track asked for is the one that plays: with FFmpeg's decoder on, Android Player listed a phone's AC3 track ahead of the TrueHD track, and the Galaxy S25 played the AC3 track.
+- The audio track asked for is the one that plays: with FFmpeg's decoder on, Android Player listed a phone's AC3 track ahead of the TrueHD track, and the Galaxy S25 played the AC3 track. It stays right after picking a subtitle file, when Media3 renames the tracks ("0:2").
 - Version 1.1.53+131 (Samsung packages 1.1.5300, 1.1.5301, 1.1.5302).
 
 ## 1.1.51
