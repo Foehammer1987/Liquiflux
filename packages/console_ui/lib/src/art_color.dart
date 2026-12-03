@@ -11,6 +11,11 @@ abstract final class ArtColor {
 
   static void clear() => _cache.clear();
 
+  /// Waits for every palette still being worked out, so a golden picture doesn't depend on
+  /// how far a decode got. shortcut: palettes started while this waits are caught on the next call.
+  @visibleForTesting
+  static Future<void> settled() async => await Future.wait(_cache.values.toList());
+
   /// The artwork's most vivid colour.
   static Future<Color?> of(String url, {Map<String, String>? headers}) => paletteOf(url, headers: headers).then((p) => p.firstOrNull);
 

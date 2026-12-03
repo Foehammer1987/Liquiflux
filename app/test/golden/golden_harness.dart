@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import 'package:console_app/ui/nav.dart';
 import 'package:console_app/ui/pages/home_page.dart';
+import 'package:console_ui/console_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -62,10 +63,15 @@ void goldenScale(WidgetTester t, {double ratio = 1}) {
   t.view.viewInsets = FakeViewPadding(left: i.left * f, top: i.top * f, right: i.right * f, bottom: i.bottom * f);
 }
 
-/// Lets pictures decode (real time) and pages settle (test time).
+/// Lets pictures decode (real time) and pages settle (test time). Each round also waits for
+/// the artwork colours being worked out (ArtTint, such as the rail's edge tab): on a busy
+/// runner 15 ms wasn't always enough, and the tab was drawn in a colour from partway through.
 Future<void> goldenSettle(WidgetTester t, {int rounds = 12}) async {
   for (var i = 0; i < rounds; i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+    await t.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      await ArtColor.settled().timeout(const Duration(seconds: 5), onTimeout: () {});
+    });
     await t.pump(const Duration(milliseconds: 250));
   }
 }
