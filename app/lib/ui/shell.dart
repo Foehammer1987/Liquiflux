@@ -670,6 +670,7 @@ class _ShellState extends State<Shell> {
   /// suspended where it was; there's no exit() on tvOS). A Samsung TV asks first (Samsung's
   /// Return key policy): only Yes closes the app.
   void _back() {
+    if (PlayerDock.enabled && PlayerDock.instance.back()) return;
     if (_backPressed()) return;
     if (Platform.isAndroid || isTvOS) unawaited(_leaveApp());
     if (isTizen) unawaited(_askToLeave());
