@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.43
+
+Next episode on Apple TV.
+
+- **Play Next, Skip Credits into the next episode and autoplay start the next episode on Apple TV again.** It loaded, then spun for ever until you left and pressed Play. The Apple TV has one player for the whole app: the old episode's page, closing a moment after the new one opened, stopped that player and with it the new episode's loading. Now only the page that last opened the player can stop it.
+- Version 1.1.43+120 (Samsung packages 1.1.4300, 1.1.4301, 1.1.4302).
+
 ## 1.1.42
 
 Every screen is checked for fit on every build.

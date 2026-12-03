@@ -21,6 +21,13 @@ class AetherPlayer extends mk.PlatformPlayer {
   late final StreamSubscription<Map<Object?, Object?>> _events;
   bool _disposed = false;
 
+  /// The player that opened the engine last. Next episode makes the new page's player before
+  /// the old page goes, so the old one must not stop, pause or seek the engine (or read its
+  /// events) then:
+  /// its stop cancelled the next episode's load and left it spinning (1.1.43).
+  static AetherPlayer? _owner;
+  bool get _owns => identical(_owner, this) || _owner == null;
+
   /// Engine track ids, in file order, matched to the ids '1', '2', … that [PlayerSession] uses.
   List<int> _audioIds = const [];
   List<int> _subtitleIds = const [];
@@ -37,6 +44,7 @@ class AetherPlayer extends mk.PlatformPlayer {
       _ => null,
     };
     if (media == null || _disposed) return;
+    _owner = this;
     _sidecarTracks.clear();
     _sidecarIds.clear();
     _set(playlist: mk.Playlist([media]), completed: false, buffering: true, position: Duration.zero, duration: Duration.zero);
@@ -55,7 +63,7 @@ class AetherPlayer extends mk.PlatformPlayer {
   }
 
   void _event(Map<Object?, Object?> e) {
-    if (_disposed) return;
+    if (_disposed || !_owns) return;
     Duration secs(Object? v) => Duration(microseconds: ((v as num? ?? 0) * 1e6).round());
     if (e['state'] case final String s) {
       switch (s) {
@@ -165,22 +173,24 @@ class AetherPlayer extends mk.PlatformPlayer {
   }
 
   @override
-  Future<void> play() => Aether.play();
+  Future<void> play() async => _owns ? Aether.play() : null;
 
   @override
-  Future<void> pause() => Aether.pause();
+  Future<void> pause() async => _owns ? Aether.pause() : null;
 
   @override
   Future<void> playOrPause() => state.playing ? pause() : play();
 
   @override
   Future<void> stop() async {
+    if (!_owns) return;
     await Aether.stop();
     _set(playing: false, position: Duration.zero, duration: Duration.zero);
   }
 
   @override
   Future<void> seek(Duration duration) async {
+    if (!_owns) return;
     final to = duration < Duration.zero ? Duration.zero : duration;
     _set(position: to);
     await Aether.seek(to.inMicroseconds / 1e6);
@@ -255,6 +265,8 @@ class AetherPlayer extends mk.PlatformPlayer {
     if (_disposed) return;
     _disposed = true;
     await _events.cancel();
+    if (!_owns) return super.dispose();
+    _owner = null;
     await Aether.stop().catchError((Object _) {});
     await super.dispose();
   }
