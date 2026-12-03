@@ -42,4 +42,48 @@ void main() {
     expect(fromStart(const Duration(minutes: 30)), isTrue);
     expect(fromStart(const Duration(hours: 1, minutes: 6, seconds: 40)), isTrue);
   });
+
+  // Issue #146: Android Player reads Plex's playlist as the whole title, so its clock counts
+  // from the title's start; mpv's counts from where the transcode began. The clock, the
+  // progress sent to Plex (both PlayerSession.position = stream + streamStart) and the
+  // seeks all go through streamStart.
+  group("where a resumed transcode's clock starts", () {
+    const title = Duration(minutes: 128, seconds: 38);
+    const from = Duration(minutes: 20);
+    Duration start(Duration stream) => PlayerSession.streamStartFor(stream: stream, title: title, offset: from);
+
+    test('Android Player: the stream is the whole title, so no offset is added', () {
+      const exoLength = Duration(minutes: 128, seconds: 38);
+      expect(start(exoLength), Duration.zero);
+      // Resumed at 20:00, Exo says 20:00 and the clock shows 20:00 (not 40:00).
+      expect(from + start(exoLength), from);
+    });
+
+    test('mpv: the stream is what was left, so the offset is added', () {
+      expect(start(title - from), from);
+      expect(start(title - from + const Duration(seconds: 30)), from, reason: 'a few seconds of rounding');
+      expect(const Duration(minutes: 5) + start(title - from), const Duration(minutes: 25));
+    });
+
+    test('before the player knows the length, the clock reads the resume point', () {
+      expect(start(Duration.zero), from);
+    });
+
+    test('a transcode from the start is the same either way', () {
+      expect(PlayerSession.streamStartFor(stream: title, title: title, offset: Duration.zero), Duration.zero);
+    });
+
+    test('Android Player: a skip ahead into what is read stays in the stream; a skip back starts a new one', () {
+      // Playing at 20:18 on Exo's own clock, read up to 21:00.
+      bool exo(Duration to) {
+        final s = start(title);
+        return PlayerSession.seekStaysInStream(to: to, offset: from, playing: const Duration(minutes: 20, seconds: 18) + s - from, buffered: const Duration(minutes: 21) + s - from);
+      }
+
+      expect(exo(const Duration(minutes: 20, seconds: 30)), isTrue);
+      expect(exo(const Duration(minutes: 21)), isTrue);
+      expect(exo(const Duration(minutes: 25)), isFalse);
+      expect(exo(const Duration(minutes: 20, seconds: 15)), isFalse);
+    });
+  });
 }

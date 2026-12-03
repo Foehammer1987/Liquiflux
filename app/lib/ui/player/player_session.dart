@@ -330,7 +330,19 @@ class PlayerSession extends ChangeNotifier {
   /// The sleep timer's last minute is running out: the warning shows.
   bool get sleepWarning => sleep.warning;
 
-  Duration get position => _pendingSeek ?? _streamPosition() + offset;
+  Duration get position => _pendingSeek ?? _streamPosition() + streamStart;
+
+  /// Where in the title the transcode's own clock reads zero. mpv counts from where the
+  /// stream began ([offset]); Android Player reads Plex's playlist as the whole title and
+  /// counts from its start (issue #146: a resume at 20:00 showed 40:00). A direct play is 0.
+  Duration get streamStart => streamStartFor(stream: player.state.duration, title: duration, offset: offset);
+
+  /// [streamStart] for a transcode begun at [offset] in a title [title] long, whose stream
+  /// the player says is [stream] long (zero while it doesn't know yet): a stream longer than
+  /// what was left of the title is the whole title.
+  @visibleForTesting
+  static Duration streamStartFor({required Duration stream, required Duration title, required Duration offset}) =>
+      stream > title - offset + const Duration(minutes: 1) ? Duration.zero : offset;
 
   /// The last position from mpv that made sense, held while it reports one that doesn't.
   Duration _goodPosition = Duration.zero;
@@ -340,7 +352,7 @@ class PlayerSession extends ChangeNotifier {
   Duration _streamPosition() {
     final mpv = player.state.position;
     if (!transcoding) return mpv;
-    final p = sanePosition(mpv, length: duration - offset);
+    final p = sanePosition(mpv, length: duration - streamStart);
     if (p != null) _goodPosition = p;
     return p ?? _goodPosition;
   }
@@ -942,7 +954,8 @@ class PlayerSession extends ChangeNotifier {
     final total = duration;
     var to = t < Duration.zero ? Duration.zero : t;
     if (total > Duration.zero && to > total) to = total - const Duration(seconds: 1);
-    if (transcoding && !seekStaysInStream(to: to, offset: offset, playing: _streamPosition(), buffered: player.state.buffer)) {
+    final start = streamStart;
+    if (transcoding && !seekStaysInStream(to: to, offset: offset, playing: _streamPosition() + start - offset, buffered: player.state.buffer + start - offset)) {
       // Not safely inside this transcode: restart it there, once held keys stop repeating.
       _pendingSeek = to;
       _seekTimer?.cancel();
@@ -955,7 +968,7 @@ class PlayerSession extends ChangeNotifier {
       _seekTimer?.cancel();
       _pendingSeek = null;
     }
-    await player.seek(to - offset);
+    await player.seek(to - start);
   }
 
   /// Whether a seek to [to] can be made inside the running transcode, which starts at
@@ -1775,7 +1788,7 @@ class PlayerSession extends ChangeNotifier {
       debugPrint('probe: seeking to ${at}s${transcoding ? ' (transcode from ${offset.inSeconds}s)' : ''}');
       await seekDirect(Duration(seconds: at));
     }
-    if (player.platform case final ExoPlayer android) return debugPrint('probe video: exo ${await android.stats()} pos ${position.inSeconds}s${player.state.buffering ? ' buffering' : ''}');
+    if (player.platform case final ExoPlayer android) return debugPrint('probe video: exo ${await android.stats()} pos ${position.inSeconds}s stream ${player.state.position.inSeconds}/${player.state.duration.inSeconds}s${player.state.buffering ? ' buffering' : ''}');
     final n = _native;
     if (n == null) return;
     Future<String> g(String p) async {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.55
+
+A film resumed partway in over a Plex transcode keeps the right time in Android Player (issue #146).
+
+- **Resume over a transcode, Android Player:** resumed at 20:00 at a set quality (as a remote viewer on a capped connection plays), the clock read 40:00 and counted on from there, and Plex saved that doubled position: Continue Watching came back wrong, and a resume past halfway could mark the film watched. A skip of a few seconds also restarted the stream. Android Player reads Plex's stream as the whole title, counting from its start, where mpv counts from the resume point; the app now tells which and adds the resume point only for mpv. Direct Play and mpv were right and are unchanged.
+- Developer: the probe's Android Player line also logs the player's own clock and stream length (`stream 1200/7718s`).
+- Version 1.1.55+133 (Samsung packages 1.1.5500, 1.1.5501, 1.1.5502).
+
 ## 1.1.54
 
 Phones and tablets pause when the screen turns off (issue #139).

@@ -1490,7 +1490,7 @@ class _BottomBar extends StatelessWidget {
                     child: SeekBar(
                       position: pos,
                       duration: total,
-                      buffered: s.player.state.buffer + s.offset,
+                      buffered: s.player.state.buffer + s.streamStart,
                       color: tint,
                       accent: accent,
                       markers: s.markers,
