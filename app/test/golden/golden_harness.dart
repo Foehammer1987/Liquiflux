@@ -46,6 +46,7 @@ void goldenSetUp() {
     debugNetworkImageHttpClientProvider = () => _FakeImages();
     // The same spotlights and rows every run.
     HomePage.random = () => Random(7);
+    ArtColor.clear();
   });
   tearDownAll(() => HomePage.random = Random.new);
 }
@@ -63,16 +64,25 @@ void goldenScale(WidgetTester t, {double ratio = 1}) {
   t.view.viewInsets = FakeViewPadding(left: i.left * f, top: i.top * f, right: i.right * f, bottom: i.bottom * f);
 }
 
-/// Lets pictures decode (real time) and pages settle (test time). Each round also waits for
-/// the artwork colours being worked out (ArtTint, such as the rail's edge tab): on a busy
-/// runner 15 ms wasn't always enough, and the tab was drawn in a colour from partway through.
+/// Lets pictures decode (real time) and pages settle (test time). Then, while artwork
+/// colours are still being worked out (ArtTint, such as the rail's edge tab), keeps going
+/// until they're in and their 600 ms fade is done: on a busy runner the fixed rounds weren't
+/// always enough, and the tab was drawn in a colour from partway through.
 Future<void> goldenSettle(WidgetTester t, {int rounds = 12}) async {
-  for (var i = 0; i < rounds; i++) {
-    await t.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 15));
-      await ArtColor.settled().timeout(const Duration(seconds: 5), onTimeout: () {});
-    });
+  Future<void> round() async {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
     await t.pump(const Duration(milliseconds: 250));
+  }
+
+  for (var i = 0; i < rounds; i++) {
+    await round();
+  }
+  if (ArtColor.working == 0) return;
+  for (var i = 0; i < 200 && ArtColor.working > 0; i++) {
+    await round();
+  }
+  for (var i = 0; i < 3; i++) {
+    await round();
   }
 }
 

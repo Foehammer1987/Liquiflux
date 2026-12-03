@@ -9,27 +9,32 @@ import 'package:flutter/material.dart';
 abstract final class ArtColor {
   static final _cache = <String, Future<List<Color>>>{};
 
-  static void clear() => _cache.clear();
-
-  /// Waits for every palette still being worked out, so a golden picture doesn't depend on
-  /// how far a decode got. shortcut: palettes started while this waits are caught on the next call.
-  @visibleForTesting
-  static Future<void> settled() async {
-    await Future.wait(_cache.values.toList());
+  static void clear() {
+    _cache.clear();
+    _working.clear();
   }
+
+  static final _working = <String>{};
+
+  /// How many palettes are still being worked out. The golden pictures wait for none (their
+  /// decodes finish in real time, their callbacks in test time), so a tint isn't caught midway.
+  @visibleForTesting
+  static int get working => _working.length;
 
   /// The artwork's most vivid colour.
   static Future<Color?> of(String url, {Map<String, String>? headers}) => paletteOf(url, headers: headers).then((p) => p.firstOrNull);
 
   /// Up to five distinct colours from the artwork, strongest first.
-  static Future<List<Color>> paletteOf(String url, {Map<String, String>? headers}) => _cache.putIfAbsent(
-    url,
-    () => _extract(ResizeImage(NetworkImage(url, headers: headers), width: 32, height: 48)).catchError((Object _) {
-      // A passing failure (too many at once, a timeout) gets another try next time.
-      _cache.remove(url);
-      return const <Color>[];
-    }),
-  );
+  static Future<List<Color>> paletteOf(String url, {Map<String, String>? headers}) => _cache.putIfAbsent(url, () {
+    _working.add(url);
+    return _extract(ResizeImage(NetworkImage(url, headers: headers), width: 32, height: 48))
+        .catchError((Object _) {
+          // A passing failure (too many at once, a timeout) gets another try next time.
+          _cache.remove(url);
+          return const <Color>[];
+        })
+        .whenComplete(() => _working.remove(url));
+  });
 
   static Future<List<Color>> _extract(ImageProvider provider) async {
     final done = Completer<ui.Image>();
