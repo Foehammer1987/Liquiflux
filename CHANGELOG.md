@@ -5,7 +5,7 @@
 A film resumed partway in over a Plex transcode keeps the right time in Android Player (issue #146).
 
 - **Resume over a transcode, Android Player:** resumed at 20:00 at a set quality (as a remote viewer on a capped connection plays), the clock read 40:00 and counted on from there, and Plex saved that doubled position: Continue Watching came back wrong, and a resume past halfway could mark the film watched. A skip of a few seconds also restarted the stream. Android Player reads Plex's stream as the whole title, counting from its start, where mpv counts from the resume point; the app now tells which and adds the resume point only for mpv. Direct Play and mpv were right and are unchanged.
-- **Dolby Vision profile 5 at a set quality (issue #143):** Plex converts nothing in profile 5 ("DoVi (Profile 5) color space is not supported"), so a remote viewer's capped quality ended in an error. A device that plays the file itself now plays it at Original instead, with a note saying so; the quality in Settings is unchanged. Where the device can't, the error stays.
+- **Dolby Vision profile 5 at a set quality (issue #143):** Plex converts nothing in profile 5 ("DoVi (Profile 5) color space is not supported"), so a remote viewer's capped quality ended in an error. A device that plays the file itself now plays it at Original instead, with a note saying so. The same goes for any other title Plex refuses to convert. The drop to Original is for that title only: the next episode starts at Settings' quality. Where the device can't play the file itself, the error stays.
 - Developer: the probe's Android Player line also logs the player's own clock and stream length (`stream 1200/7718s`).
 - Version 1.1.55+133 (Samsung packages 1.1.5500, 1.1.5501, 1.1.5502).
 

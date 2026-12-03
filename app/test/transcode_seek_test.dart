@@ -1,3 +1,4 @@
+import 'package:console_app/services/playback_prefs.dart';
 import 'package:console_app/ui/player/player_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,5 +96,11 @@ void main() {
     expect(PlayerSession.refusalPlaysOriginal(quality: 4000, directPlay: true), isTrue);
     expect(PlayerSession.refusalPlaysOriginal(quality: 4000, directPlay: false), isFalse, reason: 'the server is needed: the error stays');
     expect(PlayerSession.refusalPlaysOriginal(quality: 0, directPlay: true), isFalse, reason: 'Original refused: nothing left to try');
+  });
+
+  test("a drop to Original stays with that title: the next starts at Settings' quality", () {
+    // The fallback only sets the session's own quality; the next episode gets a new session.
+    expect(PlayerSession.startQuality(const PlaybackPrefs(remoteQuality: 4000), local: false), 4000);
+    expect(PlayerSession.startQuality(const PlaybackPrefs(localQuality: 8000), local: true), 8000);
   });
 }

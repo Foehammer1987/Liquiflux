@@ -50,7 +50,7 @@ class PlayerSession extends ChangeNotifier {
     this.scrobbler,
     SleepTimer? sleep,
   }) : sleep = sleep ?? SleepTimer.instance,
-       quality = probeQuality(Probe.value('quality'), playing: Probe.playing) ?? (local ? prefs.localQuality : prefs.remoteQuality),
+       quality = startQuality(prefs, local: local),
        subtitleSize = prefs.subtitleSize,
        subtitleRaise = prefs.subtitleRaise,
        subtitleColor = prefs.subtitleColor,
@@ -401,6 +401,12 @@ class PlayerSession extends ChangeNotifier {
 
   /// The probe's `quality=KBPS`, only for the title the probe plays (as `from=`), and only
   /// one of Settings' steps: any other number is ignored, so Settings' quality applies.
+  /// The quality a session starts at: Settings' (or the probe's), never one an earlier
+  /// session dropped to, such as Original after Plex refused a transcode (issue #143).
+  @visibleForTesting
+  static int startQuality(PlaybackPrefs prefs, {required bool local}) =>
+      probeQuality(Probe.value('quality'), playing: Probe.playing) ?? (local ? prefs.localQuality : prefs.remoteQuality);
+
   @visibleForTesting
   static int? probeQuality(String? value, {required bool playing}) {
     final q = playing ? int.tryParse(value ?? '') : null;
@@ -708,6 +714,7 @@ class PlayerSession extends ChangeNotifier {
           flash('Plex can’t convert this title, so it plays at Original quality');
           return _open(from);
         }
+        _clearToast();
         error = 'Your Plex server can’t convert this title. ${decision.reason}';
         notifyListeners();
         return;
@@ -1793,6 +1800,12 @@ class PlayerSession extends ChangeNotifier {
       notifyListeners();
     });
     notifyListeners();
+  }
+
+  /// An error replaces any note still showing (a refusal right after "plays at Original").
+  void _clearToast() {
+    _toastTimer?.cancel();
+    toast = null;
   }
 
   // ---------------------------------------------------------------- stats
