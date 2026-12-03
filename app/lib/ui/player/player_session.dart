@@ -620,6 +620,12 @@ class PlayerSession extends ChangeNotifier {
 
   // ---------------------------------------------------------------- opening
 
+  /// Whether a transcode Plex refused at [quality] should play the file at Original instead:
+  /// only at a set quality (Original refused has nothing left to try), and only where the
+  /// device can [directPlay] it.
+  @visibleForTesting
+  static bool refusalPlaysOriginal({required int quality, required bool directPlay}) => quality != 0 && directPlay;
+
   Future<void> _open(Duration from) async {
     if (_disposed) return;
     _seekTimer?.cancel();
@@ -692,6 +698,15 @@ class PlayerSession extends ChangeNotifier {
       if (_disposed) return;
       if (decision != null) debugPrint('transcode decision: $decision');
       if (decision != null && decision.refused) {
+        // Plex converts nothing in some formats (Dolby Vision profile 5: "DoVi (Profile 5)
+        // color space is not supported", issue #143). A device that plays the file itself
+        // plays it at Original instead, for this title only; any other gets the error.
+        if (refusalPlaysOriginal(quality: quality, directPlay: prefs.allowDirectPlay && !_directFailed && !needsServer)) {
+          debugPrint('transcode refused at $quality kbps: playing Original');
+          quality = 0;
+          flash('Plex can’t convert this title, so it plays at Original quality');
+          return _open(from);
+        }
         error = 'Your Plex server can’t convert this title. ${decision.reason}';
         notifyListeners();
         return;

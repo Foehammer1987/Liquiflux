@@ -89,4 +89,11 @@ void main() {
       expect(mpv(const Duration(minutes: 20, seconds: 15)), isFalse);
     });
   });
+
+  // Issue #143: Plex refuses to convert Dolby Vision profile 5 at any set quality.
+  test('a refused transcode plays at Original where the device can play the file', () {
+    expect(PlayerSession.refusalPlaysOriginal(quality: 4000, directPlay: true), isTrue);
+    expect(PlayerSession.refusalPlaysOriginal(quality: 4000, directPlay: false), isFalse, reason: 'the server is needed: the error stays');
+    expect(PlayerSession.refusalPlaysOriginal(quality: 0, directPlay: true), isFalse, reason: 'Original refused: nothing left to try');
+  });
 }
