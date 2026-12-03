@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:console_app/services/live_players.dart';
 import 'package:console_app/ui/player/remote.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('LivePlayers', () {
     test('releaseAll lets go of open players and waits for ones already closing', () async {
       final a = Object(), b = Object();
@@ -29,6 +31,17 @@ void main() {
       LivePlayers.add(b, () => LivePlayers.going(b, Completer<void>().future));
       await LivePlayers.releaseAll(limit: const Duration(milliseconds: 50));
       expect(LivePlayers.count, 1, reason: 'only the hung one is left');
+    });
+
+    testWidgets('no new player opens while the app is leaving, until it is in front again (#153)', (tester) async {
+      await tester.runAsync(() => LivePlayers.releaseAll(limit: const Duration(milliseconds: 10)));
+      expect(LivePlayers.leaving, isTrue);
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.hidden, AppLifecycleState.inactive]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      expect(LivePlayers.leaving, isTrue, reason: 'going away is not coming back');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(LivePlayers.leaving, isFalse);
     });
   });
 

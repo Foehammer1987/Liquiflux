@@ -267,7 +267,7 @@ class _SpotlightState extends State<Spotlight> {
   Future<void> _startTrailer(PlexItem item) async {
     final seq = ++_trailerSeq;
     final clip = await widget.trailers.forItem(item);
-    if (!mounted || seq != _trailerSeq || clip == null || !_trailerWanted) return;
+    if (!mounted || seq != _trailerSeq || clip == null || !_trailerWanted || LivePlayers.leaving) return;
     // A clip is coming: the rotation waits while it opens (slow on a TV), and resumes if it fails.
     _clock.stop();
     final player = _player ?? _newTrailerPlayer();

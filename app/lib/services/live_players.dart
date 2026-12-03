@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// Every mpv player (media_kit [Player]) the app has open, so all of them can be let go before Android closes
 /// the app.
@@ -33,9 +33,21 @@ class LivePlayers {
     return f;
   }
 
+  /// True from [releaseAll] until the app is in front again: no new player may open then. A
+  /// Spotlight trailer that started after the release (its clip was still being looked up) was
+  /// left open when the activity finished, and crashed the app's next launch in the same
+  /// process (issue #153).
+  static bool get leaving => _back != null;
+  static AppLifecycleListener? _back;
+
   /// Lets go of every open player and waits (at most [limit]) for all of them, including
   /// ones already on their way out.
   static Future<void> releaseAll({Duration limit = const Duration(seconds: 3)}) async {
+    // Coming back (an Apple TV keeps the app suspended; an update that didn't install) opens up again.
+    _back ??= AppLifecycleListener(onResume: () {
+      _back?.dispose();
+      _back = null;
+    });
     for (final release in _live.values.toList()) {
       try {
         unawaited(release());

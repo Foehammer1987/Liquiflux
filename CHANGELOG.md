@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.57
+
+The app no longer crashes when it is opened again soon after leaving it with Back, on Android TV boxes such as the Shield (issue #153).
+
+- **Crash on reopening:** leaving the app from Home with Back while the Spotlight was still looking up a trailer let the trailer start after the app had let go of its players. The trailer's mpv was left running when Android closed the app, and its next event called into code that was already gone (SIGSEGV in libmpv). If Android kept the app's process, the app died a few seconds into the next launch; on the Shield about 1 launch in 4 in quick Back-and-reopen tests. Once the app is leaving, no new trailer starts; coming back to the app (an Apple TV keeps it suspended) lets them start again.
+- Version 1.1.57+135 (Samsung packages 1.1.5700, 1.1.5701, 1.1.5702).
+
 ## 1.1.56
 
 A transcoded TrueHD 7.1 title plays its sound with Passthrough on in Android Player (issue #149).
