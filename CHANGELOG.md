@@ -6,7 +6,7 @@ Passthrough off on a TV box without Dolby or DTS decoders stays in Android Playe
 
 - **Android Player decodes AC3, E-AC3, TrueHD and DTS (including DTS-HD MA) itself** when Passthrough is off and the device has no decoder of its own for them, as on the Shield. Before, those titles went to mpv, so a Dolby Vision profile 5 title lost 1.1.51's colour route. It uses Media3's FFmpeg audio decoder on the FFmpeg already inside the app's libmpv: about 13 KB more per architecture. The device's own decoders still come first, and Passthrough on is unchanged.
 - **Phones too:** with Passthrough off, a phone without its own TrueHD or DTS-HD MA decoder now decodes that track itself, instead of starting on the AC3 track beside it (as since 1.1.44) or going to mpv.
-- If the app's libmpv ever carries another FFmpeg version than the one this was built for, the decoder stays off and Android Player works as in 1.1.51.
+- If the app's libmpv ever carries another FFmpeg version than the one this was built for, the decoder stays off and Android Player works as in 1.1.51.
 - The audio track asked for is the one that plays: with FFmpeg's decoder on, Android Player listed a phone's AC3 track ahead of the TrueHD track, and the Galaxy S25 played the AC3 track.
 - Version 1.1.53+131 (Samsung packages 1.1.5300, 1.1.5301, 1.1.5302).
 
@@ -37,7 +37,7 @@ Picture in picture inside the app on Android phones and tablets.
 
 - **The player's picture-in-picture button now shrinks the video into a corner of Liquiflux** and it keeps playing while you use the rest of the app: Home, Search, other titles, Settings. Tap it to go back to the full player, drag it to another corner, close it to stop. This is the mini player the Windows app has. Going Home from the full player still floats it over other apps as before.
 - The video moves with it (Android's own player and mpv both draw on a surface behind the app, which now follows the corner window).
-- The app leaves a hole where the corner window is, so the picture behind shows (on the Galaxy S25 the page covered it). A drag anywhere on the corner window moves it with your finger, then it settles in the nearest corner (the player's swipe gestures used to catch the drag, so it didn't move); it doesn't seek. Once the player is closed, no outline of the window is left over the app.
+- The app leaves a hole where the corner window is, so the picture behind shows (on the Galaxy S25 the page covered it). A drag anywhere on the corner window moves it with your finger, then it settles in the nearest corner (the player's swipe gestures used to catch the drag, so it didn't move); it doesn't seek. Back in the full player closes the player and returns to the page you were on; it used to skip past the player and leave the app. Once the player is closed, no outline of the window is left over the app.
 - Version 1.1.49+127 (Samsung packages 1.1.4900, 1.1.4901, 1.1.4902).
 
 ## 1.1.48

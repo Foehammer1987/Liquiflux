@@ -62,6 +62,15 @@ class PlayerDock extends ChangeNotifier {
     );
   }
 
+  /// Back while the player fills the window closes it. Android's Back goes to the app's own
+  /// navigator, past this one, and from a tab left the app. False in the corner or with nothing
+  /// open: Back is the app's then.
+  bool back() {
+    if (!active || mini) return false;
+    unawaited(navigatorKey.currentState?.maybePop());
+    return true;
+  }
+
   /// Shrinks the player into its corner.
   void minimize() {
     if (active) _setMini(true);
