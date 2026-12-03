@@ -74,15 +74,22 @@ Future<void> goldenSettle(WidgetTester t, {int rounds = 12}) async {
     await t.pump(const Duration(milliseconds: 250));
   }
 
+  final asked = ArtColor.asks;
   for (var i = 0; i < rounds; i++) {
     await round();
   }
-  if (ArtColor.working == 0) return;
-  for (var i = 0; i < 200 && ArtColor.working > 0; i++) {
+  if (ArtColor.working == 0 && ArtColor.asks == asked) return;
+  // A tint is on its way: go on until for three rounds (750 ms, past its 600 ms fade) none
+  // is being worked out and none newly asked for. A cached one fades in all the same.
+  var quiet = 0, seen = ArtColor.asks;
+  for (var i = 0; i < 200 && quiet < 3; i++) {
     await round();
-  }
-  for (var i = 0; i < 3; i++) {
-    await round();
+    if (ArtColor.working == 0 && ArtColor.asks == seen) {
+      quiet++;
+    } else {
+      quiet = 0;
+      seen = ArtColor.asks;
+    }
   }
 }
 

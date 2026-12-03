@@ -21,20 +21,30 @@ abstract final class ArtColor {
   @visibleForTesting
   static int get working => _working.length;
 
+  static int _asks = 0;
+
+  /// How many times a palette has been asked for, cached or not. A tint whose palette was
+  /// cached still fades in over 600 ms, so the golden pictures wait until no new ones come.
+  @visibleForTesting
+  static int get asks => _asks;
+
   /// The artwork's most vivid colour.
   static Future<Color?> of(String url, {Map<String, String>? headers}) => paletteOf(url, headers: headers).then((p) => p.firstOrNull);
 
   /// Up to five distinct colours from the artwork, strongest first.
-  static Future<List<Color>> paletteOf(String url, {Map<String, String>? headers}) => _cache.putIfAbsent(url, () {
-    _working.add(url);
-    return _extract(ResizeImage(NetworkImage(url, headers: headers), width: 32, height: 48))
-        .catchError((Object _) {
-          // A passing failure (too many at once, a timeout) gets another try next time.
-          _cache.remove(url);
-          return const <Color>[];
-        })
-        .whenComplete(() => _working.remove(url));
-  });
+  static Future<List<Color>> paletteOf(String url, {Map<String, String>? headers}) {
+    _asks++;
+    return _cache.putIfAbsent(url, () {
+      _working.add(url);
+      return _extract(ResizeImage(NetworkImage(url, headers: headers), width: 32, height: 48))
+          .catchError((Object _) {
+            // A passing failure (too many at once, a timeout) gets another try next time.
+            _cache.remove(url);
+            return const <Color>[];
+          })
+          .whenComplete(() => _working.remove(url));
+    });
+  }
 
   static Future<List<Color>> _extract(ImageProvider provider) async {
     final done = Completer<ui.Image>();
