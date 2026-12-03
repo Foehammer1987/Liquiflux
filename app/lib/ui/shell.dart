@@ -19,6 +19,7 @@ import '../services/probe.dart';
 import '../services/updater.dart';
 import '../state/app_state.dart';
 import '../state/scope.dart';
+import 'intro.dart';
 import 'nav.dart';
 import 'profiles.dart';
 import 'play.dart';
@@ -768,7 +769,7 @@ class _ShellState extends State<Shell> {
                           : Padding(
                               // Pages end above the bottom bar on a phone or tablet, and keep clear
                               // of the camera housing and rounded corners on their side.
-                              padding: isTouch ? touchSides(context).copyWith(bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : touchBarHeight + MediaQuery.paddingOf(context).bottom) : EdgeInsets.zero,
+                              padding: isTouch ? touchSides(context).copyWith(bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 0 : touchBarHeight + MediaQuery.paddingOf(context).bottom) : EdgeInsets.only(left: _docked(context) ? _railWidth : 0),
                               child: Actions(
                               // Left from the edge of a page opens the rail; Up from its top goes to search.
                               actions: {DirectionalFocusIntent: _EdgeAction(left: () => _rail.currentState?.enter(), up: _toSearch, empty: _toPageIfAny)},
@@ -1368,6 +1369,10 @@ class _SubmitSearchIntent extends Intent {
 /// Wider than the design system's 44px rail so the icons read at a glance.
 const _railWidth = 64.0;
 
+/// On a computer with room for it the rail stays on screen beside the page; TVs, phones,
+/// tablets and narrow windows keep the pop-out.
+bool _docked(BuildContext context) => !isTv && !isTouch && MediaQuery.sizeOf(context).width >= 900;
+
 /// The sidebar hides off the left edge and slides in when the pointer reaches the edge
 /// (or keyboard / remote focus moves into it), over the page rather than beside it.
 class _Rail extends StatefulWidget {
@@ -1389,8 +1394,26 @@ class _Rail extends StatefulWidget {
   State<_Rail> createState() => _RailState();
 }
 
-class _RailState extends State<_Rail> {
+class _RailState extends State<_Rail> with SingleTickerProviderStateMixin {
   bool _open = false;
+
+  /// The edge tab pulses for the first 3 seconds after launch, so it gets noticed.
+  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+  Timer? _pulseEnd;
+
+  @override
+  void initState() {
+    super.initState();
+    Intro.ended.value ? _startPulse() : Intro.ended.addListener(_startPulse);
+  }
+
+  /// After the logo intro, which would hide it.
+  void _startPulse() {
+    Intro.ended.removeListener(_startPulse);
+    if (!mounted || _pulseEnd != null || !widget.app.settings.sidebarPulse) return;
+    unawaited(_pulse.repeat(reverse: true));
+    _pulseEnd = Timer(const Duration(seconds: 3), () => _pulse.animateTo(0, duration: const Duration(milliseconds: 250)));
+  }
   bool _focused = false;
   Timer? _close;
   final _nodes = <String, FocusNode>{};
@@ -1422,6 +1445,9 @@ class _RailState extends State<_Rail> {
   @override
   void dispose() {
     _close?.cancel();
+    Intro.ended.removeListener(_startPulse);
+    _pulseEnd?.cancel();
+    _pulse.dispose();
     for (final n in _nodes.values) {
       n.dispose();
     }
@@ -1437,6 +1463,8 @@ class _RailState extends State<_Rail> {
   Widget build(BuildContext context) {
     final c = context.c;
     final app = widget.app;
+    final docked = _docked(context);
+    final open = _open || docked;
     Widget item(String id, IconData icon, String label, Dest d, {int badge = 0, bool alert = false}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: Space.space1),
       child: Focusable(
@@ -1450,7 +1478,7 @@ class _RailState extends State<_Rail> {
             final ring = focus || _node(id).hasPrimaryFocus;
             return _RailTip(
               label: label,
-              show: _open && (hover || ring),
+              show: open && (hover || ring),
               child: _RailIcon(icon: icon, on: widget.current == id, hover: hover, focus: ring, badge: badge, alert: alert),
             );
           },
@@ -1473,7 +1501,7 @@ class _RailState extends State<_Rail> {
             final ring = focus || _node(id).hasPrimaryFocus;
             return _RailTip(
               label: label,
-              show: _open && (hover || ring),
+              show: open && (hover || ring),
               child: _RailIcon(icon: icon, on: false, hover: hover, focus: ring),
             );
           },
@@ -1500,7 +1528,7 @@ class _RailState extends State<_Rail> {
                 return _RailTip(
                   label: 'Switch Profile',
                   detail: who?.name,
-                  show: _open && (hover || ring),
+                  show: open && (hover || ring),
                   child: SizedBox(
                     width: _railWidth,
                     height: 44,
@@ -1538,15 +1566,15 @@ class _RailState extends State<_Rail> {
         item('home', LucideIcons.house, 'Home', const HomeDest()),
         // Trending and Requests come from Seerr: without one set up they'd only say so. On the
         // Samsung build Trending waits until Seerr is signed in and answering.
-        if (app.trendingShown) item('trending', LucideIcons.flame, 'Trending', const TrendingDest()),
-        item('collections', LucideIcons.layers, 'Collections', const CollectionsDest()),
+        if (app.trendingShown && app.sidebarShows('trending')) item('trending', LucideIcons.flame, 'Trending', const TrendingDest()),
+        if (app.sidebarShows('collections')) item('collections', LucideIcons.layers, 'Collections', const CollectionsDest()),
         // Not in the Samsung store build (AppState.tvNetworks).
-        if (app.tvNetworks) item('tv-networks', LucideIcons.satelliteDish, 'TV Networks', const TvCollectionsDest()),
-        item('moods', LucideIcons.sparkles, 'Moods', const MoodsDest()),
-        action('shuffle', LucideIcons.shuffle, 'Shuffle Play', () => showShuffle(context)),
-        item('channels', LucideIcons.radioTower, 'Channels', const ChannelsDest()),
-        if (app.sections.isNotEmpty) rule(),
-        for (final s in app.sections) item('library:${s.key}', s.type == 'show' ? LucideIcons.tv : LucideIcons.clapperboard, s.title, LibraryDest(s.key)),
+        if (app.tvNetworks && app.sidebarShows('tv-networks')) item('tv-networks', LucideIcons.satelliteDish, 'TV Networks', const TvCollectionsDest()),
+        if (app.sidebarShows('moods')) item('moods', LucideIcons.sparkles, 'Moods', const MoodsDest()),
+        if (app.sidebarShows('shuffle')) action('shuffle', LucideIcons.shuffle, 'Shuffle Play', () => showShuffle(context)),
+        if (app.sidebarShows('channels')) item('channels', LucideIcons.radioTower, 'Channels', const ChannelsDest()),
+        if (app.sidebarSections.isNotEmpty) rule(),
+        for (final s in app.sidebarSections) item('library:${s.key}', s.type == 'show' ? LucideIcons.tv : LucideIcons.clapperboard, s.title, LibraryDest(s.key)),
         if (app.settings.seerrReady) ...[
           rule(),
           item('requests', LucideIcons.download, 'Requests', const RequestsDest(), badge: app.activeRequestCount),
@@ -1575,7 +1603,7 @@ class _RailState extends State<_Rail> {
                     final ring = focus || _node('logo').hasPrimaryFocus;
                     return _RailTip(
                       label: 'Home',
-                      show: _open && (hover || ring),
+                      show: open && (hover || ring),
                       child: Container(
                         padding: const EdgeInsets.all(Space.space1),
                         decoration: BoxDecoration(
@@ -1610,23 +1638,44 @@ class _RailState extends State<_Rail> {
         hitTestBehavior: HitTestBehavior.translucent,
         // While hidden, only a thin strip at the edge listens for the pointer.
         child: SizedBox(
-          width: _open ? _railWidth : 14,
+          width: open ? _railWidth : 14,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              // A faint handle hints that the rail is there.
+              // A tab at the edge says the rail is there, in the colour opposite the backdrop
+              // art's so it stands out on any page.
               Positioned(
-                left: 3,
+                left: 0,
                 top: 0,
                 bottom: 0,
                 child: Center(
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 200),
-                    opacity: _open ? 0 : 1,
-                    child: Container(
-                      width: 3,
-                      height: 44,
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(2)),
+                    opacity: open ? 0 : 1,
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([BackdropScope.maybeOf(context), _pulse]),
+                      builder: (context, _) => ArtTint(
+                        url: BackdropScope.maybeOf(context)?.url,
+                        fallback: c.primary,
+                        builder: (context, art) {
+                          final tint = art == c.primary ? art : ArtColor.lift(ArtColor.rotate(art, 180));
+                          final v = _pulse.value;
+                          return Transform.scale(
+                            scale: 1 + 0.3 * v,
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              width: 14,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: tint.withValues(alpha: 0.9),
+                                borderRadius: const BorderRadius.horizontal(right: Radius.circular(8)),
+                                boxShadow: [BoxShadow(color: tint.withValues(alpha: 0.5 + 0.4 * v), blurRadius: 12 + 18 * v)],
+                              ),
+                              child: const Icon(LucideIcons.chevronRight, size: 14, color: Colors.white),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -1634,16 +1683,16 @@ class _RailState extends State<_Rail> {
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 260),
                 curve: Curves.easeOutCubic,
-                left: _open ? 0 : -_railWidth - 8,
+                left: open ? 0 : -_railWidth - 8,
                 top: 0,
                 bottom: 0,
                 width: _railWidth,
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 220),
-                  opacity: _open ? 1 : 0,
+                  opacity: open ? 1 : 0,
                   // On a TV the hidden rail stays out of the D-pad's way until Left opens it.
                   child: ExcludeFocus(
-                    excluding: isTv && !_open,
+                    excluding: isTv && !open,
                     child: Shortcuts(
                       shortcuts: const {SingleActivator(LogicalKeyboardKey.arrowRight): _LeaveRailIntent()},
                       child: Actions(

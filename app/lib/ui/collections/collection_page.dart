@@ -184,7 +184,7 @@ class _CollectionPageState extends State<CollectionPage> {
                           if (f.released.where((p) => (p.score ?? 0) > 0).length >= 2) ...[
                             const SizedBox(height: Space.space8),
                             _Heading('How the Saga Rated', 'Audience scores, film by film'),
-                            _Ratings(franchise: f, tint: tint, focus: _focus),
+                            _Ratings(franchise: f, tint: tint, focus: _focus, width: box.maxWidth),
                           ],
                           if (_faces?.isNotEmpty ?? false) ...[
                             const SizedBox(height: Space.space8),
@@ -863,10 +863,13 @@ class _ChapterState extends State<_Chapter> {
 
 /// A bar per film, each in that film's own colour; the best rated wears a crown.
 class _Ratings extends StatelessWidget {
-  const _Ratings({required this.franchise, required this.tint, required this.focus});
+  const _Ratings({required this.franchise, required this.tint, required this.focus, required this.width});
   final Franchise franchise;
   final Color tint;
   final ValueNotifier<String?> focus;
+
+  /// The page's width, not the screen's: on a wide desktop window the docked rail takes some.
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -890,7 +893,7 @@ class _Ratings extends StatelessWidget {
             children: [
               for (final p in parts)
                 ConstrainedBox(
-                  constraints: BoxConstraints.tightFor(width: ((MediaQuery.sizeOf(context).width - 96) / parts.length).clamp(isTouch ? 56.0 : 0.0, 112.0)),
+                  constraints: BoxConstraints.tightFor(width: ((width - 96) / parts.length).clamp(isTouch ? 56.0 : 0.0, 112.0)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: ArtTint(

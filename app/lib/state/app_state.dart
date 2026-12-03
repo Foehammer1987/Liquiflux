@@ -86,6 +86,44 @@ class AppState extends ChangeNotifier {
   /// up, or on the Samsung build ([trendingNeedsSeerr]) only while it's signed in and answering.
   bool get trendingShown => trendingNeedsSeerr ? seerrConn == Conn.ok : settings.seerrReady;
 
+  /// Settings > Appearance > Sidebar for this server and Plex Home user.
+  String get _sidebarKey => '${server?.machineIdentifier ?? settings.plexMachineId}|${settings.profileKey}';
+  Map<String, dynamic> get _sidebar => settings.sidebar[_sidebarKey] ?? const {};
+
+  /// Rail ids (moods, channels, `library:<key>`, ...) turned off in Settings > Appearance > Sidebar.
+  Set<String> get sidebarHidden => {...?(_sidebar['hide'] as List?)?.whereType<String>()};
+  bool sidebarShows(String id) => !sidebarHidden.contains(id);
+
+  /// The libraries in the order picked in Settings > Appearance > Sidebar; new ones go last, in the server's order.
+  List<PlexSection> get orderedSections {
+    final order = [...?(_sidebar['order'] as List?)?.whereType<String>()];
+    return [
+      for (final k in order) ...sections.where((s) => s.key == k),
+      ...sections.where((s) => !order.contains(s.key)),
+    ];
+  }
+
+  /// The libraries the sidebar (or a phone's Library menu) lists.
+  List<PlexSection> get sidebarSections => orderedSections.where((s) => sidebarShows('library:${s.key}')).toList();
+
+  /// Saves this server and user's choices. Libraries not loaded right now (server unreachable,
+  /// one briefly gone) keep their saved place after the ones given.
+  Future<void> setSidebar({Set<String>? hidden, List<String>? order}) {
+    final saved = [...?(_sidebar['order'] as List?)?.whereType<String>()];
+    final next = order ?? orderedSections.map((x) => x.key).toList();
+    return tweak(
+      (s) => s.copyWith(
+        sidebar: {
+          ...s.sidebar,
+          _sidebarKey: {
+            'hide': [...hidden ?? sidebarHidden],
+            'order': [...next, ...saved.where((k) => !next.contains(k))],
+          },
+        },
+      ),
+    );
+  }
+
   /// Whether rows of titles from outside the library (Seerr's trending and top rated,
   /// recommendations) may show: on the Samsung build only while Seerr answers.
   bool get outsideRowsShown => !trendingNeedsSeerr || seerrConn == Conn.ok;

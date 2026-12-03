@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.36
+
+Your own sidebar.
+
+- **Settings > Appearance > Sidebar:** turn off the pages you don't use (Trending, Collections, TV Networks, Moods, Shuffle Play, Channels) and any library. Put the libraries in your own order by dragging the handle, or with the up and down arrows on a TV remote. On phones and tablets the same choices set the bottom bar, the More menu and the Library list. Kept per server and Plex Home user.
+- **Computers: the sidebar stays on screen** in a window 900 px or wider, with the page beside it. Narrow windows, TVs, phones and tablets keep the pop-out.
+- **Where the sidebar pops out, a tab on the left edge says it's there,** in a colour opposite the background art's so it stands out on any page. It pulses for 3 seconds after each launch (Settings > Appearance > Sidebar can turn that off).
+- For developers: `test/sidebar_test.dart`. Desktop and settings goldens redrawn.
+- Version 1.1.36+113 (Samsung packages 1.1.3600, 1.1.3601, 1.1.3602).
+
 ## 1.1.35
 
 Pick what the Home banner shows.
