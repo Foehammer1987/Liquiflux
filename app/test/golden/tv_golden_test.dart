@@ -1,5 +1,6 @@
 // TV screens (1080p, as a remote sees them). Run with CONSOLE_TV=1 (tools/goldens.sh does).
 import 'package:console_app/platform.dart';
+import 'package:console_app/ui/home/spotlight.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../tv_harness.dart';
@@ -9,6 +10,9 @@ import 'screens.dart';
 
 void main() {
   final skip = !goldensHere || !isTv;
+  // The edge tab takes its colour from the banner's art: hold the banner on its first title.
+  setUpAll(() => Spotlight.rotates = false);
+  tearDownAll(() => Spotlight.rotates = true);
   screenTests([
     (name: 'tv', open: (t, {before}) async {
       await tvApp(t, before: before);

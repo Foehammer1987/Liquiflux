@@ -44,6 +44,10 @@ class Spotlight extends StatefulWidget {
     this.emptyNote,
   });
 
+  /// Tests turn this off so a golden never catches the banner mid-rotation.
+  @visibleForTesting
+  static bool rotates = true;
+
   final List<PlexItem> items;
   final ValueListenable<PlexItem?> preview;
   final double height;
@@ -963,7 +967,7 @@ class _StepClock extends ChangeNotifier {
 
   double get value => _done / _steps;
 
-  void forward() => _timer ??= Timer.periodic(_step, (_) {
+  void forward() => _timer ??= !Spotlight.rotates ? null : Timer.periodic(_step, (_) {
     // In the background (where no frames are drawn) the rotation waits, as the ticker did.
     final life = SchedulerBinding.instance.lifecycleState;
     if (life == AppLifecycleState.hidden || life == AppLifecycleState.paused) return;
