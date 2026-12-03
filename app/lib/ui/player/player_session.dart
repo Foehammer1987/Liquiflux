@@ -408,8 +408,10 @@ class PlayerSession extends ChangeNotifier {
   String get transcodeLabel => streamQuality.isOriginal ? 'Original' : (delivered ?? streamQuality.label);
 
   @visibleForTesting
-  static String deliveredLabel({required int height, int? kbps}) =>
-      [if (height > 0) '${height}p', if (kbps != null && kbps > 0) '${(kbps / 1000).toStringAsFixed(1)} Mbps'].join(' · ');
+  static String? deliveredLabel({required int height, int? kbps}) {
+    final s = [if (height > 0) '${height}p', if (kbps != null && kbps > 0) '${(kbps / 1000).toStringAsFixed(1)} Mbps'].join(' · ');
+    return s.isEmpty ? null : s;
+  }
 
   /// The quality a session for [ratingKey] starts at: Settings' (or the probe's), never one
   /// an earlier session dropped to, such as Original after Plex refused a transcode (#143).
@@ -640,6 +642,10 @@ class PlayerSession extends ChangeNotifier {
 
   // ---------------------------------------------------------------- opening
 
+  /// Asks before a title Plex refused plays at Original ([refusalPlaysOriginal]), given about
+  /// how many Mbps it needs; set by the player page. Without it, it just plays.
+  Future<bool> Function(int? mbps)? askOriginal;
+
   /// Whether a transcode Plex refused at [quality] should play the file at Original instead:
   /// only at a set quality (Original refused has nothing left to try), and only where the
   /// device can [directPlay] it.
@@ -723,10 +729,16 @@ class PlayerSession extends ChangeNotifier {
         // color space is not supported", issue #143). A device that plays the file itself
         // plays it at Original instead, for this title only; any other gets the error.
         if (refusalPlaysOriginal(quality: quality, directPlay: prefs.allowDirectPlay && !_directFailed && !needsServer)) {
-          debugPrint('transcode refused at $quality kbps: playing Original');
-          quality = 0;
-          flash('Plex can’t convert this title, so it plays at Original quality');
-          return _open(from);
+          final kbps = media?.bitrate;
+          final ask = askOriginal;
+          final play = ask == null || await ask(kbps != null && kbps > 0 ? (kbps / 1000).ceil() : null);
+          if (_disposed) return;
+          if (play) {
+            debugPrint('transcode refused at $quality kbps: playing Original');
+            quality = 0;
+            return _open(from);
+          }
+          debugPrint('transcode refused at $quality kbps: Original declined');
         }
         _clearToast();
         error = 'Your Plex server can’t convert this title. ${decision.reason}';

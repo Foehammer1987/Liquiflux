@@ -34,6 +34,7 @@ import '../../services/open_party.dart';
 import '../../services/window_fullscreen.dart';
 import '../together/together_panel.dart';
 import '../tv_focus.dart';
+import '../tv_popups.dart';
 import '../player/seek_bar.dart';
 import '../spoiler.dart';
 import '../window_buttons.dart';
@@ -146,6 +147,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       server: app.server?.machineIdentifier ?? '',
       scrobbler: app.scrobbler,
     )..addListener(_changed);
+    _s.askOriginal = (mbps) => mounted ? confirmPlayOriginal(context, mbps: mbps) : Future.value(false);
     _riptide = Riptide(plex: app.plex!, server: app.settings.riptideServer, token: app.settings.riptideSignInToken)
       ..follow(widget.item)
       ..addListener(_changed);

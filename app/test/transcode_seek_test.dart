@@ -108,5 +108,6 @@ void main() {
   test('the delivered stream reads as height and bitrate', () {
     expect(PlayerSession.deliveredLabel(height: 404, kbps: 1786), '404p · 1.8 Mbps');
     expect(PlayerSession.deliveredLabel(height: 720), '720p');
+    expect(PlayerSession.deliveredLabel(height: 0, kbps: 0), isNull, reason: 'nothing said: the step shows');
   });
 }
