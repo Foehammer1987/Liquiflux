@@ -16,8 +16,16 @@
 #   playback must move (never stuck at 0:00) and stay in sync. Run again from 10 minutes in.
 #   Off: plays, in sync.
 #
+# Every run is made twice, Direct Play and through a Plex transcode (-Delivery both, the default;
+# Foehammer's rule: regression passes in direct and transcoded playback). The transcode is forced
+# with the probe's quality switch (-Quality, kbps, one of Settings' steps; 4000 = 720p 4 Mbps), so
+# the picture is converted and the sound goes however the server decides. The same pass/fail
+# rules apply: with Passthrough on, a transcode must still bring a bitstream out. A run that didn't
+# get the delivery it asked for (the log's "probe stream: direct|transcode") fails.
+#
 # Probe switches used: play, playat, quit (Windows), at (Windows), passthrough / nopassthrough,
-# player (Android), noscrobble, nointro. Nothing in Settings is changed.
+# quality, player (Android), noscrobble, nointro. Nothing in Settings is changed. quality needs a
+# build from 1.1.54 (#140).
 param(
   [Parameter(Mandatory)][ValidateSet('android', 'windows')][string]$Platform,
   # Format=ratingKey pairs, e.g. 'ac3=946,eac3=6953'. Names: ac3, eac3, dts, dtshd, truehd.
@@ -27,6 +35,10 @@ param(
   # Android: exo (Android Player) or mpv.
   [string]$Player = 'exo',
   [switch]$SkipOff,
+  # direct, transcode, or both (each title and mode twice).
+  [ValidateSet('direct', 'transcode', 'both')][string]$Delivery = 'both',
+  # The transcode's quality in kbps (Settings' steps: 40000 20000 12000 8000 4000 3000 2000 1500 720).
+  [int]$Quality = 4000,
   [string]$Out = (Join-Path $env:TEMP "passthrough-check-$(Get-Date -f yyyyMMdd-HHmmss)")
 )
 $ErrorActionPreference = 'Stop'
@@ -37,6 +49,10 @@ $log = Join-Path $Out 'passthrough-check.log'
 function Log([string]$m) { $l = "$(Get-Date -f T) $m"; Write-Host $l; Add-Content $log $l }
 $pairs = foreach ($p in $Titles.Split(',')) { $k, $v = $p.Trim().Split('='); [pscustomobject]@{ Format = $k; Key = $v } }
 $results = New-Object System.Collections.ArrayList
+$deliveries = if ($Delivery -eq 'both') { @('direct', 'transcode') } else { @($Delivery) }
+# The probe switch for a delivery, and whether the log shows the stream went that way.
+function QualityFlag([string]$d) { if ($d -eq 'transcode') { ",quality=$Quality" } else { ',quality=0' } }
+function DeliveredAs([string]$text, [string]$d) { $text -match "probe stream: $d" }
 function Result([string]$fmt, [string]$mode, [bool]$ok, [string]$detail) {
   [void]$results.Add([pscustomobject]@{ Format = $fmt; Mode = $mode; Result = $(if ($ok) { 'PASS' } else { 'FAIL' }); Detail = $detail })
   Log "$fmt $mode $(if ($ok) { 'PASS' } else { 'FAIL' }): $detail"
@@ -81,10 +97,10 @@ function FlowingAll($a, $b) {
 }
 function Flowing($a, $b) { FlowingAll $a $b | Select-Object -First 1 }
 
-function Run-Android($fmt, $key, [bool]$on) {
-  $mode = if ($on) { 'on' } else { 'off' }
-  $tag = "$fmt-$mode"
-  $flags = "nointro,noscrobble,play=$key,playat=8,player=$Player," + $(if ($on) { 'passthrough' } else { 'nopassthrough' })
+function Run-Android($fmt, $key, [bool]$on, [string]$d) {
+  $mode = "$(if ($on) { 'on' } else { 'off' }) $d"
+  $tag = "$fmt-$($mode -replace ' ', '-')"
+  $flags = "nointro,noscrobble,play=$key,playat=8,player=$Player," + $(if ($on) { 'passthrough' } else { 'nopassthrough' }) + (QualityFlag $d)
   Adb logcat -c
   Adb shell input keyevent KEYCODE_WAKEUP | Out-Null
   Adb shell am start -n "$app/com.foehammer.console_app.Probe" --es probe $flags | Out-Null
@@ -124,6 +140,7 @@ function Run-Android($fmt, $key, [bool]$on) {
   $lc = (Adb logcat -d -v time flutter:V ExoPlane:V AndroidRuntime:E '*:S') -join "`n"
   Set-Content (Join-Path $Out "$tag-logcat.txt") $lc
   if ($lc -match "can.t play this title|FATAL EXCEPTION") { $ok = $false; $notes += 'player error (see logcat)' }
+  if (-not (DeliveredAs $lc $d)) { $ok = $false; $notes += "not delivered as $d (see logcat: probe stream)" }
   # Back out of the player and the app, gently (never force-stop).
   foreach ($i in 1..4) { Adb shell input keyevent KEYCODE_BACK | Out-Null; Start-Sleep -Milliseconds 1500 }
   Adb shell input keyevent KEYCODE_HOME | Out-Null; Start-Sleep 4
@@ -131,12 +148,12 @@ function Run-Android($fmt, $key, [bool]$on) {
 }
 
 # ------------------------------------------------------------------ Windows
-function Run-Windows($fmt, $key, [bool]$on, [int]$at) {
-  $mode = if ($on) { 'on' } else { 'off' }
+function Run-Windows($fmt, $key, [bool]$on, [int]$at, [string]$d) {
+  $mode = "$(if ($on) { 'on' } else { 'off' }) $d"
   if ($at) { $mode += " from ${at}s" }
   $tag = "$fmt-$($mode -replace ' ', '-')"
   $quit = 45
-  $env:LIQUIFLUX_PROBE = "play=$key,playat=8,full,quit=$quit,noscrobble,nointro," + $(if ($on) { 'passthrough' } else { 'nopassthrough' }) + $(if ($at) { ",at=$at" } else { '' })
+  $env:LIQUIFLUX_PROBE = "play=$key,playat=8,full,quit=$quit,noscrobble,nointro," + $(if ($on) { 'passthrough' } else { 'nopassthrough' }) + $(if ($at) { ",at=$at" } else { '' }) + (QualityFlag $d)
   $env:LIQUIFLUX_PROBE_LOG = Join-Path $Out "$tag-probe.log"
   Remove-Item $env:LIQUIFLUX_PROBE_LOG -ErrorAction SilentlyContinue
   $p = Start-Process $Exe -WorkingDirectory (Split-Path $Exe) -PassThru
@@ -156,11 +173,12 @@ function Run-Windows($fmt, $key, [bool]$on, [int]$at) {
     if ([math]::Abs($last.Sync) -gt 0.1) { $ok = $false; $notes += 'out of sync' }
   }
   if ($on) { $notes += $(if ($fell) { 'fell back to decoded sound' } else { 'bitstream output kept' }) }
+  if (-not (DeliveredAs ($lines -join "`n") $d)) { $ok = $false; $notes += "not delivered as $d (probe log: probe stream)" }
   Result $fmt $mode $ok ($notes -join '; ')
 }
 
 # ------------------------------------------------------------------ run
-Log "passthrough check: $Platform, titles $Titles, out $Out"
+Log "passthrough check: $Platform, titles $Titles, delivery $Delivery$(if ($Delivery -ne 'direct') { " (transcode at $Quality kbps)" }), out $Out"
 if ($Platform -eq 'android') {
   if (-not $Serial) { throw 'Android needs -Serial (adb serial)' }
   & $adb connect $Serial | Out-Null
@@ -168,16 +186,20 @@ if ($Platform -eq 'android') {
   # What the HDMI sink says it takes, to read a PCM-with-Passthrough-on result against.
   Adb shell "dumpsys audio | grep -i -E 'surround|encoded|hdmi'" | Select-Object -First 20 | ForEach-Object { Add-Content $log "  sink: $_" }
   foreach ($t in $pairs) {
-    Run-Android $t.Format $t.Key $true
-    if (-not $SkipOff) { Run-Android $t.Format $t.Key $false }
+    foreach ($d in $deliveries) {
+      Run-Android $t.Format $t.Key $true $d
+      if (-not $SkipOff) { Run-Android $t.Format $t.Key $false $d }
+    }
   }
   Adb shell input keyevent KEYCODE_SLEEP | Out-Null
 } else {
   if (-not (Test-Path $Exe)) { throw "No build at $Exe (flutter build windows --release, or pass -Exe)" }
   foreach ($t in $pairs) {
-    Run-Windows $t.Format $t.Key $true 0
-    Run-Windows $t.Format $t.Key $true 600
-    if (-not $SkipOff) { Run-Windows $t.Format $t.Key $false 0 }
+    foreach ($d in $deliveries) {
+      Run-Windows $t.Format $t.Key $true 0 $d
+      Run-Windows $t.Format $t.Key $true 600 $d
+      if (-not $SkipOff) { Run-Windows $t.Format $t.Key $false 0 $d }
+    }
   }
 }
 $table = $results | Format-Table -AutoSize -Wrap | Out-String -Width 200

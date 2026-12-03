@@ -17,10 +17,35 @@ request (see [CI.md](CI.md)); the rest need real devices and are run by hand.
 
 ## On devices
 
+Every playback pass below is run in **two modes: Direct Play and a Plex transcode** (Foehammer's
+rule). Remote viewers on a slow connection get the transcode, and it takes another path through
+every player: HLS from the server, the picture converted, the sound and subtitles as the server
+decides. The probe forces either mode, so Settings stay as they are (builds from 1.1.54, #140):
+
+- `quality=0`: Direct Play (Original).
+- `quality=KBPS`: a transcode at one of Settings' steps, such as `quality=4000` (720p 4 Mbps) or
+  `quality=2000`. The log says which way it went: `probe stream: direct` or `probe stream: transcode`.
+- `from=T`: start T seconds in, as Resume does (a transcode then starts there).
+- `at=T`: after 20 s of playing, seek to T seconds in.
+
+| Pass | Direct Play | Transcoded |
+|---|---|---|
+| Codec matrix (H.264, HEVC, HDR10, Dolby Vision 5/7/8, AV1 where the device has it) | `quality=0` | `quality=4000`, and `quality=2000` for 4K titles |
+| Passthrough (AC3, E-AC3, DTS, DTS-HD, TrueHD; on and off) | `passthrough-check.ps1 -Delivery both` | same run |
+| Seek and resume (from 20 minutes in, then a seek out of what's buffered, then a skip ahead) | `from=1200,at=1500` | `quality=2000,from=1200,at=1500`, and `at=1215` |
+| Subtitles (SRT, PGS, styled ASS) | `quality=0` with the track picked | `quality=4000`: text is burned in by the server |
+
+What a transcoded run must show: the picture plays and keeps playing (no stall at the open or
+after a seek), the clock matches the picture after a resume and a seek (the 1.1.3 bug was a
+resumed transcode counting from the title's start), the colours are right (an HDR title converted
+to SDR must not look washed out or dark), sound is in sync, and the subtitle shows. The server's
+side (transcode speed, hardware use, what it converted) is read from Tautulli's `get_activity`.
+
 ### Passthrough (`tools/passthrough-check.ps1`)
 
 Plays one title per bitstream format (AC3, E-AC3, DTS, DTS-HD, TrueHD) with Passthrough on and
-off, through the probe, so Settings stay as they are. Prints a pass/fail table and writes a log
+off, each Direct Play and transcoded (`-Delivery both`, the default; `-Quality 4000`), through the
+probe, so Settings stay as they are. Prints a pass/fail table and writes a log
 (and each run's AudioFlinger dump or probe log) to a folder in `%TEMP%`, or `-Out`.
 
 ```powershell
@@ -53,5 +78,10 @@ cold, so the runs need no restart in between.
   exclusive mode) the app falls back to decoded sound after about 6 seconds; either way the
   picture moves and stays in sync. Run once from the start and once from 10 minutes in.
 - **Windows, off:** plays, in sync.
+- **Transcoded:** the same rules. With Passthrough on, the transcode must still bring the format
+  out as a bitstream. If the server converts the sound (to stereo AAC, say), the output is PCM
+  and the run fails; Tautulli's `audio_decision` for the session says what the server did.
+- **Any run, "not delivered as …":** the probe asked for Direct Play or a transcode and the log
+  shows the other (Direct Play off in Settings, or the build is older than 1.1.54).
 
 The exit code is 1 if anything failed.
