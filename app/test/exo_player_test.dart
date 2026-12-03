@@ -9,6 +9,9 @@ void main() {
     // A phone's own decoder takes the AC3 track, FFmpeg's the TrueHD one listed after it.
     final ac3 = {'group': 1, 'id': '3', 'mime': 'audio/ac3'}, truehd = {'group': 2, 'id': '2', 'mime': 'audio/true-hd'};
     expect(ExoPlayer.fileOrder([ac3, truehd]), [truehd, ac3]);
+    // After a sidecar subtitle, merged sources prefix the ids (MergingMediaPeriod).
+    final ac3m = {'id': '0:3'}, truehdm = {'id': '0:2'};
+    expect(ExoPlayer.fileOrder([ac3m, truehdm]), [truehdm, ac3m]);
     // Ids that aren't plain numbers (MPEG-TS "pid/stream"): left as listed.
     final a = {'id': '1/256'}, b = {'id': '1/257'};
     expect(ExoPlayer.fileOrder([b, a]), [b, a]);

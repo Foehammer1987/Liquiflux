@@ -132,10 +132,12 @@ class ExoPlayer extends mk.PlatformPlayer {
   /// ExoPlayer lists track groups renderer by renderer, so with FFmpeg's decoder on, a TrueHD
   /// track it takes comes after an AC3 track a phone's own decoder takes. Tracks here are
   /// numbered in file order (Plex's), so they're sorted by the file's track id when every one is a
-  /// number (Matroska, MP4); otherwise they stay as listed.
+  /// number (Matroska, MP4); otherwise they stay as listed. With a sidecar subtitle, Media3
+  /// merges sources and prefixes each id with its source ("0:2"), so the part after the last
+  /// colon is the file's.
   @visibleForTesting
   static List<Map<Object?, Object?>> fileOrder(List<Map<Object?, Object?>> groups) {
-    final ids = [for (final g in groups) int.tryParse('${g['id']}')];
+    final ids = [for (final g in groups) int.tryParse('${g['id']}'.split(':').last)];
     if (ids.contains(null)) return groups;
     final order = [for (var i = 0; i < groups.length; i++) i]..sort((a, b) => ids[a]!.compareTo(ids[b]!));
     return [for (final i in order) groups[i]];
