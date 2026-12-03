@@ -52,8 +52,11 @@ import 'gpu_memory.dart';
 /// * `from=T`: the title `play` starts plays from T seconds in, as Resume does (a transcode
 ///   starts there).
 /// * `at=T`: after the title `play` starts has played 20 s, it seeks to T seconds in (any player).
-/// * `quality=KBPS`: the player streams at that quality for this launch, whatever Settings
-///   says (a Plex transcode; 0 is Original), as one of Settings' steps such as 8000 or 2000.
+/// * `quality=KBPS`: the title `play` starts streams at that quality, whatever Settings says:
+///   0 is Original (Direct Play where it can), any other is a Plex transcode at that step.
+///   Only Settings' steps count (40000, 20000, 12000, 8000, 4000, 3000, 2000, 1500, 720); any other
+///   number is ignored and Settings' quality applies. The log says which way it went:
+///   `probe stream: direct` or `probe stream: transcode` (every build since 1.0.14).
 /// * `mpv=NAME~VALUE/NAME~VALUE`: mpv options set after the saved ones, for this launch.
 /// * `dv5sdr`: Android Player's own profile 5 colours (no Dolby Vision decoder) go out tone-mapped to SDR
 ///   even on an HDR screen.
