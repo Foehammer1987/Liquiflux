@@ -64,22 +64,53 @@ class _Bar extends StatefulWidget {
 class _BarState extends State<_Bar> with SingleTickerProviderStateMixin {
   late final AnimationController _sweep = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
 
+  /// Home builds every row, so a waiting card scrolled out of sight kept asking for a frame
+  /// every vsync (115 fps on an S25 with Home sitting still). It sweeps only while on screen,
+  /// checked after each frame: anything that moves the card (a scroll, rows above loading)
+  /// draws one, and while nothing draws nothing can have moved.
+  bool _onScreen = false;
+  bool _watching = false;
+
   @override
   void initState() {
     super.initState();
-    _sync();
+    _watch();
   }
 
   @override
   void didUpdateWidget(_Bar old) {
     super.didUpdateWidget(old);
     _sync();
+    _watch();
+  }
+
+  void _watch() {
+    if (_watching || !widget.waiting) return;
+    _watching = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _watching = false;
+      if (!mounted) return;
+      _look();
+      _watch();
+    });
+  }
+
+  void _look() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    // The real window, not MediaQuery: a TV lays out a 1440-wide canvas scaled to fit it.
+    final view = View.of(context);
+    final on = (box.localToGlobal(Offset.zero) & box.size).overlaps(Offset.zero & (view.physicalSize / view.devicePixelRatio));
+    if (on == _onScreen) return;
+    _onScreen = on;
+    _sync();
   }
 
   void _sync() {
-    if (widget.waiting && !_sweep.isAnimating) {
+    final run = widget.waiting && _onScreen;
+    if (run && !_sweep.isAnimating) {
       _sweep.repeat();
-    } else if (!widget.waiting) {
+    } else if (!run) {
       _sweep.stop();
     }
   }

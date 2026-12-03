@@ -73,8 +73,8 @@ class Spotlight extends StatefulWidget {
   State<Spotlight> createState() => _SpotlightState();
 }
 
-class _SpotlightState extends State<Spotlight> with SingleTickerProviderStateMixin {
-  late final AnimationController _clock = AnimationController(vsync: this, duration: _rotateEvery)..addStatusListener(_onClock);
+class _SpotlightState extends State<Spotlight> {
+  late final _clock = _StepClock(() => _go(_index + 1));
   int _index = 0;
   PlexItem? _previewing;
   Timer? _previewDwell;
@@ -161,10 +161,6 @@ class _SpotlightState extends State<Spotlight> with SingleTickerProviderStateMix
   }
 
   // ---- rotation ----
-
-  void _onClock(AnimationStatus s) {
-    if (s == AnimationStatus.completed) _go(_index + 1);
-  }
 
   void _go(int i) {
     if (widget.items.isEmpty) return;
@@ -947,6 +943,47 @@ class _RatingFlag extends StatelessWidget {
       style: ConsoleText.titleMd.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
     ),
   );
+}
+
+/// Times the rotation and fills the pager in steps. An AnimationController here asked for a
+/// new frame at the screen's full rate the whole time Home sat still (70-94 fps on an S25,
+/// keeping the GPU busy). This one moves every [_step] (4 frames a second) and draws nothing while stopped.
+class _StepClock extends ChangeNotifier {
+  _StepClock(this.onDone);
+  final VoidCallback onDone;
+  static const _step = Duration(milliseconds: 250);
+  static final _steps = _rotateEvery.inMilliseconds ~/ _step.inMilliseconds;
+  Timer? _timer;
+  int _done = 0;
+
+  double get value => _done / _steps;
+
+  void forward() => _timer ??= Timer.periodic(_step, (_) {
+    // In the background (where no frames are drawn) the rotation waits, as the ticker did.
+    final life = SchedulerBinding.instance.lifecycleState;
+    if (life == AppLifecycleState.hidden || life == AppLifecycleState.paused) return;
+    if (++_done < _steps) return notifyListeners();
+    stop();
+    onDone();
+  });
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void reset() {
+    stop();
+    if (_done == 0) return;
+    _done = 0;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    stop();
+    super.dispose();
+  }
 }
 
 class _Pager extends StatelessWidget {

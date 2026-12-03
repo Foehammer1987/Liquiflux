@@ -57,6 +57,84 @@ void main() {
     expect(badge.right, lessThanOrEqualTo(t.getRect(find.text('42%')).left));
   });
 
+  testWidgets('a waiting bar sweeps only while it is on screen', (t) async {
+    const waiting = RequestState(label: 'Requested', tone: Tone.info, progress: 0, waiting: true, requestable: false);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ConsoleTheme.dark(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            controller: scroll,
+            child: Column(children: [const SizedBox(height: 3000), SizedBox(width: 300, child: RequestProgress(state: waiting))]),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(t.binding.hasScheduledFrame, isFalse);
+    scroll.jumpTo(2700);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(t.binding.hasScheduledFrame, isTrue);
+    scroll.jumpTo(0);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(t.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('a waiting bar starts sweeping when rows above it shrink, without a scroll', (t) async {
+    const waiting = RequestState(label: 'Requested', tone: Tone.info, progress: 0, waiting: true, requestable: false);
+    final above = ValueNotifier<double>(3000);
+    addTearDown(above.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ConsoleTheme.dark(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ValueListenableBuilder<double>(
+              valueListenable: above,
+              builder: (_, h, _) => Column(children: [SizedBox(height: h), const SizedBox(width: 300, child: RequestProgress(state: waiting))]),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(t.binding.hasScheduledFrame, isFalse);
+    above.value = 100;
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(t.binding.hasScheduledFrame, isTrue);
+  });
+
+  testWidgets('on a 1920-wide TV, a bar drawn on a scaled 1440 canvas near the right edge still sweeps', (t) async {
+    t.view.physicalSize = const Size(1920, 1080);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    const waiting = RequestState(label: 'Requested', tone: Tone.info, progress: 0, waiting: true, requestable: false);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ConsoleTheme.dark(),
+        home: FittedBox(
+          alignment: Alignment.topLeft,
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(1440, 810)),
+            child: SizedBox(
+              width: 1440,
+              height: 810,
+              child: Stack(children: [Positioned(left: 1300, top: 700, width: 120, child: Material(child: RequestProgress(state: waiting)))]),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(t.binding.hasScheduledFrame, isTrue);
+  });
+
   testWidgets('button activates from the keyboard', (t) async {
     var taps = 0;
     await t.pumpWidget(wrap(ConsoleButton(label: 'Request', autofocus: true, onPressed: () => taps++)));
