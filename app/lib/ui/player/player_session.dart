@@ -243,6 +243,7 @@ class PlayerSession extends ChangeNotifier {
   Timer? _report;
   Timer? _probeVideo;
   bool _probeSought = false;
+  int _probePlayed = 0;
   bool _disposed = false;
   bool _finished = false;
 
@@ -1767,7 +1768,9 @@ class PlayerSession extends ChangeNotifier {
   Future<void> _logVideo() async {
     if (_disposed) return;
     final at = int.tryParse(Probe.value('at') ?? '');
-    if (at != null && !_probeSought && ready && Probe.playing) {
+    // After 20 s of playing, so the seek is one made mid-title, not at the open.
+    if (at != null && ready && Probe.playing && player.state.playing) _probePlayed++;
+    if (at != null && !_probeSought && _probePlayed >= 20) {
       _probeSought = true;
       debugPrint('probe: seeking to ${at}s${transcoding ? ' (transcode from ${offset.inSeconds}s)' : ''}');
       await seekDirect(Duration(seconds: at));
