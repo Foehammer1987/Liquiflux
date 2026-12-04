@@ -6,6 +6,7 @@ void main() {
 
   test('a named track keeps Plex\'s long label', () {
     expect(audio({'extendedDisplayTitle': 'Commentary (English AC3 5.1)', 'displayTitle': 'English (AC3 5.1)'}).label, 'Commentary (English AC3 5.1)');
+    expect(audio({'extendedDisplayTitle': '(Forced) English (AC3 5.1)', 'displayTitle': 'English (AC3 5.1)'}).label, '(Forced) English (AC3 5.1)');
   });
 
   test('a track with no name falls back to the short label, then the details (#157)', () {

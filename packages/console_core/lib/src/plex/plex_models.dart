@@ -152,9 +152,11 @@ class PlexStream {
 /// Plex's label for a track, `<name> (<details>)`. A track with no name came as
 /// " (English AC3 5.1)" (S25, transcode): then Plex's short label, or the details alone.
 String? _trackLabel(Map<String, dynamic> j) {
-  final e = (_str(j['extendedDisplayTitle']) ?? '').trim();
+  final raw = _str(j['extendedDisplayTitle']) ?? '';
+  final e = raw.trim();
   final d = (_str(j['displayTitle']) ?? '').trim();
-  if (e.isNotEmpty && !e.startsWith('(')) return e;
+  // Nameless is exactly Plex's empty name before " (": a real name may start with a bracket.
+  if (e.isNotEmpty && !raw.startsWith(' (')) return e;
   if (d.isNotEmpty) return d;
   final details = e.replaceAll(RegExp(r'^\(|\)$'), '').trim();
   return details.isEmpty ? null : details;
