@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.59
+
+On the Shield and other low-memory TVs, a title page has its pictures again as soon as the player closes (issue #168).
+
+- **Pictures after playback:** coming back from the player, the backdrop, the title's logo and the cast photos stayed blank until Back or a d-pad press. The pictures had loaded, but the app didn't draw again: they were handed back while the closing player was in the middle of a frame, and that request for a new frame was lost. They are now handed back once the frame is over, so the page draws them right away. Other devices never let go of the pictures and weren't affected.
+- Version 1.1.59+138 (Samsung packages 1.1.5900, 1.1.5901, 1.1.5902).
+
 ## 1.1.58
 
 Four layout fixes from the 1.1.55 test pass: the phone player's Playback Info, the mini player, a title page on a phone on its side, and Home in a small window.

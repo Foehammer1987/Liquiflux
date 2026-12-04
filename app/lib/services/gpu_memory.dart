@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -173,9 +174,18 @@ class GpuMemory {
     if (hold == null || hold._ended) return;
     hold._ended = true;
     _players--;
-    if (hold.art && --_artHolds == 0) ArtMemory.releaseCovered.value = false;
+    if (hold.art && --_artHolds == 0) giveArtBack();
     if (_players == 0) await _cap(_browsing);
   }
+
+  /// Covered pages show their artwork again once the current frame is over. The player calls
+  /// [afterPlayback] from its dispose, in the middle of a frame, where the rebuild this asks for
+  /// is never drawn: the title page kept blank pictures until a key press (issue #168).
+  @visibleForTesting
+  static void giveArtBack() => scheduleMicrotask(() {
+    // A player opened meanwhile (the next episode) keeps it.
+    if (_artHolds == 0) ArtMemory.releaseCovered.value = false;
+  });
 
   /// The TV's available memory and Tegra graphics memory in use (from /proc/meminfo), and
   /// Flutter's decoded images, for the log.
