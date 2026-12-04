@@ -13,6 +13,7 @@ import '../../platform.dart';
 import '../../services/live_players.dart';
 import '../../services/mpv_tls.dart';
 import '../../services/trailers.dart';
+import '../common.dart';
 
 const _rotateEvery = Duration(seconds: 9);
 
@@ -443,6 +444,7 @@ class _SpotlightState extends State<Spotlight> {
     if (ConsoleDensity.compactOf(context)) return _compact(context, item, detail);
     final art = widget.plex.imageUrl(item.art ?? item.thumb, width: _artWidth, height: _artHeight);
     final showVideo = _videoOn && _clipFor == item.ratingKey && _video != null;
+    final infoW = (MediaQuery.sizeOf(context).width * 0.46).clamp(360.0, 640.0);
 
     return Focus(
       // Not a stop for the D-pad itself; it only notices focus coming and going among the buttons.
@@ -499,30 +501,40 @@ class _SpotlightState extends State<Spotlight> {
                   ],
                 ),
               ),
+              // Below the search strip, and scaled down when a short window leaves too little room
+              // (at 960x600 the clear logo and the CONTINUE WATCHING line above it were cut off).
               Positioned(
                 left: 48,
+                top: pageTop(context),
                 bottom: widget.height * 0.2,
-                width: (MediaQuery.sizeOf(context).width * 0.46).clamp(360, 640),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 450),
-                  transitionBuilder: (child, a) => FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(a),
-                      child: child,
+                width: infoW,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: SizedBox(
+                    width: infoW,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 450),
+                      transitionBuilder: (child, a) => FadeTransition(
+                        opacity: a,
+                        child: SlideTransition(
+                          position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(a),
+                          child: child,
+                        ),
+                      ),
+                      layoutBuilder: (current, previous) => Stack(alignment: Alignment.bottomLeft, children: [...previous, ?current]),
+                      child: _HeroInfo(
+                        key: ValueKey(item.ratingKey),
+                        item: item,
+                        detail: detail,
+                        logoUrl: widget.plex.imageUrl(item.clearLogo, width: 900, height: 360),
+                        previewing: _previewing != null,
+                        playNode: _playNode,
+                        infoNode: _infoNode,
+                        onPlay: () => _play(item),
+                        onInfo: () => widget.onInfo(item),
+                      ),
                     ),
-                  ),
-                  layoutBuilder: (current, previous) => Stack(alignment: Alignment.bottomLeft, children: [...previous, ?current]),
-                  child: _HeroInfo(
-                    key: ValueKey(item.ratingKey),
-                    item: item,
-                    detail: detail,
-                    logoUrl: widget.plex.imageUrl(item.clearLogo, width: 900, height: 360),
-                    previewing: _previewing != null,
-                    playNode: _playNode,
-                    infoNode: _infoNode,
-                    onPlay: () => _play(item),
-                    onInfo: () => widget.onInfo(item),
                   ),
                 ),
               ),
