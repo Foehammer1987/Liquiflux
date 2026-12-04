@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.58
+
+Four layout fixes from the 1.1.55 test pass: the phone player's Playback Info, the mini player, a title page on a phone on its side, and Home in a small window.
+
+- **Playback Info on a phone (issue #157):** on a phone on its side the panel ran under the control bar, hiding every row from Decoder down. It now ends above the bar and scrolls when there are more rows than room. A track with no name of its own no longer shows as " (English AC3 5.1)": the Audio line reads "English (AC3 5.1)", or the language or codec.
+- **Mini player (issue #158):** with Android's 3-button navigation it sat under the nav buttons, and on its side under the nav bar and over Collections and More. It now keeps clear of the system's bars and the bottom bar, upright and on its side.
+- **Title page on a phone on its side (issue #159):** a title's logo was drawn over Back and the Liquiflux logo. The banner now grows to keep the logo, facts and buttons below Back.
+- **Home in a small window (issue #154):** at 960x600 the banner's title art and CONTINUE WATCHING were cut off at the top. The banner's text now keeps below the search box and shrinks to fit a short window; larger windows are unchanged.
+- Developer: golden scaling checks for each: phone upright and on its side with 3-button navigation (Playback Info, mini player, title page with a logo) and the smallest desktop window with a logo on the Home banner.
+- Version 1.1.58+136 (Samsung packages 1.1.5800, 1.1.5801, 1.1.5802).
+
 ## 1.1.57
 
 The app no longer crashes when it is opened again soon after leaving it with Back, on Android TV boxes such as the Shield (issue #153).
