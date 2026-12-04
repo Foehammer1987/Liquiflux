@@ -96,6 +96,12 @@ void main() {
     expect(tv.calls.where((c) => c == 'restore'), isEmpty);
   });
 
+  test('Match Frame Rate is off unless chosen', () {
+    expect(DisplayMatch.effective('auto'), DisplayMatchMode.off);
+    expect(DisplayMatch.effective('rate'), DisplayMatchMode.rate);
+    expect(DisplayMatch.effective('off'), DisplayMatchMode.off);
+  });
+
   test('a fitting display stays and nothing is restored', () async {
     tv.current = 1;
     expect(await DisplayMatch.match(mode: DisplayMatchMode.rate, fps: 29.97), isFalse);

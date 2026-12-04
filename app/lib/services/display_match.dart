@@ -23,7 +23,7 @@ class DisplayMatch {
   /// What the setting means here: [PlaybackPrefs.displayMatch] 'auto' is off everywhere;
   /// people turn it on themselves (the switch blanks the screen for a moment).
   static DisplayMatchMode effective(String pref) {
-    if (!supported) return DisplayMatchMode.off;
+    if (!supported && call == null) return DisplayMatchMode.off;
     var m = DisplayMatchMode.parse(pref) ?? DisplayMatchMode.off;
     if (m == DisplayMatchMode.rateAndResolution && !resolutionSupported) m = DisplayMatchMode.rate;
     return m;
