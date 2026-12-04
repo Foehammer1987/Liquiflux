@@ -288,14 +288,16 @@ class _GlassLayout extends StatelessWidget {
               ),
             ),
             // At least [bannerH] tall, taller when the name, facts and buttons need more room
-            // below Back (a clear logo on a phone on its side ran over Back and the shell's logo).
+            // below the search strip and Back (a clear logo on a phone on its side ran over both).
+            // On its side Back sits at the right, beside the text, so Play stays above the bottom bar.
             SizedBox(width: double.infinity, height: bannerH),
             Padding(
-              padding: EdgeInsets.fromLTRB(inset, top + Sizes.controlSm + Space.space2, portrait ? inset : max(inset, box.maxWidth * (wide ? 0.45 : 0.3)), Space.space4),
+              padding: EdgeInsets.fromLTRB(inset, top + (sideways ? 0 : Sizes.controlSm + Space.space2), portrait ? inset : max(inset, box.maxWidth * (wide ? 0.45 : 0.3)), Space.space4),
               child: SizedBox(width: double.infinity, child: overlay),
             ),
             Positioned(
-              left: compact ? Space.space2 : inset - Space.space3,
+              left: sideways ? null : (compact ? Space.space2 : inset - Space.space3),
+              right: sideways ? inset : null,
               top: top,
               // A filled button: plain link text was lost on bright art.
               child: ConsoleButton(label: 'Back', icon: LucideIcons.chevronLeft, kind: ButtonKind.secondary, size: ButtonSize.sm, onPressed: ShellNav.of(context).back),
