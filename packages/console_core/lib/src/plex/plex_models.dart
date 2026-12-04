@@ -74,7 +74,7 @@ class PlexStream {
     index: _int(j['index']),
     key: _str(j['key']),
     codec: _str(j['codec']),
-    displayTitle: _str(j['extendedDisplayTitle']) ?? _str(j['displayTitle']),
+    displayTitle: _trackLabel(j),
     title: _str(j['title']),
     language: _str(j['language']),
     languageCode: _str(j['languageCode']),
@@ -146,7 +146,18 @@ class PlexStream {
   /// Bitmap subtitles (Blu-ray PGS, DVD VobSub) can't be restyled.
   bool get isImageSubtitle => isSubtitle && const ['pgs', 'hdmv_pgs_subtitle', 'vobsub', 'dvd_subtitle', 'dvb_subtitle'].contains(codec?.toLowerCase());
 
-  String get label => displayTitle ?? title ?? language ?? codec?.toUpperCase() ?? 'Track ${index ?? id}';
+  String get label => [displayTitle, title, language, codec?.toUpperCase()].firstWhere((s) => s != null && s.trim().isNotEmpty, orElse: () => null) ?? 'Track ${index ?? id}';
+}
+
+/// Plex's label for a track, `<name> (<details>)`. A track with no name came as
+/// " (English AC3 5.1)" (S25, transcode): then Plex's short label, or the details alone.
+String? _trackLabel(Map<String, dynamic> j) {
+  final e = (_str(j['extendedDisplayTitle']) ?? '').trim();
+  final d = (_str(j['displayTitle']) ?? '').trim();
+  if (e.isNotEmpty && !e.startsWith('(')) return e;
+  if (d.isNotEmpty) return d;
+  final details = e.replaceAll(RegExp(r'^\(|\)$'), '').trim();
+  return details.isEmpty ? null : details;
 }
 
 /// An intro or credits span Plex detected (includeMarkers=1).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io' show Platform;
 
 import 'package:console_core/console_core.dart';
@@ -1117,11 +1118,15 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           ),
         ),
 
+        // Clear of the top bar and the control bar; it scrolls when that leaves too little room
+        // (a phone on its side hid every row from Decoder down under the bar).
         if (_info)
           Positioned(
-            left: Space.space5,
-            top: 96,
-            child: _InfoPanel(session: _s, tint: tint, accent: accent),
+            left: safe.left + Space.space5,
+            top: safe.top + 96,
+            bottom: safe.bottom + playerBarClearance(screen),
+            width: math.min(400, screen.width - safe.horizontal - 2 * Space.space5),
+            child: Align(alignment: Alignment.topLeft, child: _InfoPanel(session: _s, tint: tint, accent: accent)),
           ),
 
         // Toasts ("Skipped Intro", "Subtitles: English").
@@ -1682,10 +1687,11 @@ const _twoRowWidth = 600.0;
 /// side is too short for that (a panel showed one row of choices), so there the panels take
 /// the full height, over the right end of the bar (they have their own tabs and close).
 @visibleForTesting
-double playerPanelBottom(Size screen) {
-  if (screen.height < 500) return Space.space4;
-  return screen.width < _twoRowWidth + 2 * Space.space6 ? 190 : 132;
-}
+double playerPanelBottom(Size screen) => screen.height < 500 ? Space.space4 : playerBarClearance(screen);
+
+/// How far above the safe area's bottom the control bar reaches.
+@visibleForTesting
+double playerBarClearance(Size screen) => screen.width < _twoRowWidth + 2 * Space.space6 ? 190 : 132;
 
 class _Volume extends StatefulWidget {
   const _Volume({required this.session, required this.tint, required this.accent});
@@ -2046,29 +2052,32 @@ class _InfoPanelState extends State<_InfoPanel> {
       radius: 14,
       fill: playerShade(widget.tint, 0.72),
       padding: const EdgeInsets.all(Space.space4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Playback Info', style: ConsoleText.titleMd.copyWith(color: Colors.white)),
-          const SizedBox(height: Space.space2),
-          for (final (k, v) in _rows)
-            if (v.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 92,
-                      child: Text(k, style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.55))),
-                    ),
-                    Expanded(
-                      child: Text(v, style: ConsoleText.data.copyWith(fontSize: 11, height: 1.5, color: Colors.white)),
-                    ),
-                  ],
+      // Scrolls where the screen is too short for every row (a phone on its side).
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Playback Info', style: ConsoleText.titleMd.copyWith(color: Colors.white)),
+            const SizedBox(height: Space.space2),
+            for (final (k, v) in _rows)
+              if (v.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 92,
+                        child: Text(k, style: ConsoleText.caption.copyWith(color: Colors.white.withValues(alpha: 0.55))),
+                      ),
+                      Expanded(
+                        child: Text(v, style: ConsoleText.data.copyWith(fontSize: 11, height: 1.5, color: Colors.white)),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-        ],
+          ],
+        ),
       ),
     ),
   );
