@@ -134,6 +134,7 @@ void main() {
     expect(PlaybackPrefs.fromJson({'displayMatch': 'turbo'}).displayMatch, 'auto');
     expect(PlaybackPrefs.fromJson({'displayMatch': 3}).displayMatch, 'auto');
     // Linux tests: no display switching here, so everything is off.
+    DisplayMatch.call = null;
     expect(DisplayMatch.effective('rate'), DisplayMatchMode.off);
   });
 }
