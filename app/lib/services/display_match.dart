@@ -36,6 +36,9 @@ class DisplayMatch {
   static bool _switched = false;
   static Timer? _restore;
 
+  /// The switched mode is only left over from a closed player (After Playback on Stay).
+  static bool _held = false;
+
   /// Tests stand in for the platform here.
   @visibleForTesting
   static Future<Object?> Function(String method, [Object? args])? call;
@@ -48,6 +51,7 @@ class DisplayMatch {
     _restore?.cancel();
     _restore = null;
     _switched = false;
+    _held = false;
     call = null;
     settleForTest = null;
   }
@@ -63,6 +67,7 @@ class DisplayMatch {
     // The next title is taking over: whatever it needs, no going back in between.
     _restore?.cancel();
     _restore = null;
+    _held = false;
     try {
       final r = await _invoke('modes');
       if (r is! Map) return false;
@@ -109,6 +114,7 @@ class DisplayMatch {
     if (!_switched) return;
     _restore?.cancel();
     if (stay) {
+      _held = true;
       // Android drops the mode as Liquiflux is left (DisplayModes.onPause), in one switch.
       if (Platform.isAndroid) unawaited(_invoke('linger').catchError((Object e) { debugPrint('display linger: $e'); return null; }));
       return;
@@ -116,10 +122,17 @@ class DisplayMatch {
     _restore = Timer(after, () => unawaited(restoreNow()));
   }
 
+  /// After Playback or Match Frame Rate changed so the mode shouldn't stay: a mode left
+  /// over from a closed player goes back now (one a playing video needs is left alone).
+  static void dropHeld() {
+    if (_held) unawaited(restoreNow());
+  }
+
   /// Back to the display's own mode now (also before the window closes).
   static Future<void> restoreNow() async {
     _restore?.cancel();
     _restore = null;
+    _held = false;
     if (!_switched) return;
     _switched = false;
     try {

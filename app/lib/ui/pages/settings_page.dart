@@ -1441,7 +1441,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (m != DisplayMatchMode.rateAndResolution || DisplayMatch.resolutionSupported) (m.name, m.label),
                 ],
                 value: DisplayMatch.effective(p.displayMatch).name,
-                onChanged: (v) => _set(app, p.copyWith(displayMatch: v)),
+                onChanged: (v) {
+                  _set(app, p.copyWith(displayMatch: v));
+                  if (DisplayMatch.effective(v) == DisplayMatchMode.off) DisplayMatch.dropHeld();
+                },
               ),
             ),
           if (DisplayMatch.effective(p.displayMatch) != DisplayMatchMode.off)
@@ -1452,7 +1455,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 width: 200,
                 options: const [('stay', 'Stay'), ('back', 'Switch Back')],
                 value: DisplayMatch.staysAfter(p.displayAfter) ? 'stay' : 'back',
-                onChanged: (v) => _set(app, p.copyWith(displayAfter: v)),
+                onChanged: (v) {
+                  _set(app, p.copyWith(displayAfter: v));
+                  if (!DisplayMatch.staysAfter(v)) DisplayMatch.dropHeld();
+                },
               ),
             ),
           _Row(

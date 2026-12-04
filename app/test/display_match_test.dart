@@ -83,6 +83,17 @@ void main() {
     expect(tv.calls.where((c) => c == 'restore'), isEmpty);
     expect(DisplayMatch.staysAfter('stay'), isTrue);
     expect(DisplayMatch.staysAfter('back'), isFalse);
+    // Switching the setting to Switch Back puts the left-over mode back at once.
+    DisplayMatch.dropHeld();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(tv.calls.where((c) => c == 'restore'), hasLength(1));
+  });
+
+  test('a playing video keeps its mode when the setting changes', () async {
+    await DisplayMatch.match(mode: DisplayMatchMode.rate, fps: 23.976);
+    DisplayMatch.dropHeld();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(tv.calls.where((c) => c == 'restore'), isEmpty);
   });
 
   test('a fitting display stays and nothing is restored', () async {
