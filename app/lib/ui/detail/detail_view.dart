@@ -238,14 +238,13 @@ class _GlassLayout extends StatelessWidget {
           ],
         );
 
-        final banner = SizedBox(
-          height: bannerH,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // The art and its shades fade out at the bottom into the page's own backdrop, so
-              // the banner has no edge.
-              ShaderMask(
+        final banner = Stack(
+          alignment: AlignmentDirectional.bottomStart,
+          children: [
+            // The art and its shades fade out at the bottom into the page's own backdrop, so
+            // the banner has no edge.
+            Positioned.fill(
+              child: ShaderMask(
                 blendMode: BlendMode.dstIn,
                 shaderCallback: (r) => const LinearGradient(
                   begin: Alignment.topCenter,
@@ -287,20 +286,21 @@ class _GlassLayout extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                left: inset,
-                right: portrait ? inset : max(inset, box.maxWidth * (wide ? 0.45 : 0.3)),
-                bottom: Space.space4,
-                child: overlay,
-              ),
-              Positioned(
-                left: compact ? Space.space2 : inset - Space.space3,
-                top: top,
-                // A filled button: plain link text was lost on bright art.
-                child: ConsoleButton(label: 'Back', icon: LucideIcons.chevronLeft, kind: ButtonKind.secondary, size: ButtonSize.sm, onPressed: ShellNav.of(context).back),
-              ),
-            ],
-          ),
+            ),
+            // At least [bannerH] tall, taller when the name, facts and buttons need more room
+            // below Back (a clear logo on a phone on its side ran over Back and the shell's logo).
+            SizedBox(width: double.infinity, height: bannerH),
+            Padding(
+              padding: EdgeInsets.fromLTRB(inset, top + Sizes.controlSm + Space.space2, portrait ? inset : max(inset, box.maxWidth * (wide ? 0.45 : 0.3)), Space.space4),
+              child: SizedBox(width: double.infinity, child: overlay),
+            ),
+            Positioned(
+              left: compact ? Space.space2 : inset - Space.space3,
+              top: top,
+              // A filled button: plain link text was lost on bright art.
+              child: ConsoleButton(label: 'Back', icon: LucideIcons.chevronLeft, kind: ButtonKind.secondary, size: ButtonSize.sm, onPressed: ShellNav.of(context).back),
+            ),
+          ],
         );
 
         final left = view.artCaption;
