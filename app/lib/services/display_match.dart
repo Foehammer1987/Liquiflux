@@ -20,11 +20,11 @@ class DisplayMatch {
   /// only ever changes the refresh rate.
   static bool get resolutionSupported => isAndroidTv;
 
-  /// What the setting means here: [PlaybackPrefs.displayMatch] 'auto' is on for TVs, where
-  /// films on a 60 Hz output judder, and off on a PC, whose monitor may run other things.
+  /// What the setting means here: [PlaybackPrefs.displayMatch] 'auto' is off everywhere;
+  /// people turn it on themselves (the switch blanks the screen for a moment).
   static DisplayMatchMode effective(String pref) {
     if (!supported) return DisplayMatchMode.off;
-    var m = DisplayMatchMode.parse(pref) ?? (isTv ? DisplayMatchMode.rate : DisplayMatchMode.off);
+    var m = DisplayMatchMode.parse(pref) ?? DisplayMatchMode.off;
     if (m == DisplayMatchMode.rateAndResolution && !resolutionSupported) m = DisplayMatchMode.rate;
     return m;
   }
