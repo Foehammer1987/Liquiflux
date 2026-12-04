@@ -34,6 +34,17 @@ void main() {
     await goldenSettle(t, rounds: 2);
   }
 
+  // #154: the smallest window, with a clear logo on the banner: the banner's text fits under
+  // the search strip and Continue Watching shows below it.
+  for (final look in looks.entries) {
+    testWidgets('smallest window, a clear logo on the banner (${look.key})', (t) async {
+      fakeClearLogos = true;
+      addTearDown(() => fakeClearLogos = false);
+      await _window(const Size(960, 600), 0.75)(t, before: (a) => a.settings = a.settings.copyWith(glass: look.value));
+      await expectScreen(t, 'window_home_logo', picture: look.value);
+    }, skip: skip);
+  }
+
   testWidgets('pause screen', (t) async {
     await open(t);
     await openPause(t, pauseItem());

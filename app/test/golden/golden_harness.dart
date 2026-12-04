@@ -16,6 +16,7 @@ import 'dart:typed_data';
 
 import 'package:console_app/ui/nav.dart';
 import 'package:console_app/ui/pages/home_page.dart';
+import 'package:console_app/ui/player/player_dock.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -97,6 +98,11 @@ Future<void> expectScreen(WidgetTester t, String name, {bool picture = true}) as
   }
   // After the picture, so a failure still leaves it in failures/ to look at.
   expect(problems, isEmpty, reason: '$name does not fit its screen');
+  // A mini player is closed first: the dock outlives the app (one for the whole run).
+  if (PlayerDock.instance.active) {
+    PlayerDock.instance.close();
+    await t.pump(const Duration(seconds: 1));
+  }
   // Take the app down and let its timers (focus hints, row refreshes) run out, as the test
   // framework wants none left over.
   await t.pumpWidget(const SizedBox());

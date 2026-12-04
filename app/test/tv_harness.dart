@@ -7,6 +7,7 @@ import 'package:console_app/services/tv_pack.dart';
 import 'package:console_app/state/app_state.dart';
 import 'package:console_app/state/scope.dart';
 import 'package:console_app/ui/nav.dart' show rootRoutes, rootStack;
+import 'package:console_app/ui/player/player_dock.dart';
 import 'package:console_app/ui/shell.dart';
 import 'package:console_app/ui/touch.dart';
 import 'package:console_app/ui/tv_focus.dart';
@@ -18,6 +19,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+/// Every title's full metadata carries a clear logo (taller than a name in the banners).
+bool fakeClearLogos = false;
 
 /// A Plex server and a Seerr in memory: a movie and a TV library, Continue Watching,
 /// Recently Added, some history, cast, seasons and episodes, trending and recommendations.
@@ -201,7 +205,20 @@ http.Client fakeServers() => MockClient((req) async {
     final sub = parts.length > 4 ? parts[4] : '';
     final isShow = id > 200 && id <= 230;
     final isSeason = id > 20000 && id < 24000;
-    if (sub == '') return _plex([isShow ? show(id) : isSeason ? season(id ~/ 100, id % 100) : id > 2000000 ? episode(id ~/ 10000, id % 10000 ~/ 100, id % 100) : movie(id)]);
+    if (sub == '') {
+      final m = isShow ? show(id) : isSeason ? season(id ~/ 100, id % 100) : id > 2000000 ? episode(id ~/ 10000, id % 10000 ~/ 100, id % 100) : movie(id);
+      return _plex([
+        if (fakeClearLogos)
+          {
+            ...m,
+            'Image': [
+              {'type': 'clearLogo', 'url': '/library/metadata/$id/clearLogo/1'},
+            ],
+          }
+        else
+          m,
+      ]);
+    }
     if (sub == 'children') {
       if (isShow) return _plex([for (var n = 1; n <= 3; n++) season(id, n)]);
       if (isSeason) return _plex([for (var e = 1; e <= 8; e++) episode(id ~/ 100, id % 100, e)]);
@@ -298,6 +315,7 @@ Future<AppState> touchApp(
   void Function(AppState)? before,
   bool glass = true,
   bool tvNetworks = false,
+  bool dock = false,
 }) async {
   const ratio = 3.0;
   t.view.physicalSize = size * ratio;
@@ -325,7 +343,8 @@ Future<AppState> touchApp(
         darkTheme: ConsoleTheme.dark(glass: glass),
         themeMode: ThemeMode.dark,
         navigatorObservers: [rootRoutes, rootStack],
-        builder: (context, child) => FocusTraversalGroup(policy: TvTraversalPolicy(), child: TouchDensity(child: child!)),
+        // [dock]: the mini player's layer over the app, as an Android phone has it (main.dart).
+        builder: (context, child) => FocusTraversalGroup(policy: TvTraversalPolicy(), child: TouchDensity(child: dock ? PlayerDockHost(child: child!) : child!)),
         home: const Shell(),
       ),
     ),

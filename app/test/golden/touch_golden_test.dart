@@ -1,5 +1,10 @@
 // Phone and tablet screens. Run with CONSOLE_TOUCH=1 (tools/goldens.sh does).
+import 'dart:async';
+
 import 'package:console_app/platform.dart';
+import 'package:console_app/state/app_state.dart';
+import 'package:console_app/ui/nav.dart';
+import 'package:console_app/ui/player/player_dock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,6 +17,12 @@ import 'screens.dart';
 const _tablet = Size(834, 1194);
 const _tabletWide = Size(1194, 834);
 const _tabletInsets = EdgeInsets.only(top: 24, bottom: 20);
+
+/// A Galaxy S25 with Android's 3-button navigation: upright the buttons are under the screen,
+/// on its side they are down the right edge, and the status bar stays on top (1.1.55 pass).
+const _s25 = EdgeInsets.only(top: 40, bottom: 48);
+const _s25Wide = EdgeInsets.only(top: 24, right: 48);
+const _wide = Size(874, 402);
 
 void main() {
   final skip = !goldensHere || !isTouch;
@@ -76,6 +87,49 @@ void main() {
       await t.pump(const Duration(minutes: 1));
     }, skip: skip);
   });
+
+  // Screens that ran under bars or over each other on the S25 in the 1.1.55 pass, in both looks
+  // (Frosted Glass stored as pictures, Flat checked for fit).
+  for (final look in looks.entries) {
+    group('phone ${look.key}', () {
+      void glass(AppState a) => a.settings = a.settings.copyWith(glass: look.value);
+
+      // #157: every row in sight above the control bar (it scrolls if there are more).
+      for (final (name, size, padding) in [('phone_player_info', const Size(402, 874), _s25), ('phone_wide_player_info', _wide, _s25Wide)]) {
+        testWidgets('Playback Info: $name', (t) async {
+          await touchApp(t, size: size, padding: padding, before: glass);
+          goldenScale(t, ratio: 0.75);
+          await openPlayer(t, pauseItem());
+          await t.tap(find.byTooltip('Playback Info (I)'));
+          await goldenSettle(t);
+          await expectScreen(t, name, picture: look.value);
+        }, skip: skip);
+      }
+
+      // #158: the mini player above the bottom bar and clear of the system's buttons.
+      for (final (name, size, padding) in [('phone_mini_player', const Size(402, 874), _s25), ('phone_wide_mini_player', _wide, _s25Wide)]) {
+        testWidgets('mini player: $name', (t) async {
+          await touchApp(t, size: size, padding: padding, tvNetworks: true, dock: true, before: glass);
+          goldenScale(t, ratio: 0.75);
+          unawaited(PlayerDock.instance.open((_) => const ColoredBox(color: Color(0xFF4797FF))));
+          await goldenSettle(t);
+          PlayerDock.instance.minimize();
+          await goldenSettle(t);
+          await expectScreen(t, name, picture: look.value);
+        }, skip: skip);
+      }
+
+      // #159: a clear logo, on its side under the status bar, clear of Back and the shell's logo.
+      testWidgets('title page on its side with a clear logo', (t) async {
+        fakeClearLogos = true;
+        addTearDown(() => fakeClearLogos = false);
+        await touchApp(t, size: _wide, padding: _s25Wide, tvNetworks: true, before: glass);
+        goldenScale(t, ratio: 0.75);
+        await goldenGo(t, const ItemDest('1'));
+        await expectScreen(t, 'phone_wide_movie_logo', picture: look.value);
+      }, skip: skip);
+    });
+  }
 
   group('tablet', () {
     testWidgets('pause screen', (t) async {
