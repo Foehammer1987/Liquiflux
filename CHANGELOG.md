@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.60
+
+Match Frame Rate no longer blanks the TV a second time when the player closes (issue #168).
+
+- **After Playback (Settings > Video, under Match Frame Rate):** Stay keeps the display on the video's refresh rate after the player closes, so there is no second dark moment a few seconds later; the menus then move at that rate until you leave Liquiflux (Android puts the TV's own mode back then) or play something at another rate. Switch Back is the old behaviour. Stay is the default on TVs, Switch Back on Windows.
+- Version 1.1.60+139 (Samsung packages 1.1.6000, 1.1.6001, 1.1.6002).
+
 ## 1.1.59
 
 On the Shield and other low-memory TVs, a title page has its pictures again as soon as the player closes (issue #168).

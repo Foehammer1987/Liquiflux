@@ -1444,6 +1444,17 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (v) => _set(app, p.copyWith(displayMatch: v)),
               ),
             ),
+          if (DisplayMatch.effective(p.displayMatch) != DisplayMatchMode.off)
+            _Row(
+              label: 'After Playback',
+              help: 'Whether the display goes back to its own refresh rate when the player closes. Staying spares a second dark moment; the menus then move at the video\'s rate until you leave $appName or play something at another rate.',
+              control: ConsoleDropdown<String>(
+                width: 200,
+                options: const [('stay', 'Stay'), ('back', 'Switch Back')],
+                value: DisplayMatch.staysAfter(p.displayAfter) ? 'stay' : 'back',
+                onChanged: (v) => _set(app, p.copyWith(displayAfter: v)),
+              ),
+            ),
           _Row(
             label: 'Picture Size',
             control: ConsoleSegmented<String>(

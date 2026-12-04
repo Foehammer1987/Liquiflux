@@ -75,6 +75,16 @@ void main() {
     expect(tv.current, 2);
   });
 
+  test('After Playback on Stay keeps the film rate when the player closes', () async {
+    await DisplayMatch.match(mode: DisplayMatchMode.rate, fps: 23.976);
+    DisplayMatch.release(stay: true, after: Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(tv.current, 3);
+    expect(tv.calls.where((c) => c == 'restore'), isEmpty);
+    expect(DisplayMatch.staysAfter('stay'), isTrue);
+    expect(DisplayMatch.staysAfter('back'), isFalse);
+  });
+
   test('a fitting display stays and nothing is restored', () async {
     tv.current = 1;
     expect(await DisplayMatch.match(mode: DisplayMatchMode.rate, fps: 29.97), isFalse);

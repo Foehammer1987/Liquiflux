@@ -97,10 +97,16 @@ class DisplayMatch {
     }
   }
 
+  /// What [PlaybackPrefs.displayAfter] means here: 'auto' stays on the video's rate on a TV
+  /// (switching back blanks the screen a second time) and goes back on a PC, whose desktop
+  /// shouldn't sit at 24 Hz.
+  static bool staysAfter(String pref) => pref == 'stay' || (pref == 'auto' && isTv);
+
   /// The player is closing: the display goes back to its own mode shortly, unless the next
-  /// episode asks for one first (then it keeps the same mode with no second blank).
-  static void release({Duration after = const Duration(seconds: 3)}) {
-    if (!_switched) return;
+  /// episode asks for one first (then it keeps the same mode with no second blank), or with
+  /// [stay] not at all. Android puts the TV's own mode back when Liquiflux is left.
+  static void release({bool stay = false, Duration after = const Duration(seconds: 3)}) {
+    if (!_switched || stay) return;
     _restore?.cancel();
     _restore = Timer(after, () => unawaited(restoreNow()));
   }

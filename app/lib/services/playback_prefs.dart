@@ -52,6 +52,7 @@ class PlaybackPrefs {
     this.highQualityScaling = false,
     this.deband = false,
     this.displayMatch = 'auto',
+    this.displayAfter = 'auto',
     this.volume = 100,
     this.mpvOptions = '',
   });
@@ -195,6 +196,10 @@ class PlaybackPrefs {
   /// [DisplayMatchMode] name.
   final String displayMatch;
 
+  /// After the player closes, Match Frame Rate's display: 'stay' on the video's rate, 'back'
+  /// to the display's own, or 'auto' (see DisplayMatch.staysAfter).
+  final String displayAfter;
+
   /// Last volume, 0..100 (200 with boost).
   final double volume;
 
@@ -239,6 +244,7 @@ class PlaybackPrefs {
     bool? highQualityScaling,
     bool? deband,
     String? displayMatch,
+    String? displayAfter,
     double? volume,
     String? mpvOptions,
   }) => PlaybackPrefs(
@@ -279,6 +285,7 @@ class PlaybackPrefs {
     highQualityScaling: highQualityScaling ?? this.highQualityScaling,
     deband: deband ?? this.deband,
     displayMatch: displayMatch ?? this.displayMatch,
+    displayAfter: displayAfter ?? this.displayAfter,
     volume: volume ?? this.volume,
     mpvOptions: mpvOptions ?? this.mpvOptions,
   );
@@ -327,6 +334,7 @@ class PlaybackPrefs {
     'highQualityScaling': highQualityScaling,
     'deband': deband,
     'displayMatch': displayMatch,
+    'displayAfter': displayAfter,
     'volume': volume,
     'mpvOptions': mpvOptions,
   };
@@ -385,6 +393,7 @@ class PlaybackPrefs {
       highQualityScaling: v('highQualityScaling', d.highQualityScaling),
       deband: v('deband', d.deband),
       displayMatch: j['displayMatch'] == 'auto' || DisplayMatchMode.parse(j['displayMatch']) != null ? j['displayMatch'] as String : d.displayMatch,
+      displayAfter: const ['auto', 'stay', 'back'].contains(j['displayAfter']) ? j['displayAfter'] as String : d.displayAfter,
       volume: volume is num && volume >= 0 && volume <= 200 ? volume.toDouble() : d.volume,
       mpvOptions: mpv.length > 20000 ? d.mpvOptions : mpv,
     );

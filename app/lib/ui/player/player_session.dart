@@ -626,7 +626,7 @@ class PlayerSession extends ChangeNotifier {
     unawaited(shutdown());
     unawaited(_releasePlayer());
     unawaited(GpuMemory.afterPlayback(_gpu));
-    DisplayMatch.release();
+    DisplayMatch.release(stay: DisplayMatch.staysAfter(prefs.displayAfter));
     super.dispose();
   }
 
