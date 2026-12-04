@@ -252,6 +252,19 @@ void main() {
     }
   });
 
+  testWidgets('touch: with the keyboard up (the bottom bar hidden behind it) the mini player sits above the keyboard', (tester) async {
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await pumpApp(tester);
+    dock.open((_) => player());
+    await tester.pumpAndSettle();
+    dock.minimize();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byKey(const ValueKey('player'))).bottom, area.height - 300 - PlayerDockHost.margin);
+    dock.close();
+    await tester.pumpAndSettle();
+  }, skip: !isTouch);
+
   testWidgets("the host puts the mini player inside the screen's system bars", (tester) async {
     tester.view.padding = const FakeViewPadding(right: 48, bottom: 30);
     addTearDown(tester.view.resetPadding);

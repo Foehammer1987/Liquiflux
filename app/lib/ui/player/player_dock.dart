@@ -180,10 +180,13 @@ class PlayerDockHost extends StatefulWidget {
   }
 
   /// What the mini player keeps clear of: the system's bars and cutout (Android's 3-button
-  /// navigation sat over it) and, on a phone or tablet, the app's bottom bar.
+  /// navigation sat over it) and, on a phone or tablet, the app's bottom bar, or the keyboard
+  /// while it is up (the shell hides the bar behind it).
   static EdgeInsets miniClear(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
-    return isTouch ? pad.copyWith(bottom: pad.bottom + touchBarHeight) : pad;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    if (!isTouch) return pad;
+    return pad.copyWith(bottom: keyboard > 0 ? keyboard : pad.bottom + touchBarHeight);
   }
 
   /// The corner nearest to where a mini player at [rect], thrown at [velocity], comes to rest.
