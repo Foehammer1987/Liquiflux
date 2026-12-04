@@ -20,6 +20,16 @@ void main() {
     }),
   ], skip: skip);
 
+  // Playback Info keeps its own 400 px on a TV (#157 put it in a box at most that wide).
+  testWidgets('player with Playback Info', (t) async {
+    await tvApp(t);
+    goldenScale(t, ratio: 0.75);
+    await openPlayer(t, pauseItem());
+    await t.tap(find.byTooltip('Playback Info (I)'));
+    await goldenSettle(t);
+    await expectScreen(t, 'tv_player_info');
+  }, skip: skip);
+
   testWidgets('pause screen', (t) async {
     await tvApp(t);
     goldenScale(t, ratio: 1.5);
