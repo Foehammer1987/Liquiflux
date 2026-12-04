@@ -1,5 +1,7 @@
+import 'package:console_app/platform.dart';
 import 'package:console_app/ui/player/player_dock.dart';
 import 'package:console_app/ui/player/player_gestures.dart';
+import 'package:console_app/ui/touch.dart' show touchBarHeight;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,6 +12,9 @@ void main() {
   const area = Size(1600, 900);
 
   setUp(() => dock.corner = Alignment.bottomRight);
+
+  /// Where the host puts the mini player: above the bottom bar in the touch layout.
+  Rect miniAt(Alignment c) => PlayerDockHost.miniRect(area, c, isTouch ? const EdgeInsets.only(bottom: touchBarHeight) : EdgeInsets.zero);
 
   Future<int Function()> pumpApp(WidgetTester tester) async {
     tester.view.physicalSize = area;
@@ -63,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(dock.mini, isTrue);
     final rect = tester.getRect(find.byKey(const ValueKey('player')));
-    expect(rect, PlayerDockHost.miniRect(area, Alignment.bottomRight));
+    expect(rect, miniAt(Alignment.bottomRight));
     expect(rect.width / rect.height, closeTo(16 / 9, 0.01));
     await tester.tap(find.text('Library'));
     expect(taps(), 1);
@@ -88,7 +93,7 @@ void main() {
     await tester.timedDrag(find.byKey(const ValueKey('player')), const Offset(-1000, -500), const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(dock.corner, Alignment.topLeft);
-    expect(tester.getRect(find.byKey(const ValueKey('player'))), PlayerDockHost.miniRect(area, Alignment.topLeft));
+    expect(tester.getRect(find.byKey(const ValueKey('player'))), miniAt(Alignment.topLeft));
     dock.close();
     await tester.pumpAndSettle();
   });
@@ -124,7 +129,7 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
     expect(dock.corner, Alignment.topLeft);
-    expect(tester.getRect(find.byKey(const ValueKey('player'))), PlayerDockHost.miniRect(area, Alignment.topLeft));
+    expect(tester.getRect(find.byKey(const ValueKey('player'))), miniAt(Alignment.topLeft));
     await tester.tap(find.byKey(const ValueKey('player')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(expanded, 1, reason: 'a tap still goes to the picture');
@@ -185,7 +190,7 @@ void main() {
     expect(frame(tester).hole, isNull, reason: 'full window: the app is offstage');
     dock.minimize();
     await tester.pumpAndSettle();
-    final mini = PlayerDockHost.miniRect(area, Alignment.bottomRight);
+    final mini = miniAt(Alignment.bottomRight);
     expect(frame(tester).hole, mini);
     expect(frame(tester).edge, greaterThan(0));
     // Closed from the corner (the X, or Back): no hole, no outline over the app.
