@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 
 import '../../platform.dart';
+import '../touch.dart' show touchBarHeight;
 import 'video_plane.dart';
 
 /// Where the player lives on a desktop: on its own layer over the whole app, so it can shrink
@@ -169,12 +170,20 @@ class PlayerDockHost extends StatefulWidget {
   static const margin = 24.0;
   static const topMargin = 96.0;
 
-  /// The mini player's place in [corner] of a window [area] big.
-  static Rect miniRect(Size area, Alignment corner) {
-    final s = miniSize(area);
-    final left = corner.x < 0 ? margin : area.width - margin - s.width;
-    final top = corner.y < 0 ? topMargin : area.height - margin - s.height;
+  /// The mini player's place in [corner] of a window [area] big, inside [clear]: the system bars
+  /// and a phone's bottom bar ([miniClear]).
+  static Rect miniRect(Size area, Alignment corner, [EdgeInsets clear = EdgeInsets.zero]) {
+    final s = miniSize(clear.deflateSize(area));
+    final left = corner.x < 0 ? clear.left + margin : area.width - clear.right - margin - s.width;
+    final top = corner.y < 0 ? clear.top + topMargin : area.height - clear.bottom - margin - s.height;
     return Offset(left, top) & s;
+  }
+
+  /// What the mini player keeps clear of: the system's bars and cutout (Android's 3-button
+  /// navigation sat over it) and, on a phone or tablet, the app's bottom bar.
+  static EdgeInsets miniClear(BuildContext context) {
+    final pad = MediaQuery.paddingOf(context);
+    return isTouch ? pad.copyWith(bottom: pad.bottom + touchBarHeight) : pad;
   }
 
   /// The corner nearest to where a mini player at [rect], thrown at [velocity], comes to rest.
@@ -309,7 +318,8 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
       // The app isn't drawn under a full-window player once it has come in, as it wouldn't
       // be on a navigator either; it keeps its state.
       final hideApp = active && !mini && _dock.settled && !_moving;
-      final corner = PlayerDockHost.miniRect(area, _dock.corner);
+      final clear = PlayerDockHost.miniClear(context);
+      final corner = PlayerDockHost.miniRect(area, _dock.corner, clear);
       final inCorner = mini || (!active && _restInCorner);
       final framed = active && inCorner;
       // A texture picture (not on the plane) is drawn in the frame itself, over the app, so the
@@ -368,7 +378,7 @@ class _PlayerDockHostState extends State<PlayerDockHost> {
                             _drag = null;
                             // Dropped where it already sits, nothing animates and onEnd never
                             // comes, so it would never be placed again.
-                            _glide = at != PlayerDockHost.miniRect(area, to);
+                            _glide = at != PlayerDockHost.miniRect(area, to, clear);
                             _dock.corner = to;
                           });
                         }

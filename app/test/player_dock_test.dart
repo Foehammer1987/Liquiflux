@@ -235,4 +235,30 @@ void main() {
       }
     }
   });
+
+  test('the mini player keeps clear of the system bars and the bottom bar (#158: 3-button navigation)', () {
+    // Upright: the nav buttons and the app's bottom bar below; on its side the nav bar is on the right.
+    for (final (phone, clear) in const [(Size(384, 832), EdgeInsets.only(top: 40, bottom: 48 + 58)), (Size(832, 384), EdgeInsets.only(top: 24, right: 48, bottom: 58))]) {
+      final inside = Rect.fromLTRB(clear.left, clear.top, phone.width - clear.right, phone.height - clear.bottom);
+      for (final c in const [Alignment.topLeft, Alignment.topRight, Alignment.bottomLeft, Alignment.bottomRight]) {
+        final r = PlayerDockHost.miniRect(phone, c, clear);
+        expect(inside.contains(r.topLeft) && inside.contains(r.bottomRight - const Offset(1, 1)), isTrue, reason: '$c on $phone: $r');
+      }
+    }
+  });
+
+  testWidgets("the host puts the mini player inside the screen's system bars", (tester) async {
+    tester.view.padding = const FakeViewPadding(right: 48, bottom: 30);
+    addTearDown(tester.view.resetPadding);
+    await pumpApp(tester);
+    dock.open((_) => player());
+    await tester.pumpAndSettle();
+    dock.minimize();
+    await tester.pumpAndSettle();
+    final r = tester.getRect(find.byKey(const ValueKey('player')));
+    expect(r.right, lessThanOrEqualTo(area.width - 48 - PlayerDockHost.margin));
+    expect(r.bottom, lessThanOrEqualTo(area.height - 30 - PlayerDockHost.margin));
+    dock.close();
+    await tester.pumpAndSettle();
+  });
 }
