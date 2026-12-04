@@ -1432,8 +1432,8 @@ class _SettingsPageState extends State<SettingsPage> {
             _Row(
               label: 'Match Frame Rate',
               help: DisplayMatch.resolutionSupported
-                  ? 'Switches the TV to the video\'s frame rate while it plays, so films at 24 frames a second move smoothly instead of juddering, and back afterwards. With resolution, 1080p titles also play at 1080p for the TV to upscale. The screen goes dark for a moment as it switches.'
-                  : 'Switches this monitor to the video\'s frame rate while it plays (24 Hz for most films, if the monitor offers it), and back afterwards. The screen may go dark for a moment as it switches.',
+                  ? 'Switches the TV to the video\'s frame rate while it plays, so films at 24 frames a second move smoothly instead of juddering. After Playback sets when it switches back. With resolution, 1080p titles also play at 1080p for the TV to upscale. The screen goes dark for a moment as it switches.'
+                  : 'Switches this monitor to the video\'s frame rate while it plays (24 Hz for most films, if the monitor offers it). After Playback sets when it switches back. The screen may go dark for a moment as it switches.',
               control: ConsoleDropdown<String>(
                 width: 200,
                 options: [
