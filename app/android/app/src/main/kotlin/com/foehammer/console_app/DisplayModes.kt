@@ -73,6 +73,7 @@ class DisplayModes(private val activity: Activity) {
     fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "modes" -> {
+                lingering = false
                 val d = display() ?: return result.success(null)
                 result.success(
                     mapOf(
@@ -85,8 +86,14 @@ class DisplayModes(private val activity: Activity) {
             }
             "set" -> set(call.argument<Int>("id") ?: 0, result)
             "restore" -> {
+                lingering = false
                 pending?.finish(false)
                 apply(0)
+                result.success(null)
+            }
+            // The player closed with After Playback on Stay: the mode stays until the app is left.
+            "linger" -> {
+                lingering = true
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -94,6 +101,7 @@ class DisplayModes(private val activity: Activity) {
     }
 
     private fun set(id: Int, result: MethodChannel.Result) {
+        lingering = false
         val d = display()
         if (d == null || d.supportedModes.none { it.modeId == id }) return result.success(false)
         pending?.finish(false)
@@ -114,6 +122,18 @@ class DisplayModes(private val activity: Activity) {
         if (attrs.preferredDisplayModeId == id) return
         attrs.preferredDisplayModeId = id
         window.attributes = attrs
+    }
+
+    /** The mode is only left over from a closed player (`linger`), not one a video needs. */
+    private var lingering = false
+
+    /** Leaving the app: drops a left-over mode now, in one switch, instead of the launcher and then
+     *  our window stopping each switching it again. */
+    fun onPause() {
+        if (!lingering) return
+        lingering = false
+        pending?.finish(false)
+        apply(0)
     }
 
     fun dispose() {

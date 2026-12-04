@@ -106,8 +106,13 @@ class DisplayMatch {
   /// episode asks for one first (then it keeps the same mode with no second blank), or with
   /// [stay] not at all. Android puts the TV's own mode back when Liquiflux is left.
   static void release({bool stay = false, Duration after = const Duration(seconds: 3)}) {
-    if (!_switched || stay) return;
+    if (!_switched) return;
     _restore?.cancel();
+    if (stay) {
+      // Android drops the mode as Liquiflux is left (DisplayModes.onPause), in one switch.
+      if (Platform.isAndroid) unawaited(_invoke('linger').catchError((Object e) { debugPrint('display linger: $e'); return null; }));
+      return;
+    }
     _restore = Timer(after, () => unawaited(restoreNow()));
   }
 

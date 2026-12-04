@@ -130,6 +130,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        displayModes?.onPause()
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         pip?.onUserLeaveHint()
