@@ -65,13 +65,6 @@ jobs:
         run: dart tools/apple_sync.dart --check
       - name: House rules (nothing private in the tree, links only through openExternal)
         run: dart tools/house_rules.dart
-      - name: Code report (unused code, largest functions; a list to read, never a failure)
-        run: (cd packages/console_core && dart pub get) && (cd packages/console_ui && flutter pub get) && (cd app && flutter pub get) && tools/code_report.sh code-report.txt
-      - uses: https://code.forgejo.org/forgejo/upload-artifact@v4
-        with:
-          name: code-report
-          path: code-report.txt
-          if-no-files-found: ignore
       - name: console_core analyze and tests
         working-directory: packages/console_core
         run: dart pub get && dart analyze --fatal-infos && dart test
@@ -92,6 +85,27 @@ jobs:
       - name: App tests as the Samsung store build (Trending waits for Seerr, no service names)
         working-directory: app
         run: CONSOLE_TV=1 flutter test --dart-define=LIQUIFLUX_STORE=samsung test/samsung_seerr_gate_test.dart test/tv_networks_off_test.dart
+
+  # The golden screenshots are the longest part of the tests (about 8 minutes), so they run
+  # beside the other tests instead of after them.
+  goldens:
+    runs-on: docker
+    container:
+      image: liquiflux-flutter-ci:1
+      options: --shm-size=2g
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ env.FLUTTER_VERSION }}-test-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: pub-${{ env.FLUTTER_VERSION }}-test-
+      - name: Flutter
+        run: tools/ci/setup-flutter.sh
+      # flutter_tester now and then crashes on exit after its tests passed; see the test job.
+      - name: Retry tests when only flutter_tester crashed on exit
+        run: echo "$GITHUB_WORKSPACE/tools/ci/flutter-retry" >> "$GITHUB_PATH"
       - name: Golden screenshots (phone, tablet, TV and desktop layouts)
         run: tools/goldens.sh
       - name: Keep the pictures of screens that changed
@@ -102,8 +116,33 @@ jobs:
           path: app/test/golden/failures/
           if-no-files-found: ignore
 
+  # A list to read, never a failure, so it stays off the tests' path (it once took 17 minutes
+  # on a busy runner).
+  code-report:
+    runs-on: docker
+    container:
+      image: liquiflux-flutter-ci:1
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ env.FLUTTER_VERSION }}-test-${{ hashFiles('**/pubspec.lock') }}
+          restore-keys: pub-${{ env.FLUTTER_VERSION }}-test-
+      - name: Flutter
+        run: tools/ci/setup-flutter.sh
+      - name: Code report (unused code, largest functions)
+        run: (cd packages/console_core && dart pub get) && (cd packages/console_ui && flutter pub get) && (cd app && flutter pub get) && tools/code_report.sh code-report.txt
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: code-report
+          path: code-report.txt
+          if-no-files-found: ignore
+
+  # The builds don't wait for the tests: the APKs and the installer are artifacts to try, not
+  # releases, so a red test job already says not to use them, and waiting doubled the run's time.
   android:
-    needs: test
     runs-on: docker
     container:
       # Ubuntu 24.04 with Node.js for the actions. (flutter_tester crashed now and then on exit
@@ -191,7 +230,6 @@ jobs:
           if-no-files-found: error
 
   windows:
-    needs: test
     # A Windows runner on a PC (label `windows`, host mode: no container), with Flutter,
     # Visual Studio's C++ tools and Inno Setup 6 installed. Jobs wait in the queue while that
     # PC is off; the Linux jobs don't depend on this one.
