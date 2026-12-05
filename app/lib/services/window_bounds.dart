@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Offset, Rect;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -15,7 +14,7 @@ import 'safe_file.dart';
 ///
 /// shortcut: Windows bounds are in the window's scale, so with monitors at different scaling the
 /// window can come back a little off on the other monitor; save physical pixels if that's reported.
-class WindowBounds with WindowListener {
+class WindowBounds with WindowListener, WidgetsBindingObserver {
   WindowBounds._(this._file, this._saved);
 
   final File _file;
@@ -26,7 +25,9 @@ class WindowBounds with WindowListener {
   final _queue = SaveQueue();
 
   /// Puts the saved bounds back, before the window is shown; then keeps them up to date.
-  static Future<void> restore() async {
+  /// Returns whether to maximize, which only sticks once the window is shown (on Windows a
+  /// hidden window's maximize was lost and the first frame stayed blank).
+  static Future<bool> restore() async {
     final file = File('${(await appDataDirectory()).path}${Platform.pathSeparator}window.json');
     ({Rect rect, bool maximized})? saved;
     try {
@@ -41,7 +42,6 @@ class WindowBounds with WindowListener {
         ];
         if (onScreen(saved.rect, screens)) {
           await windowManager.setBounds(saved.rect);
-          if (saved.maximized) await windowManager.maximize();
         } else {
           debugPrint('window bounds: saved place is off every screen, using the default');
           saved = null;
@@ -52,7 +52,10 @@ class WindowBounds with WindowListener {
     } catch (e) {
       debugPrint('window bounds: $e');
     }
-    windowManager.addListener(WindowBounds._(file, saved));
+    final w = WindowBounds._(file, saved);
+    windowManager.addListener(w);
+    WidgetsBinding.instance.addObserver(w);
+    return saved?.maximized ?? false;
   }
 
   /// Whether enough of [r]'s top (where the title bar is) is on one of [screens] to grab it.
@@ -100,6 +103,15 @@ class WindowBounds with WindowListener {
       debugPrint('window bounds: $e');
     }
   }
+
+  // window_manager reports moves and resizes only from a mouse drag on Windows: snaps
+  // (Win+Arrow) show up as a new view size, and a keyboard move without one is caught when the
+  // window next loses focus.
+  @override
+  void didChangeMetrics() => _changed();
+
+  @override
+  void onWindowBlur() => _changed();
 
   @override
   void onWindowResize() => _changed();

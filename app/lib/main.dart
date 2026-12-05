@@ -117,8 +117,9 @@ Future<void> _main() async {
         titleBarStyle: customTitleBar ? TitleBarStyle.hidden : TitleBarStyle.normal,
       ),
       () async {
-        await WindowBounds.restore();
+        final maximize = await WindowBounds.restore();
         await windowManager.show();
+        if (maximize) await windowManager.maximize();
         await windowManager.focus();
       },
     );
