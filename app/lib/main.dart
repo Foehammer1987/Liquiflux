@@ -131,7 +131,8 @@ Future<void> _main() async {
   final state = AppState(SettingsStore(forgetOnFreshInstall: isApple, docs: docs), channels: ChannelStore(docs: docs));
   if (_intro) await Intro.preload();
   runApp(ConsoleApp(state: state));
-  // Maximizing before the first frame left the Windows window blank and not maximized.
+  // Maximizing before the first frame left the Windows window blank and not maximized (and
+  // windows/runner/flutter_window.cpp must not re-show the window after it).
   if (maximizeWindow) WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(windowManager.maximize()));
   await state.init();
   await Notifier.instance.init();

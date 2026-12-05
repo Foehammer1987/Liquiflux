@@ -34,8 +34,10 @@ bool FlutterWindow::OnCreate() {
   video_plane_ = std::make_unique<VideoPlaneChannel>(flutter_controller_->engine()->messenger(), GetHandle(),
                                                      flutter_controller_->view()->GetNativeWindow());
 
+  // Dart shows the window itself (window_manager); SW_SHOWNORMAL here would undo a restored
+  // maximize, so only show a window that is still hidden.
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+    if (!::IsWindowVisible(GetHandle())) this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is
