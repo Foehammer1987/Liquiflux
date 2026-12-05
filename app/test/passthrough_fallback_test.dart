@@ -14,6 +14,11 @@ void main() {
     expect(passthroughStalled(currentAo: '', aid: ''), isFalse);
   });
 
+  test("mpv's no-audio-output error is a failed passthrough, other errors aren't (#179)", () {
+    expect(passthroughOutputFailed('Could not open/initialize audio device -> no sound.'), isTrue);
+    expect(passthroughOutputFailed('Could not open codec.'), isFalse);
+  });
+
   test('a failed Passthrough is remembered per output and codec', () {
     expect(bitstreamKey('auto', 'truehd'), bitstreamKey('auto', 'TrueHD'));
     expect(bitstreamKey('auto', 'truehd'), isNot(bitstreamKey('auto', 'ac3')));

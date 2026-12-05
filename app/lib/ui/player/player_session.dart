@@ -916,6 +916,9 @@ class PlayerSession extends ChangeNotifier {
   /// same stream as fatal ones, so only act if nothing has started playing.
   void _onError(String e) {
     debugPrint('player: $e');
+    // Issue #179: through a transcode mpv plays the picture on without sound, so the 6 s check
+    // never sees a stall; its error is the sign.
+    if (_passthroughOn && passthroughOutputFailed(e)) return unawaited(_passthroughFailed());
     // Android's player can't play it (it failed to open, has no decoder for a track picked,
     // or stopped mid-title and its 3 retries failed): the same title again, in mpv.
     if (exo && !_disposed && e.startsWith(ExoPlayer.unplayable)) {
@@ -1513,9 +1516,15 @@ class PlayerSession extends ChangeNotifier {
     } catch (_) {
       return;
     }
-    if (!passthroughStalled(currentAo: ao, aid: aid)) return;
+    if (passthroughStalled(currentAo: ao, aid: aid)) await _passthroughFailed();
+  }
+
+  /// Opens the title again where it was, with decoded sound for this codec on this output.
+  Future<void> _passthroughFailed() async {
+    _passthroughCheck?.cancel();
+    // The error and the 6 s check can both see the same failure: fall back once.
+    if (_disposed || !_noBitstream.add(bitstreamKey(prefs.audioDevice, audio?.codec))) return;
     debugPrint('passthrough: no audio output opened on "${prefs.audioDevice}" for ${audio?.codec}; decoded sound for that codec from now on');
-    _noBitstream.add(bitstreamKey(prefs.audioDevice, audio?.codec));
     flash("Passthrough isn't available on this output, playing decoded sound");
     await applyMpvPrefs();
     if (!_disposed) await _open(position);
@@ -2090,6 +2099,10 @@ String bitstreamKey(String device, String? codec) => '$device|${codec?.toLowerCa
 /// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
 @visibleForTesting
 bool passthroughStalled({required String currentAo, required String aid}) => currentAo.isEmpty && aid.isNotEmpty && aid != 'no';
+
+/// mpv's error when no audio output would open ("... -> no sound."): it plays on silent.
+@visibleForTesting
+bool passthroughOutputFailed(String error) => error.startsWith('Could not open/initialize audio device');
 
 /// Paused, waiting on the network or seeking: too soon to tell whether the audio output failed.
 @visibleForTesting
