@@ -15,11 +15,25 @@ cd "$(dirname "$0")/../app"
 args=(--dart-define=LIQUIFLUX_SHOWN_VERSION=1.0.0)
 [ "${1:-}" = --update ] && args+=(--update-goldens)
 
+# A skipped golden test is green, so a file where every test skipped (goldensHere false) fails.
+golden_test() {
+  local out code
+  out=$(mktemp)
+  "$@" 2>&1 | tee "$out"
+  code=${PIPESTATUS[0]}
+  if grep -q 'All tests skipped' "$out"; then
+    echo "No golden test ran in ${*: -1} (they skip without LIQUIFLUX_SHOWN_VERSION, or off Linux without LIQUIFLUX_GOLDENS=1)."
+    code=1
+  fi
+  rm -f "$out"
+  return "$code"
+}
+
 rm -rf test/golden/failures
 status=0
-CONSOLE_TOUCH=1 flutter test "${args[@]}" test/golden/touch_golden_test.dart || status=1
-CONSOLE_TV=1 flutter test "${args[@]}" test/golden/tv_golden_test.dart || status=1
-env -u CONSOLE_TV -u CONSOLE_TOUCH flutter test "${args[@]}" test/golden/desktop_golden_test.dart || status=1
+CONSOLE_TOUCH=1 golden_test flutter test "${args[@]}" test/golden/touch_golden_test.dart || status=1
+CONSOLE_TV=1 golden_test flutter test "${args[@]}" test/golden/tv_golden_test.dart || status=1
+(unset CONSOLE_TV CONSOLE_TOUCH; golden_test flutter test "${args[@]}" test/golden/desktop_golden_test.dart) || status=1
 
 if [ "$status" != 0 ]; then
   echo
