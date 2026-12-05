@@ -1,0 +1,1 @@
+Picking another season on a show's page keeps the page where it is: the episodes you were looking at stay up until the new season's arrive, instead of the page jumping up and making you scroll back down (#198).

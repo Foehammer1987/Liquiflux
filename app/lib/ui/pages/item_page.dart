@@ -79,7 +79,7 @@ class _ItemPageState extends State<ItemPage> {
         _show = show;
         _seasons = seasons;
       });
-      if (seasonKey != null) unawaited(_loadSeason(seasonKey, keep: refresh && seasonKey == _seasonKey));
+      if (seasonKey != null) unawaited(_loadSeason(seasonKey));
       if (!refresh) unawaited(_loadExtras(item, show));
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
@@ -113,12 +113,10 @@ class _ItemPageState extends State<ItemPage> {
     }
   }
 
-  /// [keep] leaves the current episodes showing while fresh ones load.
-  Future<void> _loadSeason(String key, {bool keep = false}) async {
-    setState(() {
-      _seasonKey = key;
-      if (!keep) _episodes = null;
-    });
+  /// The episodes showing stay until the new ones arrive: emptying the list shrank the
+  /// page and threw it back to the top when you picked another season (#198).
+  Future<void> _loadSeason(String key) async {
+    setState(() => _seasonKey = key);
     final eps = await AppScope.read(context).plex!.children(key);
     if (mounted && _seasonKey == key) setState(() => _episodes = eps);
   }
