@@ -2,7 +2,7 @@
 
 ## 1.2.0
 
-Liquiflux 1.2.0 rolls up 1.1.29 through 1.1.62, the first release since 1.1.28. Each version's full notes follow below.
+Liquiflux 1.2.0 rolls up 1.1.29 through 1.1.61, the first release since 1.1.28. Each version's full notes follow below.
 
 ### Bugs fixed
 - **Dolby Vision profile 5 in green and purple** on devices without a Dolby Vision decoder. Android TVs (the 2019 Shield too), phones and Windows now show the right colours (1.1.46 to 1.1.51).
@@ -35,9 +35,8 @@ Liquiflux 1.2.0 rolls up 1.1.29 through 1.1.62, the first release since 1.1.28. 
 
 ### In 1.2.0 itself
 
-Builds: pull requests no longer change the version; it is set once per release (`tools/release-version.sh`), and changelog notes wait in `changelog.d/` until then.
-
-With Passthrough on and an output that can't take a bitstream, such as Bluetooth headphones, a transcoded title on Windows has sound again, and titles on Windows and Android start without a 6-second wait (issue #179).
+- **Builds:** pull requests no longer change the version; it is set once per release (`tools/release-version.sh`), and changelog notes wait in `changelog.d/` until then.
+- With Passthrough on and an output that can't take a bitstream, such as Bluetooth headphones, a transcoded title on Windows has sound again, and titles on Windows and Android start without a 6-second wait (issue #179).
 - **Passthrough through a transcode:** to an output that can't take a bitstream, such as Bluetooth headphones or a receiver connected over Bluetooth, a movie Plex was converting played its picture with no sound. The player's "no audio output" error now turns Passthrough off for that output and codec, and the title opens again where it was with decoded sound.
 - **No wait in Direct Play on Windows:** before a title plays, Liquiflux asks Windows whether the output takes that codec as a bitstream. An output that can't, such as Bluetooth, gets decoded sound straight away, instead of the picture holding on its first frame for about 6 seconds. When Windows can't tell, Passthrough is tried as before, with the fallback behind it.
 - **Android asks too:** over Bluetooth, the System player (mpv) now starts in under 2 seconds instead of about 6, and the Android Player decodes Dolby and DTS itself instead of handing a DTS title over to the System player (under 3 seconds instead of about 8). Over HDMI to a receiver, both players still send Dolby and DTS untouched.
