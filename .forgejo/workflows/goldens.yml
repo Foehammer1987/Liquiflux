@@ -1,11 +1,24 @@
-# Redraws the golden screenshots (app/test/golden/goldens) in the CI image and offers them as
-# the run's artifact. For when a change is meant to alter a screen and nobody has a Linux
-# machine with the pinned Flutter at hand: Run workflow on the branch, download
-# "goldens", unpack it over app/test/golden/goldens and commit.
+# Redraws the golden screenshots (app/test/golden/goldens) in the CI image and commits them to the
+# branch. For a pull request whose screen changes are meant: add the label "redraw goldens" to
+# it (the label comes off again when the pictures are in). Or Run workflow on a branch by hand.
+# Before that, the build run's golden-failures artifact shows before / after / difference
+# pictures of every screen that changed, so look there first: the label is the "yes, meant".
+#
+# A push made with the run's own token starts no new CI run, so the new head would sit without
+# checks. Add a secret GOLDENS_PUSH_TOKEN (a Forgejo access token with repository write) and the
+# push starts the usual build run; without it the run's own token pushes and warns.
 name: goldens
 
 on:
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
+
+# Every label added while "redraw goldens" is on fires this workflow, so keep only the newest
+# redraw of a branch. A run for any other label gets a group of its own, so it can't cancel one.
+concurrency:
+  group: goldens-${{ github.head_ref || github.ref_name }}-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'redraw goldens')) && 'redraw' || github.run_id }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: "3.47.7"
@@ -13,13 +26,23 @@ env:
 
 jobs:
   redraw:
+    # Only a branch of this repository can take the commit.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.pull_request.labels.*.name, 'redraw goldens') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: docker
     container:
       image: liquiflux-flutter-ci:1
       options: --shm-size=2g
-    timeout-minutes: 20
+    # Room for flutter-retry to run a crashed file again.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The pull request's own branch, not the merge preview, so the commit can go back to it.
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ secrets.GOLDENS_PUSH_TOKEN || github.token }}
       - uses: actions/cache@v4
         with:
           path: ~/.pub-cache
@@ -27,6 +50,9 @@ jobs:
           restore-keys: pub-${{ env.FLUTTER_VERSION }}-test-
       - name: Flutter
         run: tools/ci/setup-flutter.sh
+      # flutter_tester now and then crashes, which can cut a file short; see build.yml.
+      - name: Retry tests when flutter_tester crashed
+        run: echo "$GITHUB_WORKSPACE/tools/ci/flutter-retry" >> "$GITHUB_PATH"
       - name: Redraw
         run: cd app && flutter pub get && cd .. && tools/goldens.sh --update
       - uses: https://code.forgejo.org/forgejo/upload-artifact@v4
@@ -34,3 +60,42 @@ jobs:
           name: goldens
           path: app/test/golden/goldens/
           if-no-files-found: error
+      - name: Commit the pictures to the branch
+        env:
+          HAS_PUSH_TOKEN: ${{ secrets.GOLDENS_PUSH_TOKEN != '' }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PR: ${{ github.event.pull_request.number }}
+          TOKEN: ${{ github.token }}
+        run: |
+          if [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
+            echo "::warning::Not committing to $BRANCH; the pictures are in the goldens artifact."
+            exit 0
+          fi
+          git add app/test/golden/goldens
+          if git diff --cached --quiet; then
+            echo "The stored pictures already match; nothing to commit."
+            exit 0
+          fi
+          git diff --cached --stat
+          git -c user.name=Foehammer1987 -c user.email=342276654+Foehammer1987@users.noreply.github.com \
+            commit -q -m "Goldens: redraw on CI (run ${{ github.run_number }})"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          [ "$HAS_PUSH_TOKEN" = true ] || echo "::warning::Pushed with the run's own token, so the new commit gets no build run. Add the GOLDENS_PUSH_TOKEN secret, or push any later commit."
+          # --update blesses every screen, so say on the pull request which pictures changed.
+          if [ -n "$PR" ]; then
+            body=$(printf 'Goldens redrawn on CI (run %s) and committed in %s. Pictures that changed:\n\n%s\n' \
+              "${{ github.run_number }}" "$(git rev-parse --short HEAD)" "$(git show --name-only --format= HEAD | sed 's/^/- /')")
+            jq -n --arg b "$body" '{body: $b}' | curl -sf -X POST -H "Authorization: token $TOKEN" -H 'Content-Type: application/json' \
+              -d @- "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/issues/$PR/comments" >/dev/null \
+              || echo "::warning::Couldn't comment the list on the pull request."
+          fi
+      - name: Take the label off
+        if: always() && github.event_name == 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          api="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
+          id=$(curl -sf -H "Authorization: token $TOKEN" "$api/labels?limit=100" | jq -r '.[] | select(.name == "redraw goldens") | .id')
+          curl -sf -X DELETE -H "Authorization: token $TOKEN" "$api/issues/${{ github.event.pull_request.number }}/labels/$id" \
+            || echo "::warning::Couldn't take the label off; remove it by hand before adding it again."

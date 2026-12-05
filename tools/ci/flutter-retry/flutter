@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# CI only: stands in front of the real `flutter` and handles flutter_tester crashing
-# (segmentation fault) after a test file's tests passed. That crash comes and goes on the runner
-# and is not the code's fault; a run with a failed test is never let through.
+# CI only: stands in front of the real `flutter` and runs `flutter test` again when
+# flutter_tester crashes (segmentation fault) with no failed test. That crash comes and goes on
+# the runner and is not the code's fault; a run with a failed test is never let through. A crash
+# is never counted as a pass: it can come in the middle of a file, and flutter reports that the
+# same way as a crash on exit, so the tests after it would silently not run.
 #
 # The workflow puts this folder first on PATH (see .forgejo/workflows/build.yml).
 set -uo pipefail
@@ -18,7 +20,7 @@ done
 
 [ "${1:-}" = test ] || exec "$real" "$@"
 
-tries="${FLUTTER_TEST_TRIES:-3}"
+tries="${FLUTTER_TEST_TRIES:-4}"
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 for attempt in $(seq 1 "$tries"); do
@@ -27,19 +29,10 @@ for attempt in $(seq 1 "$tries"); do
   [ "$code" = 0 ] && exit 0
   # Only a crash with no failed test: the reporters mark a failure with a cross, "[E]", or a
   # "tests failed" summary.
-  if grep -q 'crashed with segmentation fault' "$log" && ! grep -qE '❌|\[E\]|[Tt]ests? failed' "$log"; then
-    # Every crash came while a file shut down, after all its tests had reported, and the run
-    # says its tests passed: nothing is left to learn from running them all again.
-    crashes=$(grep -c 'crashed with segmentation fault' "$log")
-    on_exit=$(grep -c 'unhandled error during finalization of test' "$log")
-    if [ "$crashes" = "$on_exit" ] && grep -qE '[0-9]+ tests? passed' "$log"; then
-      echo "::warning::flutter_tester crashed on exit $crashes time(s) after every test passed; counted as passed."
-      exit 0
-    fi
-    if [ "$attempt" -lt "$tries" ]; then
-      echo "::warning::flutter_tester crashed with every test passed (try $attempt of $tries). Running the tests again."
-      continue
-    fi
+  if grep -q 'crashed with segmentation fault' "$log" && ! grep -qE '❌|\[E\]|[Tt]ests? failed' "$log" &&
+    [ "$attempt" -lt "$tries" ]; then
+    echo "::warning::flutter_tester crashed (try $attempt of $tries), so not every test may have run. Running the tests again."
+    continue
   fi
   exit "$code"
 done
