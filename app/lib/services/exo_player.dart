@@ -24,8 +24,9 @@ class ExoPlayer extends mk.PlatformPlayer {
     _live[_id] = this;
   }
 
-  /// Send Dolby and DTS untouched (Settings' Passthrough); off decodes them to PCM.
-  final bool passthrough;
+  /// Send Dolby and DTS untouched (Settings' Passthrough); off decodes them to PCM. Read at each
+  /// [open]: the session turns it off for an output that can't take the bitstream (#179).
+  bool passthrough;
 
   /// The next title is Dolby Vision profile 5 with no Dolby Vision decoder here: decoded as
   /// HEVC and coloured from its Dolby Vision metadata (Dv5Gl.kt), HDR10 out on an HDR screen.

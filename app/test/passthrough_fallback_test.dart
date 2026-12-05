@@ -19,6 +19,8 @@ void main() {
     expect(passthroughOutputFailed('Could not open codec.'), isFalse);
   });
 
+  // The same answer goes to mpv and to ExoPlayer, which then decodes (FFmpeg) instead of handing
+  // DTS over to mpv.
   test("Passthrough is skipped only when the output says it can't take the bitstream (#179)", () {
     expect(usePassthrough(wanted: true, outputTakes: false), isFalse);
     expect(usePassthrough(wanted: true, outputTakes: true), isTrue);
