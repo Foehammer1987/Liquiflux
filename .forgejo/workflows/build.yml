@@ -133,6 +133,7 @@ jobs:
       - name: Flutter
         run: tools/ci/setup-flutter.sh
       - name: Code report (unused code, largest functions)
+        continue-on-error: true
         run: (cd packages/console_core && dart pub get) && (cd packages/console_ui && flutter pub get) && (cd app && flutter pub get) && tools/code_report.sh code-report.txt
       - uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
