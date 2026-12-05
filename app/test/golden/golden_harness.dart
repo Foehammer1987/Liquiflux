@@ -4,7 +4,8 @@
 //
 // The pictures are made on Linux with the pinned Flutter (the CI image), where text and
 // blur come out the same every time. On other systems the tests skip themselves; set
-// LIQUIFLUX_GOLDENS=1 to run them anyway.
+// LIQUIFLUX_GOLDENS=1 to run them anyway. They also skip in a plain `flutter test`: only
+// tools/goldens.sh pins the version Settings shows (CI runs them in their own job).
 //
 //   tools/goldens.sh            compare (what CI runs)
 //   tools/goldens.sh --update   redraw the pictures after a change that is meant to be seen
@@ -26,7 +27,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 
 /// Whether golden tests run here at all (see the top of this file).
-final bool goldensHere = Platform.isLinux || Platform.environment['LIQUIFLUX_GOLDENS'] == '1';
+final bool goldensHere = const String.fromEnvironment('LIQUIFLUX_SHOWN_VERSION').isNotEmpty &&
+    (Platform.isLinux || Platform.environment['LIQUIFLUX_GOLDENS'] == '1');
 
 /// The share of pixels that may differ before a screen counts as changed. Above zero so a
 /// different CPU's rounding in a blur can't fail a build; a real layout change moves far more.
