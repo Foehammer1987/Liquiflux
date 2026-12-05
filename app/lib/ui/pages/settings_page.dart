@@ -1408,7 +1408,7 @@ class _SettingsPageState extends State<SettingsPage> {
               label: 'Video Output',
               help: isLowMemoryTv
                   ? 'Video Plane puts the picture on its own layer behind Liquiflux, as Plex\'s app does, which lets this TV play 4K. Direct draws it inside Liquiflux. Both leave subtitles to Liquiflux, and picture-based ones are burned in by the server. Enhanced renders with mpv for HDR tone mapping and the picture options below, but 4K is too much for this TV that way. Applies to the next title.'
-                  : 'Direct has the TV draw the picture itself, which uses far less memory. Subtitles are then drawn by Liquiflux, and picture-based ones are burned in by the server. Enhanced renders with mpv for HDR tone mapping and the picture options below. Applies to the next title.',
+                  : 'Direct has the ${isTv ? 'TV' : 'device'} draw the picture itself, which uses far less memory. Subtitles are then drawn by Liquiflux, and picture-based ones are burned in by the server. Enhanced renders with mpv for HDR tone mapping and the picture options below. Applies to the next title.',
               control: ConsoleDropdown<String>(
                 width: 200,
                 options: [('auto', seeThroughWindow ? 'Auto (Video Plane)' : 'Auto (Enhanced)'), if (seeThroughWindow) ('plane', 'Video Plane'), ('direct', 'Direct'), ('mpv', 'Enhanced')],
@@ -1420,7 +1420,7 @@ class _SettingsPageState extends State<SettingsPage> {
           if (Platform.isAndroid)
             _Row(
               label: 'Player',
-              help: 'Android Player is the TV\'s own player: it plays Dolby Vision as Dolby Vision and draws picture-based subtitles itself, so 4K HDR titles with them aren\'t converted by the server. It needs Video Output on Auto or Video Plane. A title it can\'t open plays with mpv; mpv here plays every title with mpv. Applies to the next title on a low-memory TV, and the next time Liquiflux starts elsewhere.',
+              help: 'Android Player is ${isTv ? 'the TV\'s' : 'Android\'s'} own player: it plays Dolby Vision as Dolby Vision and draws picture-based subtitles itself, so 4K HDR titles with them aren\'t converted by the server. It needs Video Output on Auto or Video Plane. A title it can\'t open plays with mpv; mpv here plays every title with mpv. Applies to the next title on a low-memory TV, and the next time Liquiflux starts elsewhere.',
               control: ConsoleDropdown<String>(
                 width: 200,
                 options: const [('exo', 'Android Player'), ('mpv', 'mpv')],
@@ -1432,7 +1432,7 @@ class _SettingsPageState extends State<SettingsPage> {
             _Row(
               label: 'Match Frame Rate',
               help: DisplayMatch.resolutionSupported
-                  ? 'Switches the TV to the video\'s frame rate while it plays, so films at 24 frames a second move smoothly instead of juddering. After Playback sets when it switches back. With resolution, 1080p titles also play at 1080p for the TV to upscale. The screen goes dark for a moment as it switches.'
+                  ? 'Switches the ${isTv ? 'TV' : 'screen'} to the video\'s frame rate while it plays, so films at 24 frames a second move smoothly instead of juddering. After Playback sets when it switches back. With resolution, 1080p titles also play at 1080p for the ${isTv ? 'TV' : 'screen'} to upscale. The screen goes dark for a moment as it switches.'
                   : 'Switches this monitor to the video\'s frame rate while it plays (24 Hz for most films, if the monitor offers it). After Playback sets when it switches back. The screen may go dark for a moment as it switches.',
               control: ConsoleDropdown<String>(
                 width: 200,

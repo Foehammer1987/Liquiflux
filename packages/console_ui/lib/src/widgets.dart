@@ -82,6 +82,9 @@ class ConsoleButton extends StatelessWidget {
   final bool autofocus;
   final bool expand;
 
+  /// The same button, stretched across the width it is given.
+  ConsoleButton expanded() => ConsoleButton(key: key, label: label, onPressed: onPressed, icon: icon, kind: kind, size: size, autofocus: autofocus, expand: true, iconOnly: iconOnly, focusNode: focusNode);
+
   @override
   Widget build(BuildContext context) {
     final c = context.c;

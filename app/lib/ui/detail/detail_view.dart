@@ -11,6 +11,7 @@ import '../../services/links.dart';
 import '../common.dart';
 import '../nav.dart';
 import '../spoiler.dart';
+import '../tv_focus.dart';
 
 /// The one detail layout for every title, in Plex or not: art, facts, ratings, actions,
 /// then Cast & Crew, Extras and whatever [sections] the page adds.
@@ -198,7 +199,7 @@ class _GlassLayout extends StatelessWidget {
           ...d.metaLine,
           if (d.genres.isNotEmpty) d.genres.take(2).join(', '),
         ];
-        final buttons = Wrap(alignment: portrait ? WrapAlignment.center : WrapAlignment.start, spacing: Space.space2, runSpacing: Space.space2, crossAxisAlignment: WrapCrossAlignment.center, children: view.actions);
+        final buttons = portrait ? _PhoneActions(view.actions) : Wrap(spacing: Space.space2, runSpacing: Space.space2, crossAxisAlignment: WrapCrossAlignment.center, children: view.actions);
         final overlay = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: align,
@@ -464,7 +465,11 @@ class _Hero extends StatelessWidget {
               // they show above the bottom bar without scrolling; scores and genres after them.
               if (scores != null && !sideways) ...[const SizedBox(height: Space.space3), scores],
               SizedBox(height: sideways ? Space.space3 : Space.space5),
-              Wrap(spacing: Space.space2, runSpacing: Space.space2, crossAxisAlignment: WrapCrossAlignment.center, children: view.actions),
+              // The same rule as the Glass banner: a phone held upright.
+              if (box.maxWidth < 600 && MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width)
+                _PhoneActions(view.actions)
+              else
+                Wrap(spacing: Space.space2, runSpacing: Space.space2, crossAxisAlignment: WrapCrossAlignment.center, children: view.actions),
               if (view.status != null) ...[const SizedBox(height: Space.space3), ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: view.status)],
               if (scores != null && sideways) ...[const SizedBox(height: Space.space4), scores],
               if ((d.tagline ?? '').isNotEmpty) ...[
@@ -525,5 +530,66 @@ class _Hero extends StatelessWidget {
         },
       );
     return GlassSurface(padding: const EdgeInsets.all(Space.space6), elevation: 1.5, child: hero);
+  }
+}
+
+/// A phone held upright: Play (and any other worded button) across the screen, then the round
+/// buttons in one row, each with a one-word name under it (they wrapped, leaving one alone).
+class _PhoneActions extends StatelessWidget {
+  const _PhoneActions(this.actions);
+  final List<Widget> actions;
+
+  static bool _round(Widget w) => w is ConsoleButton && w.iconOnly;
+
+  /// The label's last word, but "Restart" for "Play from Start" and the same "Watched" either way.
+  static String _word(String label) => switch (label) {
+    'Play from Start' => 'Restart',
+    'Mark as Watched' || 'Mark as Unwatched' => 'Watched',
+    _ => label.split(' ').last,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final round = [for (final a in actions) if (_round(a)) a as ConsoleButton];
+    final style = ConsoleText.caption.copyWith(color: context.c.text200);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final a in actions)
+          if (!_round(a))
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.space3),
+              child: switch (a) {
+                ConsoleButton() => a.expanded(),
+                MainAction(child: final ConsoleButton b) => MainAction(child: b.expanded()),
+                _ => a,
+              },
+            ),
+        if (round.isNotEmpty)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final b in round)
+                Expanded(
+                  child: Column(
+                    children: [
+                      b,
+                      const SizedBox(height: Space.space1),
+                      // The word taps like its button; a screen reader already hears the button's label.
+                      // Huge text sizes: the word is cut short rather than pushing the row wider.
+                      ExcludeSemantics(
+                        child: GestureDetector(
+                          onTap: b.onPressed,
+                          child: Text(_word(b.label), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: style),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
   }
 }

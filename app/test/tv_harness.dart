@@ -23,6 +23,9 @@ import 'package:http/testing.dart';
 /// Every title's full metadata carries a clear logo (taller than a name in the banners).
 bool fakeClearLogos = false;
 
+/// Every movie is part watched and has a trailer: Resume and the most round buttons on its page.
+bool fakeResumeTrailer = false;
+
 /// A Plex server and a Seerr in memory: a movie and a TV library, Continue Watching,
 /// Recently Added, some history, cast, seasons and episodes, trending and recommendations.
 Map<String, dynamic> movie(int i) => {
@@ -206,7 +209,8 @@ http.Client fakeServers() => MockClient((req) async {
     final isShow = id > 200 && id <= 230;
     final isSeason = id > 20000 && id < 24000;
     if (sub == '') {
-      final m = isShow ? show(id) : isSeason ? season(id ~/ 100, id % 100) : id > 2000000 ? episode(id ~/ 10000, id % 10000 ~/ 100, id % 100) : movie(id);
+      final m0 = isShow ? show(id) : isSeason ? season(id ~/ 100, id % 100) : id > 2000000 ? episode(id ~/ 10000, id % 10000 ~/ 100, id % 100) : movie(id);
+      final m = fakeResumeTrailer && m0['type'] == 'movie' ? {...m0, 'viewOffset': 1800000} : m0;
       return _plex([
         if (fakeClearLogos)
           {
@@ -217,6 +221,11 @@ http.Client fakeServers() => MockClient((req) async {
           }
         else
           m,
+      ]);
+    }
+    if (sub == 'extras' && fakeResumeTrailer) {
+      return _plex([
+        {...movie(id), 'ratingKey': '${id}9', 'type': 'clip', 'subtype': 'trailer', 'title': 'Trailer'},
       ]);
     }
     if (sub == 'children') {

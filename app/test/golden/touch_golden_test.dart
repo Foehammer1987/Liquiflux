@@ -119,6 +119,29 @@ void main() {
         }, skip: skip);
       }
 
+      // #173: Play or Resume across the screen, the round buttons in one row with their names under
+      // them, even from a narrow Android phone through iPhone SE (3rd gen), the S25 and the iPhone
+      // 16 Pro Max. Resume has the most round buttons (Restart and Trailer too).
+      for (final (name, size, padding, resume) in [
+        ('phone_320_resume', const Size(320, 640), const EdgeInsets.only(top: 24, bottom: 48), true),
+        ('phone_360_resume', const Size(360, 780), _s25, true),
+        ('phone_se_resume', const Size(375, 667), const EdgeInsets.only(top: 20), true),
+        ('phone_s25_resume', const Size(384, 832), _s25, true),
+        ('phone_412_resume', const Size(412, 915), _s25, true),
+        ('phone_pro_max_resume', const Size(440, 956), const EdgeInsets.only(top: 62, bottom: 34), true),
+        ('phone_360_play', const Size(360, 780), _s25, false),
+        ('phone_412_play', const Size(412, 915), _s25, false),
+      ]) {
+        testWidgets('title page buttons: $name', (t) async {
+          fakeResumeTrailer = resume;
+          addTearDown(() => fakeResumeTrailer = false);
+          await touchApp(t, size: size, padding: padding, tvNetworks: true, before: glass);
+          goldenScale(t, ratio: 0.75);
+          await goldenGo(t, const ItemDest('1'));
+          await expectScreen(t, name, picture: look.value);
+        }, skip: skip);
+      }
+
       // #159: a clear logo, on its side under the status bar, clear of Back and the shell's logo.
       testWidgets('title page on its side with a clear logo', (t) async {
         fakeClearLogos = true;

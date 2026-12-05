@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.61
+
+On a phone held upright, a title page's buttons fit on two tidy rows (issue #173).
+
+- **Title page buttons on phones:** Play or Resume now runs across the screen on a row of its own, and the round buttons sit in one row under it, each with a one-word name (Restart, Together, Trailer, Watched, Plex). Before, with Resume showing, the last round button wrapped onto a line by itself. The row shares the screen's width evenly, so it looks the same from a small iPhone SE to an iPhone Pro Max or a Galaxy S25.
+- **Settings > Video on phones and tablets** no longer talks about "the TV" in the Video Output, Player and Match Frame Rate notes.
+- Version 1.1.61+140 (Samsung packages 1.1.6100, 1.1.6101, 1.1.6102).
+
 ## 1.1.60
 
 Match Frame Rate no longer blanks the TV a second time when the player closes (issue #168).
