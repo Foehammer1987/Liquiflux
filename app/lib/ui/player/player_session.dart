@@ -1986,11 +1986,12 @@ class PlayerSession extends ChangeNotifier {
       g('frame-drop-count'), g('decoder-frame-drop-count'), g('mistimed-frame-count'), g('vo-delayed-frame-count'), //
       g('container-fps'), g('estimated-vf-fps'), g('display-fps'), g('video-sync'), g('hwdec-current'), g('video-params/w'), g('video-params/h'),
       g('avsync'), g('time-pos'), g('video-params/gamma'), g('video-target-params/gamma'), g('video-target-params/primaries'), g('current-vo'),
+      g('current-ao'), g('audio-out-params/format'), // spdif-ac3 and the like: a bitstream going out
     ]);
     debugPrint(
       'probe video: dropped ${r[0]} (decoder ${r[1]}), mistimed ${r[2]}, delayed ${r[3]}, fps ${r[4]} file / ${r[5]} shown, display ${r[6]}, '
       'sync ${r[7]}, hwdec ${r[8]}, ${r[9]}x${r[10]}, avsync ${r[11]}, at ${r[12]}, '
-      'file ${r[13]} -> out ${r[14]}/${r[15]}, vo ${r[16]}',
+      'file ${r[13]} -> out ${r[14]}/${r[15]}, vo ${r[16]}, ao ${r[17]} ${r[18]}',
     );
   }
 
