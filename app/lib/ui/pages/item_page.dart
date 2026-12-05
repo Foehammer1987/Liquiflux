@@ -32,6 +32,7 @@ class _ItemPageState extends State<ItemPage> {
   List<PlexItem> _seasons = const [];
   String? _seasonKey;
   List<PlexItem>? _episodes;
+  String? _seasonError;
   List<PlexItem> _extras = const [];
   List<({String title, List<PlexItem> items})> _related = const [];
   SeerrResult? _seerr;
@@ -116,9 +117,22 @@ class _ItemPageState extends State<ItemPage> {
   /// The episodes showing stay until the new ones arrive: emptying the list shrank the
   /// page and threw it back to the top when you picked another season (#198).
   Future<void> _loadSeason(String key) async {
-    setState(() => _seasonKey = key);
-    final eps = await AppScope.read(context).plex!.children(key);
-    if (mounted && _seasonKey == key) setState(() => _episodes = eps);
+    setState(() {
+      _seasonKey = key;
+      _seasonError = null;
+    });
+    try {
+      final eps = await AppScope.read(context).plex!.children(key);
+      if (mounted && _seasonKey == key) setState(() => _episodes = eps);
+    } catch (e) {
+      // The old season's episodes must not stay under the new season's name.
+      if (mounted && _seasonKey == key) {
+        setState(() {
+          _episodes = null;
+          _seasonError = errorText(e);
+        });
+      }
+    }
   }
 
   bool _starting = false;
@@ -236,16 +250,19 @@ class _ItemPageState extends State<ItemPage> {
     // and its count, instead of wrapping the count onto a line by itself.
     final compact = ConsoleDensity.compactOf(context);
     ConsoleSegmented<String> seasonPicker() => ConsoleSegmented<String>(options: seasonChoices, value: _seasonKey ?? '', onChanged: _loadSeason);
+    final phonePicker = compact && seasonChoices.length > 1 ? seasonPicker() : null;
     final episodes = item.type == 'movie'
         ? null
         : ConsolePanel(
             title: item.type == 'episode' ? 'More Episodes' : 'Episodes',
             meta: _episodes != null ? muted(context, '${_episodes!.length}') : null,
             trailing: seasonChoices.length > 1 && !compact ? seasonPicker() : null,
-            child: _episodes == null
+            child: _seasonError != null
+                ? _withSeasons(phonePicker, ErrorNote(_seasonError!, onRetry: () => _loadSeason(_seasonKey!)))
+                : _episodes == null
                 ? const LoadingNote()
                 : _withSeasons(
-                    compact && seasonChoices.length > 1 ? seasonPicker() : null,
+                    phonePicker,
                     EpisodeList(
                       episodes: _episodes!,
                       current: item.type == 'episode' ? item.ratingKey : null,
