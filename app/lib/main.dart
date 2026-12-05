@@ -105,6 +105,7 @@ Future<void> _main() async {
   await GpuMemory.init();
   await VideoPlane.checkWindowsHdr();
   GpuMemory.showHidden = showHidden;
+  var maximizeWindow = false;
   if (isDesktop) {
     await windowManager.ensureInitialized();
     await windowManager.waitUntilReadyToShow(
@@ -116,13 +117,11 @@ Future<void> _main() async {
         backgroundColor: ConsoleColors.dark.surface000,
         titleBarStyle: customTitleBar ? TitleBarStyle.hidden : TitleBarStyle.normal,
       ),
-      () async {
-        final maximize = await WindowBounds.restore();
-        await windowManager.show();
-        if (maximize) await windowManager.maximize();
-        await windowManager.focus();
-      },
     );
+    // Put back before the window shows (waitUntilReadyToShow doesn't await its callback).
+    maximizeWindow = await WindowBounds.restore();
+    await windowManager.show();
+    await windowManager.focus();
   }
   // Lets a dev build load TMDB art from the mock server.
   final tmdbImages = Platform.environment['CONSOLE_TMDB_IMAGES'];
@@ -132,6 +131,8 @@ Future<void> _main() async {
   final state = AppState(SettingsStore(forgetOnFreshInstall: isApple, docs: docs), channels: ChannelStore(docs: docs));
   if (_intro) await Intro.preload();
   runApp(ConsoleApp(state: state));
+  // Maximizing before the first frame left the Windows window blank and not maximized.
+  if (maximizeWindow) WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(windowManager.maximize()));
   await state.init();
   await Notifier.instance.init();
 }

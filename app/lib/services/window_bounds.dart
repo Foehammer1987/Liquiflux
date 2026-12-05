@@ -25,8 +25,7 @@ class WindowBounds with WindowListener, WidgetsBindingObserver {
   final _queue = SaveQueue();
 
   /// Puts the saved bounds back, before the window is shown; then keeps them up to date.
-  /// Returns whether to maximize, which only sticks once the window is shown (on Windows a
-  /// hidden window's maximize was lost and the first frame stayed blank).
+  /// Returns whether to maximize, which the caller does after the first frame.
   static Future<bool> restore() async {
     final file = File('${(await appDataDirectory()).path}${Platform.pathSeparator}window.json');
     ({Rect rect, bool maximized})? saved;
