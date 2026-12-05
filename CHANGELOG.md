@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.2.0
+
+Liquiflux 1.2.0 rolls up 1.1.29 through 1.1.62, the first release since 1.1.28. Each version's full notes follow below.
+
+### Bugs fixed
+- **Dolby Vision profile 5 in green and purple** on devices without a Dolby Vision decoder. Android TVs (the 2019 Shield too), phones and Windows now show the right colours (1.1.46 to 1.1.51).
+- **A title froze on its first frame with Passthrough on** when the audio output couldn't take a bitstream. It now reopens with decoded sound (1.1.52).
+- **No sound, or a 6-second wait, with Passthrough on** over Bluetooth and other outputs that can't take a bitstream: a transcode on Windows has sound again, and Windows and Android ask the output first, so titles start straight away (1.2.0).
+- **TrueHD 7.1 played silently over a transcode** with Passthrough on in Android Player (1.1.56).
+- **Resuming over a transcode doubled the clock** in Android Player and saved the wrong position to Plex (1.1.55).
+- **5.1 sound turned into stereo** on Android transcodes, and Dolby Vision 5 at a set quality ended in an error. It now offers to play at Original (1.1.55).
+- **The app crashed when reopened** soon after leaving it with Back on the Shield (1.1.57).
+- **Title pages had no pictures after the player** on the Shield and other low-memory TVs, until Back or a d-pad press (1.1.59).
+- **Match Frame Rate blanked the TV a second time** when the player closed. After Playback > Stay keeps the video's rate, and Match Frame Rate is now off by default (1.1.60).
+- **The next episode spun forever on Apple TV** (1.1.43).
+- **Skip Intro, Up Next and the player controls were hidden** on 64-bit Android TVs with 3 GB of RAM or less (1.1.38).
+- **Home redrew the screen every frame** while it sat still, which kept phones warm (1.1.45).
+- **Dark strips at the sides of the Home hero** on wide screens (1.1.29).
+- **Phone layouts that didn't fit:** the collection rating bars, the pause screen, the poster menu on its side, Playback Info under the controls, the mini player under the nav buttons, and a title's logo over Back on a sideways title page (1.1.30, 1.1.41, 1.1.42, 1.1.58).
+- **A title page's buttons on an upright phone** left one round button on a line by itself. They now sit in two tidy rows (1.1.61).
+- **The Home banner was cut off** in a 960x600 window (1.1.58).
+- **Samsung TVs:** Dolby Vision 5 showed wrong colours; it now goes through Plex (1.1.33).
+
+### New
+- **Android Player** (Media3 ExoPlayer) is the default on Android: Dolby Vision plays as Dolby Vision, and picture subtitles (PGS) play without the server converting the title. It decodes Dolby and DTS sound itself when Passthrough is off (1.1.44, 1.1.53).
+- **HDR on Windows** when the monitor is in HDR (1.1.34).
+- **A mini player inside the app** on Android phones and tablets (1.1.49).
+- **Pause When the Screen Is Off** on phones and tablets, on by default (1.1.54).
+- **Your own sidebar:** hide pages and libraries and reorder libraries. On computers the sidebar stays on screen in wide windows (1.1.36).
+- **Home Banner setting** (Continue Watching, Whole Library or Mix), and the banner on Search (1.1.35).
+- **Title pages without the boxes** in Frosted Glass, with a full-width banner and rating links (1.1.37), and library page titles that match (1.1.31).
+- **Update check at every launch** instead of twice a day (1.1.39).
+
+### In 1.2.0 itself
+
+Builds: pull requests no longer change the version; it is set once per release (`tools/release-version.sh`), and changelog notes wait in `changelog.d/` until then.
+
+With Passthrough on and an output that can't take a bitstream, such as Bluetooth headphones, a transcoded title on Windows has sound again, and titles on Windows and Android start without a 6-second wait (issue #179).
+- **Passthrough through a transcode:** to an output that can't take a bitstream, such as Bluetooth headphones or a receiver connected over Bluetooth, a movie Plex was converting played its picture with no sound. The player's "no audio output" error now turns Passthrough off for that output and codec, and the title opens again where it was with decoded sound.
+- **No wait in Direct Play on Windows:** before a title plays, Liquiflux asks Windows whether the output takes that codec as a bitstream. An output that can't, such as Bluetooth, gets decoded sound straight away, instead of the picture holding on its first frame for about 6 seconds. When Windows can't tell, Passthrough is tried as before, with the fallback behind it.
+- **Android asks too:** over Bluetooth, the System player (mpv) now starts in under 2 seconds instead of about 6, and the Android Player decodes Dolby and DTS itself instead of handing a DTS title over to the System player (under 3 seconds instead of about 8). Over HDMI to a receiver, both players still send Dolby and DTS untouched.
+- Version 1.2.0+141 (Samsung packages 1.2.0, 1.2.1, 1.2.2).
+
 ## 1.1.61
 
 On a phone held upright, a title page's buttons fit on two tidy rows (issue #173).

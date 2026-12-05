@@ -3,7 +3,7 @@ import 'platform.dart' show isApple;
 /// The app's name and version, in one place. The version must match `version:` in
 /// pubspec.yaml (a test checks), which also stamps the Windows .exe.
 const appName = 'Liquiflux';
-const appVersion = '1.1.61';
+const appVersion = '1.2.0';
 
 /// The version Settings shows. The golden screenshots set it to a fixed one
 /// (tools/goldens.sh), so a release's version bump doesn't redraw them.
