@@ -1569,7 +1569,7 @@ class PlayerSession extends ChangeNotifier {
     await _set('audio-exclusive', passthrough ? 'yes' : 'no');
     if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
     // ExoPlayer too: decoding it here (FFmpeg) beats handing DTS over to mpv on Bluetooth.
-    if (player case final ExoPlayer x) x.passthrough = passthrough;
+    if (player.platform case final ExoPlayer x) x.passthrough = passthrough;
   }
 
   /// Applies the saved audio, video and advanced options to mpv.
