@@ -666,7 +666,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: Space.space4),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.space1),
-            child: Text('$appName $appVersion', style: ConsoleText.caption.copyWith(color: c.text300)),
+            child: Text('$appName $shownVersion', style: ConsoleText.caption.copyWith(color: c.text300)),
           ),
         ],
       ),
@@ -1833,7 +1833,7 @@ class _SettingsPageState extends State<SettingsPage> {
     ),
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: Space.space1),
-      child: Text('$appName $appVersion', style: ConsoleText.caption.copyWith(color: c.text300)),
+      child: Text('$appName $shownVersion', style: ConsoleText.caption.copyWith(color: c.text300)),
     ),
     // Plex's trademark guidelines ask for this line wherever the Plex name is used.
     Padding(

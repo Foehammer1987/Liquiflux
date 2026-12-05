@@ -5,6 +5,10 @@ import 'platform.dart' show isApple;
 const appName = 'Liquiflux';
 const appVersion = '1.1.61';
 
+/// The version Settings shows. The golden screenshots set it to a fixed one
+/// (tools/goldens.sh), so a release's version bump doesn't redraw them.
+const shownVersion = String.fromEnvironment('LIQUIFLUX_SHOWN_VERSION', defaultValue: appVersion);
+
 /// Works with Plex, but isn't Plex's: the line Plex's trademark guidelines ask for (shown in
 /// Settings > Advanced, the README and the store listings).
 const plexAttribution = 'Works with Plex. Plex is a trademark of Plex, Inc. $appName is not affiliated with or endorsed by Plex, Inc.';

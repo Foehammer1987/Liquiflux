@@ -200,6 +200,8 @@ jobs:
           # Trimming unused icons corrupts the Lucide icon font, so keep it whole.
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --no-tree-shake-icons
           v=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' pubspec.yaml)
+          # Pull requests keep the released version (docs/CI.md), so the run number tells test builds apart.
+          v="$v-run$GITHUB_RUN_NUMBER"
           mkdir -p ../dist
           for abi in armeabi-v7a arm64-v8a; do
             cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "../dist/Liquiflux-$v-android-tv-$abi.apk"

@@ -21,16 +21,17 @@ The passes to run on real devices before a release (passthrough and others) are 
 - `build.yml`: on every pull request, push to `main`, and Run workflow. Runs the
   `console_core`, `console_ui` and app tests (also as a TV), then builds the release APKs for
   `armeabi-v7a` (32-bit TVs such as the Shield) and `arm64-v8a`, named
-  `Liquiflux-<version>-android-tv-<abi>.apk`, with a `SHA256SUMS.txt`. Download them from the
+  `Liquiflux-<version>-run<N>-android-tv-<abi>.apk`, with a `SHA256SUMS.txt`. Download them from the
   run's page (Artifacts).
-- `build.yml` ends its test job with the golden screenshots (`tools/goldens.sh`): whole screens
+- `build.yml`'s `goldens` job runs the golden screenshots (`tools/goldens.sh`): whole screens
   drawn at phone, tablet, TV and desktop sizes from the test data and compared with the
   pictures in `app/test/golden/goldens/`. When a screen changed, the job fails and the run's
   `golden-failures` artifact has a before, after and difference picture for each. If the change
-  is meant, redraw with `tools/goldens.sh --update` on Linux with the pinned Flutter (a cloud
-  session, or the `goldens.yml` workflow below) and commit the pictures.
-- `goldens.yml`: Run workflow only. Redraws the golden screenshots in the CI image and offers
-  them as the `goldens` artifact, to unpack over `app/test/golden/goldens/` and commit.
+  is meant, add the label `redraw goldens` to the pull request (after the device screenshots
+  are on it): `goldens.yml` redraws them in the CI image and commits them to its branch.
+  Settings shows a fixed version in the pictures, so a version bump never redraws them.
+- `goldens.yml`: the `redraw goldens` label, or Run workflow on a branch. Redraws the golden
+  screenshots, commits them to the branch (never `main`) and lists them on the pull request.
 - `build.yml` also has a `windows` job: the Windows zip and installer
   (`Liquiflux-<version>-windows-x64.zip`, `Liquiflux-<version>-Setup-x64.exe`), built on a
   Windows runner (see below).
@@ -100,6 +101,22 @@ build still runs, signed with a throwaway key.
 `tools/build-android.ps1` made in `%USERPROFILE%\.liquiflux`, so CI APKs install as updates
 over PC builds. Use the same names on GitHub.
 
+## Versions and the changelog
+
+Pull requests don't change the version. A version bump touches `app/pubspec.yaml`,
+`app/lib/app_info.dart` and `CHANGELOG.md`, so when every pull request bumped it, each merge
+made every other open pull request rebase. Now:
+
+- **A pull request** adds its changelog note as a file of its own in `changelog.d/` (see the
+  README there) and leaves the version alone. Its test builds keep the last released version
+  and build number; the APK names carry the run number (`Liquiflux-<version>-run<N>-...`) to
+  tell them apart, and they install over each other and over that release.
+- **A release** starts with one commit made by `tools/release-version.sh X.Y.Z` on `main` (or a
+  short pull request): it sets the version, adds one to the build number, and moves the
+  `changelog.d/` notes into a new `## X.Y.Z` section at the top of `CHANGELOG.md`. Then tag
+  `vX.Y.Z-rc1`, `-rc2`... to test and `vX.Y.Z` to release, as below. The Samsung packages take
+  their version from `pubspec.yaml` (`tools/build-tizen.sh`).
+
 ## Promoting to GitHub
 
 `tools/promote-to-github.ps1` moves code from Forgejo to GitHub, once a day, run on a PC with a
@@ -126,7 +143,8 @@ never the Forgejo rc tags.
 WinGet: after a GitHub release, Sync fork on Foehammer1987/winget-pkgs, then Actions > WinGet >
 Run workflow with the version.
 
-So a new version reaches GitHub like this: bump the version on Forgejo, test it with
+So a new version reaches GitHub like this: bump the version on Forgejo
+(`tools/release-version.sh`), test it with
 `v1.0.15-rc1`, `-rc2`... (pre-releases on Forgejo only), then tag `v1.0.15` on the commit you
 want released. The next run pushes that commit, and GitHub makes its v1.0.15 release from it.
 Until then, nothing after the bump goes to GitHub. Commits that don't change the version flow

@@ -11,7 +11,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../app"
 
-args=()
+# A fixed version in Settings, so a release's version bump doesn't change any picture.
+args=(--dart-define=LIQUIFLUX_SHOWN_VERSION=1.0.0)
 [ "${1:-}" = --update ] && args+=(--update-goldens)
 
 rm -rf test/golden/failures
