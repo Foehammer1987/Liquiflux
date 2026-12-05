@@ -41,7 +41,45 @@ env:
   ANDROID_CMDLINE_TOOLS_SHA256: 7ec965280a073311c339e571cd5de778b9975026cfcbe79f2b1cdcb1e15317ee
 
 jobs:
+  # Main takes pull requests by fast-forward, so a push to main is usually a commit that already
+  # passed as a pull request. Then the push run skips its jobs instead of testing it all again.
+  already-tested:
+    runs-on: docker
+    container:
+      image: liquiflux-flutter-ci:1
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          WORKFLOW: build.yml
+          URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/actions/runs?event=pull_request&status=success&head_sha=${{ github.sha }}&limit=50
+        # Any error (API missing, no access) means test again, never skip.
+        run: |
+          node -e '
+            Promise.resolve()
+              .then(() => fetch(process.env.URL, { headers: { Authorization: "token " + process.env.TOKEN } }))
+              .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+              .then((j) => (j.workflow_runs || []).some((r) =>
+                // Forgejo calls the commit commit_sha (GitHub: head_sha).
+                r.workflow_id === process.env.WORKFLOW && (r.commit_sha || r.head_sha) === process.env.SHA && r.status === "success"))
+              .catch((e) => {
+                console.log("::warning::Could not look for a passed pull request run (" + e.message + "), so testing again.");
+                return false;
+              })
+              .then((skip) => {
+                console.log(skip ? "This commit already passed as a pull request: skipping the jobs." : "No passed pull request run of this commit: running the jobs.");
+                require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "skip=" + skip + "\n");
+              });
+          '
+
   test:
+    needs: already-tested
+    if: needs.already-tested.outputs.skip != 'true'
     runs-on: docker
     container:
       # Ubuntu 24.04 with Node.js for the actions. (flutter_tester crashed now and then on exit
@@ -95,6 +133,8 @@ jobs:
   # The golden screenshots are the longest part of the tests (about 8 minutes), so they run
   # beside the other tests instead of after them.
   goldens:
+    needs: already-tested
+    if: needs.already-tested.outputs.skip != 'true'
     runs-on: docker
     container:
       image: liquiflux-flutter-ci:1
@@ -125,6 +165,8 @@ jobs:
   # A list to read, never a failure, so it stays off the tests' path (it once took 17 minutes
   # on a busy runner).
   code-report:
+    needs: already-tested
+    if: needs.already-tested.outputs.skip != 'true'
     runs-on: docker
     container:
       image: liquiflux-flutter-ci:1
@@ -150,6 +192,8 @@ jobs:
   # The builds don't wait for the tests: the APKs and the installer are artifacts to try, not
   # releases, so a red test job already says not to use them, and waiting doubled the run's time.
   android:
+    needs: already-tested
+    if: needs.already-tested.outputs.skip != 'true'
     runs-on: docker
     container:
       # Ubuntu 24.04 with Node.js for the actions. (flutter_tester crashed now and then on exit
@@ -242,6 +286,8 @@ jobs:
     # A Windows runner on a PC (label `windows`, host mode: no container), with Flutter,
     # Visual Studio's C++ tools and Inno Setup 6 installed. Jobs wait in the queue while that
     # PC is off; the Linux jobs don't depend on this one.
+    needs: already-tested
+    if: needs.already-tested.outputs.skip != 'true'
     runs-on: windows
     timeout-minutes: 60
     steps:

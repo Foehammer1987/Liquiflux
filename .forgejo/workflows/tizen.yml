@@ -54,7 +54,45 @@ env:
   TIZEN_SDK_SHA256: ""
 
 jobs:
+  # Main takes pull requests by fast-forward, so a push to main is usually a commit that already
+  # passed as a pull request. Then the push run skips its jobs instead of testing it all again.
+  already-tested:
+    runs-on: docker
+    container:
+      image: liquiflux-tizen-ci:1
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - id: check
+        if: github.event_name == 'push'
+        env:
+          TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          WORKFLOW: tizen.yml
+          URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/actions/runs?event=pull_request&status=success&head_sha=${{ github.sha }}&limit=50
+        # Any error (API missing, no access) means test again, never skip.
+        run: |
+          node -e '
+            Promise.resolve()
+              .then(() => fetch(process.env.URL, { headers: { Authorization: "token " + process.env.TOKEN } }))
+              .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
+              .then((j) => (j.workflow_runs || []).some((r) =>
+                // Forgejo calls the commit commit_sha (GitHub: head_sha).
+                r.workflow_id === process.env.WORKFLOW && (r.commit_sha || r.head_sha) === process.env.SHA && r.status === "success"))
+              .catch((e) => {
+                console.log("::warning::Could not look for a passed pull request run (" + e.message + "), so testing again.");
+                return false;
+              })
+              .then((skip) => {
+                console.log(skip ? "This commit already passed as a pull request: skipping the jobs." : "No passed pull request run of this commit: running the jobs.");
+                require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "skip=" + skip + "\n");
+              });
+          '
+
   tpk:
+    needs: already-tested
+    if: needs.already-tested.outputs.skip != 'true'
     runs-on: docker
     container:
       image: liquiflux-tizen-ci:1

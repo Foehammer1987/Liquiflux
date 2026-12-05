@@ -45,6 +45,10 @@ The passes to run on real devices before a release (passthrough and others) are 
   never fails the job.
 - `tizen.yml`: on pull requests that touch the app, pushes to `main` and Run workflow. Three
   TPKs, one per Tizen version group (see `TIZEN.md`).
+- A push to `main` whose exact commit already passed as a pull request (the usual case, since
+  pull requests merge by fast-forward) skips the other jobs of `build.yml` and `tizen.yml`: their
+  first job, `already-tested`, finds the passed run. That commit's APKs and TPKs are on its pull
+  request's run.
 - `release.yml`: on a pushed tag `v<version>` (it must match `version:` in `app/pubspec.yaml`).
   Builds the APKs, the Windows zip and installer and the three TPKs, all signed with the real
   keys (it fails rather than ship throwaway-signed files), and publishes them with one
