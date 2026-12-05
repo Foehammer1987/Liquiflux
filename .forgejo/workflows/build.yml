@@ -76,7 +76,8 @@ jobs:
                   r.workflow_id === "build.yml" && (r.commit_sha || r.head_sha) === env.SHA && r.status === "success"))
                 .catch((e) => { warn("look for a passed pull request run")(e); return false; });
             // A pull request draws the goldens only when it changes something a screen is drawn from.
-            const ui = /^(app\/(lib|assets|test)\/|app\/pubspec\.(yaml|lock)$|packages\/|tools\/goldens\.sh$|tools\/ci\/flutter-(retry|image)\/)/;
+            // build.yml holds FLUTTER_VERSION and the image tag, so it counts too.
+            const ui = /^(app\/(lib|assets|test)\/|app\/pubspec\.(yaml|lock)$|packages\/|tools\/goldens\.sh$|tools\/ci\/(flutter-(retry|image)\/|setup-flutter\.sh$)|\.forgejo\/workflows\/build\.yml$)/;
             const goldens = env.EVENT !== "pull_request" ? Promise.resolve(true) : (async () => {
               for (let page = 1; ; page++) {
                 const files = await get("/pulls/" + env.PR + "/files?limit=50&page=" + page);

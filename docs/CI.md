@@ -51,7 +51,8 @@ The passes to run on real devices before a release (passthrough and others) are 
   request's run.
 - On a pull request, `build.yml`'s `goldens` job runs only when the pull request changes
   something a screen is drawn from: `app/lib`, `app/assets`, `app/test`, the app's pubspec,
-  `packages/`, `tools/goldens.sh` or the CI image and crash retry. Run workflow always draws them.
+  `packages/`, `tools/goldens.sh`, the CI image, `tools/ci/setup-flutter.sh`, the crash retry
+  or `build.yml` itself. Run workflow always draws them.
 - `release.yml`: on a pushed tag `v<version>` (it must match `version:` in `app/pubspec.yaml`).
   Builds the APKs, the Windows zip and installer and the three TPKs, all signed with the real
   keys (it fails rather than ship throwaway-signed files), and publishes them with one

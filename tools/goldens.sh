@@ -33,13 +33,23 @@ golden_test() {
 rm -rf test/golden/failures
 flutter pub get
 # The three sets run side by side (each is one test process); each log is printed whole when
-# its set ends, so they don't interleave.
+# its set ends, so they don't interleave. Each set starts once the one before is running its
+# tests, so no two `flutter test` start-ups write build/unit_test_assets at the same time.
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
+started() { # log pid: wait (up to 5 minutes) for its first test result, or for it to end
+  for _ in $(seq 150); do
+    kill -0 "$2" 2>/dev/null || return 0
+    grep -qE '^(##\[group\]|[0-9]+:[0-9]+ \+)|✅|❌' "$1" 2>/dev/null && return 0
+    sleep 2
+  done
+}
 (export CONSOLE_TOUCH=1; unset CONSOLE_TV; golden_test flutter test "${args[@]}" test/golden/touch_golden_test.dart) >"$logs/touch" 2>&1 &
 touch_pid=$!
+started "$logs/touch" "$touch_pid"
 (export CONSOLE_TV=1; unset CONSOLE_TOUCH; golden_test flutter test "${args[@]}" test/golden/tv_golden_test.dart) >"$logs/tv" 2>&1 &
 tv_pid=$!
+started "$logs/tv" "$tv_pid"
 (unset CONSOLE_TV CONSOLE_TOUCH; golden_test flutter test "${args[@]}" test/golden/desktop_golden_test.dart) >"$logs/desktop" 2>&1 &
 desktop_pid=$!
 
