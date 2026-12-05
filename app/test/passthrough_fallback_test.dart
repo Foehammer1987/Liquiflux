@@ -26,6 +26,13 @@ void main() {
     expect(usePassthrough(wanted: false, outputTakes: true), isFalse);
   });
 
+  test('Windows and Android ask the output first; other systems, or no bitstream codec, just try', () {
+    expect(outputAsked('windows', 'ac3'), isTrue);
+    expect(outputAsked('android', 'dts'), isTrue);
+    expect(outputAsked('macos', 'ac3'), isFalse);
+    expect(outputAsked('android', null), isFalse);
+  });
+
   test('a transcode asks about the codec the server sends, not the file\'s (TrueHD arrives as AC3)', () {
     expect(bitstreamCodec(transcoding: true, source: 'truehd', sent: 'ac3'), 'ac3');
     expect(bitstreamCodec(transcoding: false, source: 'truehd', sent: 'ac3'), 'truehd');

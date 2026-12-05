@@ -12,6 +12,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.exoplayer.audio.AudioCapabilities
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
@@ -115,6 +118,19 @@ class MainActivity : FlutterActivity() {
         }
         val exoChannel = MethodChannel(messenger, ExoPlane.CHANNEL)
         exo = ExoPlane(this, exoChannel, plane).also { exoChannel.setMethodCallHandler(it::onMethodCall) }
+        // Issue #179: whether the current output takes this bitstream, asked the way ExoPlayer's
+        // sink asks, so mpv's Passthrough doesn't wait 6 s on Bluetooth to find out.
+        MethodChannel(messenger, "liquiflux/audio").setMethodCallHandler { call, result ->
+            val encoding = when (call.argument<String>("codec")) {
+                "ac3" -> C.ENCODING_AC3
+                "eac3" -> C.ENCODING_E_AC3
+                "dts" -> C.ENCODING_DTS
+                "truehd" -> C.ENCODING_DOLBY_TRUEHD
+                else -> null
+            }
+            if (call.method != "bitstream") result.notImplemented()
+            else result.success(encoding?.let { AudioCapabilities.getCapabilities(this, AudioAttributes.DEFAULT, null).supportsEncoding(it) })
+        }
         MethodChannel(messenger, "liquiflux/probe").setMethodCallHandler { call, result ->
             if (call.method == "flags") result.success(probe) else result.notImplemented()
         }

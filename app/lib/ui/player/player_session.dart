@@ -1533,11 +1533,12 @@ class PlayerSession extends ChangeNotifier {
   /// The codec mpv gets, which Passthrough asks about and remembers a failure by.
   String? get _bitstreamCodec => bitstreamCodec(transcoding: transcoding, source: audio?.codec, sent: _sentAudioCodec);
 
-  /// Windows: asks the output whether it takes this codec's bitstream (audio_output.cpp, #179),
+  /// Windows and Android: asks the output whether it takes this codec's bitstream (audio_output.cpp,
+  /// MainActivity.kt, #179),
   /// so Bluetooth gets decoded sound at once instead of after mpv fails. Null: can't tell.
   Future<bool?> _outputTakesBitstream(String device, String? codec) async {
     final c = iec61937Codec(codec);
-    if (!Platform.isWindows || c == null) return null;
+    if (!outputAsked(Platform.operatingSystem, c)) return null;
     try {
       return await _audioOut.invokeMethod<bool>('bitstream', {'device': device, 'codec': c});
     } catch (_) {
@@ -2143,6 +2144,10 @@ String? bitstreamCodec({required bool transcoding, String? source, String? sent}
 
 /// Passthrough only when wanted and the output didn't say it can't; "can't tell" still tries,
 /// with the fallback behind it.
+/// Only Windows and Android answer the question; elsewhere, or with no bitstream codec, Passthrough is just tried.
+@visibleForTesting
+bool outputAsked(String os, String? codec) => (os == 'windows' || os == 'android') && codec != null;
+
 @visibleForTesting
 bool usePassthrough({required bool wanted, required bool? outputTakes}) => wanted && outputTakes != false;
 
