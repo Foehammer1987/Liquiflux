@@ -20,6 +20,7 @@ import 'services/probe.dart';
 import 'services/safe_file.dart';
 import 'services/settings_store.dart';
 import 'services/trusted_roots.dart';
+import 'services/window_bounds.dart';
 import 'state/app_state.dart';
 import 'ui/nav.dart' show rootRoutes, rootStack, showHidden;
 import 'ui/player/player_dock.dart';
@@ -116,6 +117,7 @@ Future<void> _main() async {
         titleBarStyle: customTitleBar ? TitleBarStyle.hidden : TitleBarStyle.normal,
       ),
       () async {
+        await WindowBounds.restore();
         await windowManager.show();
         await windowManager.focus();
       },
