@@ -451,7 +451,7 @@ int? _toInt(Object? v) => v is num && v.isFinite ? v.toInt() : null;
 /// 1xxx the title can be played (directly or converted), 2xxx it can't, 3xxx the server
 /// or the file isn't available. Each comes with a sentence saying why.
 class TranscodeDecision {
-  const TranscodeDecision({this.generalCode, this.generalText, this.transcodeCode, this.transcodeText, this.height, this.bitrateKbps});
+  const TranscodeDecision({this.generalCode, this.generalText, this.transcodeCode, this.transcodeText, this.height, this.bitrateKbps, this.audioCodec});
 
   factory TranscodeDecision.fromJson(Map<String, dynamic> c) {
     int? code(Object? v) => v is int ? v : int.tryParse('${v ?? ''}');
@@ -466,6 +466,7 @@ class TranscodeDecision {
       transcodeText: text(c['transcodeDecisionText']),
       height: code(out?['height']),
       bitrateKbps: code(out?['bitrate']),
+      audioCodec: text(out?['audioCodec']),
     );
   }
 
@@ -478,6 +479,9 @@ class TranscodeDecision {
   /// a 4 Mbps step came out 404 lines high at 1.8 Mbps, from a 1.9 Mbps file).
   final int? height;
   final int? bitrateKbps;
+
+  /// The sound's codec as the server will send it (TrueHD converted: ac3, say), where it says.
+  final String? audioCodec;
 
   /// The server said it can't play or convert this (a 2xxx or 3xxx general code, or a
   /// transcode code from 2000 up). No answer at all doesn't count: older servers skip it.

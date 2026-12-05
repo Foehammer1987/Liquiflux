@@ -47,13 +47,13 @@ void main() {
       expect(d.reason, 'No transcode target for this client.');
     });
 
-    test('the stream the server will send: its height and bitrate (#145)', () async {
+    test('the stream the server will send: its height, bitrate (#145) and sound codec (#179)', () async {
       final plex = client({
         'generalDecisionCode': 1001,
         'Metadata': [
           {
             'Media': [
-              {'height': 404, 'width': 720, 'bitrate': 1786, 'videoResolution': 'sd'},
+              {'height': 404, 'width': 720, 'bitrate': 1786, 'videoResolution': 'sd', 'audioCodec': 'ac3'},
             ],
           },
         ],
@@ -61,8 +61,10 @@ void main() {
       final d = await plex.transcodeDecision(plex.transcodeUrl(movie(), session: 's9'));
       expect(d.height, 404);
       expect(d.bitrateKbps, 1786);
+      expect(d.audioCodec, 'ac3');
       final none = await client({'generalDecisionCode': 1001}).transcodeDecision(plex.transcodeUrl(movie(), session: 's10'));
       expect(none.height, isNull);
+      expect(none.audioCodec, isNull);
     });
 
     test('a server without decision codes is not a refusal', () async {

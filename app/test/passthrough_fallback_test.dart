@@ -26,6 +26,13 @@ void main() {
     expect(usePassthrough(wanted: false, outputTakes: true), isFalse);
   });
 
+  test('a transcode asks about the codec the server sends, not the file\'s (TrueHD arrives as AC3)', () {
+    expect(bitstreamCodec(transcoding: true, source: 'truehd', sent: 'ac3'), 'ac3');
+    expect(bitstreamCodec(transcoding: false, source: 'truehd', sent: 'ac3'), 'truehd');
+    // Not knowing what the server sends: the output isn't asked, so Passthrough is still tried.
+    expect(iec61937Codec(bitstreamCodec(transcoding: true, source: 'truehd', sent: null)), isNull);
+  });
+
   test("Plex's codec names map to the bitstream the output is asked about", () {
     expect(iec61937Codec('ac3'), 'ac3');
     expect(iec61937Codec('EAC3'), 'eac3');

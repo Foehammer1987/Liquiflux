@@ -700,6 +700,8 @@ class PlayerSession extends ChangeNotifier {
       transcoding = false;
       offset = Duration.zero;
       notifyListeners();
+      await _applyPassthrough();
+      if (_disposed) return;
       // The token's headers only go with a file on the server, not an online extra.
       await player.open(Media(url, httpHeaders: plex.headersFor(url), start: from), play: waitFor == null);
       if (_disposed) return;
@@ -736,6 +738,7 @@ class PlayerSession extends ChangeNotifier {
       });
       if (_disposed) return;
       if (decision != null) debugPrint('transcode decision: $decision${decision.height != null ? ', sends ${decision.height}p ${decision.bitrateKbps} kbps' : ''}');
+      _sentAudioCodec = decision?.audioCodec;
       delivered = decision?.height != null ? deliveredLabel(height: decision!.height!, kbps: decision.bitrateKbps) : null;
       if (decision != null && decision.refused) {
         // Plex converts nothing in some formats (Dolby Vision profile 5: "DoVi (Profile 5)
@@ -758,6 +761,8 @@ class PlayerSession extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      await _applyPassthrough();
+      if (_disposed) return;
       await player.open(Media(start, httpHeaders: plex.headers), play: waitFor == null);
     }
     if (waitFor != null) {
@@ -1522,6 +1527,12 @@ class PlayerSession extends ChangeNotifier {
 
   static const _audioOut = MethodChannel('liquiflux/audio');
 
+  /// The sound's codec as the server said it sends it in a transcode; null when it didn't say.
+  String? _sentAudioCodec;
+
+  /// The codec mpv gets, which Passthrough asks about and remembers a failure by.
+  String? get _bitstreamCodec => bitstreamCodec(transcoding: transcoding, source: audio?.codec, sent: _sentAudioCodec);
+
   /// Windows: asks the output whether it takes this codec's bitstream (audio_output.cpp, #179),
   /// so Bluetooth gets decoded sound at once instead of after mpv fails. Null: can't tell.
   Future<bool?> _outputTakesBitstream(String device, String? codec) async {
@@ -1538,11 +1549,24 @@ class PlayerSession extends ChangeNotifier {
   Future<void> _passthroughFailed() async {
     _passthroughCheck?.cancel();
     // The error and the 6 s check can both see the same failure: fall back once.
-    if (_disposed || !_noBitstream.add(bitstreamKey(prefs.audioDevice, audio?.codec))) return;
-    debugPrint('passthrough: no audio output opened on "${prefs.audioDevice}" for ${audio?.codec}; decoded sound for that codec from now on');
+    if (_disposed || !_noBitstream.add(bitstreamKey(prefs.audioDevice, _bitstreamCodec))) return;
+    debugPrint('passthrough: no audio output opened on "${prefs.audioDevice}" for $_bitstreamCodec; decoded sound for that codec from now on');
     flash("Passthrough isn't available on this output, playing decoded sound");
     await applyMpvPrefs();
     if (!_disposed) await _open(position);
+  }
+
+  /// Passthrough for what is about to play: again in [_open], once it's known whether the server
+  /// converts the sound (a TrueHD file arrives as AC3 in a transcode).
+  Future<void> _applyPassthrough() async {
+    final p = prefs;
+    final wanted = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(bitstreamKey(p.audioDevice, _bitstreamCodec));
+    final takes = wanted ? await _outputTakesBitstream(p.audioDevice, _bitstreamCodec) : null;
+    final passthrough = _passthroughOn = usePassthrough(wanted: wanted, outputTakes: takes);
+    if (Probe.on && (p.passthrough || Probe.has('passthrough'))) debugPrint('passthrough: ${passthrough ? 'on' : 'off'} for $_bitstreamCodec on "${p.audioDevice}" (output takes it: ${takes ?? '?'})');
+    await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
+    await _set('audio-exclusive', passthrough ? 'yes' : 'no');
+    if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
   }
 
   /// Applies the saved audio, video and advanced options to mpv.
@@ -1571,13 +1595,7 @@ class PlayerSession extends ChangeNotifier {
     // decoder). Android needs the AudioTrack output for it (_setAudioOutput). The Mac's and
     // iPhone's libmpv has no muxers, so Settings doesn't offer it there and a value saved
     // before is ignored (it also kept CoreAudio in exclusive mode).
-    final wanted = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(bitstreamKey(p.audioDevice, audio?.codec));
-    final takes = wanted ? await _outputTakesBitstream(p.audioDevice, audio?.codec) : null;
-    final passthrough = _passthroughOn = usePassthrough(wanted: wanted, outputTakes: takes);
-    if (Probe.on && (p.passthrough || Probe.has('passthrough'))) debugPrint('passthrough: ${passthrough ? 'on' : 'off'} for ${audio?.codec} on "${p.audioDevice}" (output takes it: ${takes ?? '?'})');
-    await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
-    await _set('audio-exclusive', passthrough ? 'yes' : 'no');
-    if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
+    await _applyPassthrough();
     await _set('audio-channels', switch (p.audioChannels) {
       'stereo' => 'stereo',
       '5.1' => '5.1,stereo',
@@ -2116,6 +2134,11 @@ String bitstreamKey(String device, String? codec) => '$device|${codec?.toLowerCa
 /// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
 @visibleForTesting
 bool passthroughStalled({required String currentAo, required String aid}) => currentAo.isEmpty && aid.isNotEmpty && aid != 'no';
+
+/// The codec mpv gets: the file's own in Direct Play, the one the server sends in a transcode (TrueHD
+/// arrives as AC3). Not knowing what a transcode sends is null, so the output isn't asked.
+@visibleForTesting
+String? bitstreamCodec({required bool transcoding, String? source, String? sent}) => transcoding ? sent : source;
 
 /// Passthrough only when wanted and the output didn't say it can't; "can't tell" still tries,
 /// with the fallback behind it.
