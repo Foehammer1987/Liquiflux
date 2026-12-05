@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "audio_output.h"
 #include "display_mode.h"
 #include "video_plane.h"
 #include "win32_window.h"
@@ -33,6 +34,8 @@ class FlutterWindow : public Win32Window {
 
   // Match Frame Rate's monitor switching (display_mode.h).
   std::unique_ptr<DisplayModeChannel> display_modes_;
+  // Whether the audio output takes a bitstream, for Passthrough (audio_output.h).
+  std::unique_ptr<AudioOutputChannel> audio_output_;
 
   // The HDR picture's window behind the UI (video_plane.h).
   std::unique_ptr<VideoPlaneChannel> video_plane_;

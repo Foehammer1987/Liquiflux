@@ -29,6 +29,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   display_modes_ = std::make_unique<DisplayModeChannel>(flutter_controller_->engine()->messenger(), GetHandle());
+  audio_output_ = std::make_unique<AudioOutputChannel>(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
   video_plane_ = std::make_unique<VideoPlaneChannel>(flutter_controller_->engine()->messenger(), GetHandle(),
                                                      flutter_controller_->view()->GetNativeWindow());
@@ -48,6 +49,7 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   // Puts the monitor's own mode back before the engine goes.
   display_modes_ = nullptr;
+  audio_output_ = nullptr;
   video_plane_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

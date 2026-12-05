@@ -5,6 +5,7 @@ import 'package:console_core/console_core.dart';
 import 'package:console_ui/console_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -1519,6 +1520,20 @@ class PlayerSession extends ChangeNotifier {
     if (passthroughStalled(currentAo: ao, aid: aid)) await _passthroughFailed();
   }
 
+  static const _audioOut = MethodChannel('liquiflux/audio');
+
+  /// Windows: asks the output whether it takes this codec's bitstream (audio_output.cpp, #179),
+  /// so Bluetooth gets decoded sound at once instead of after mpv fails. Null: can't tell.
+  Future<bool?> _outputTakesBitstream(String device, String? codec) async {
+    final c = iec61937Codec(codec);
+    if (!Platform.isWindows || c == null) return null;
+    try {
+      return await _audioOut.invokeMethod<bool>('bitstream', {'device': device, 'codec': c});
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Opens the title again where it was, with decoded sound for this codec on this output.
   Future<void> _passthroughFailed() async {
     _passthroughCheck?.cancel();
@@ -1556,8 +1571,10 @@ class PlayerSession extends ChangeNotifier {
     // decoder). Android needs the AudioTrack output for it (_setAudioOutput). The Mac's and
     // iPhone's libmpv has no muxers, so Settings doesn't offer it there and a value saved
     // before is ignored (it also kept CoreAudio in exclusive mode).
-    final passthrough = _passthroughOn = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(bitstreamKey(p.audioDevice, audio?.codec));
-    if (Probe.on && (p.passthrough || Probe.has('passthrough'))) debugPrint('passthrough: ${passthrough ? 'on' : 'off'} for ${audio?.codec} on "${p.audioDevice}"');
+    final wanted = (p.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough') && passthroughOffered && !_noBitstream.contains(bitstreamKey(p.audioDevice, audio?.codec));
+    final takes = wanted ? await _outputTakesBitstream(p.audioDevice, audio?.codec) : null;
+    final passthrough = _passthroughOn = usePassthrough(wanted: wanted, outputTakes: takes);
+    if (Probe.on && (p.passthrough || Probe.has('passthrough'))) debugPrint('passthrough: ${passthrough ? 'on' : 'off'} for ${audio?.codec} on "${p.audioDevice}" (output takes it: ${takes ?? '?'})');
     await _set('audio-spdif', passthrough ? 'ac3,eac3,dts,dts-hd,truehd' : '');
     await _set('audio-exclusive', passthrough ? 'yes' : 'no');
     if (Platform.isAndroid) await _setAudioOutput(passthrough: passthrough);
@@ -2099,6 +2116,22 @@ String bitstreamKey(String device, String? codec) => '$device|${codec?.toLowerCa
 /// mpv has an audio track selected but no audio output open ([PlayerSession._checkPassthrough]).
 @visibleForTesting
 bool passthroughStalled({required String currentAo, required String aid}) => currentAo.isEmpty && aid.isNotEmpty && aid != 'no';
+
+/// Passthrough only when wanted and the output didn't say it can't; "can't tell" still tries,
+/// with the fallback behind it.
+@visibleForTesting
+bool usePassthrough({required bool wanted, required bool? outputTakes}) => wanted && outputTakes != false;
+
+/// The bitstream audio_output.cpp asks the output about for a Plex codec. Plex calls DTS and
+/// DTS-HD MA "dca": the DTS core is what every DTS output takes.
+@visibleForTesting
+String? iec61937Codec(String? codec) => switch (codec?.toLowerCase()) {
+  'ac3' => 'ac3',
+  'eac3' => 'eac3',
+  'dca' || 'dts' => 'dts',
+  'truehd' => 'truehd',
+  _ => null,
+};
 
 /// mpv's error when no audio output would open ("... -> no sound."): it plays on silent.
 @visibleForTesting

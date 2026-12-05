@@ -19,6 +19,22 @@ void main() {
     expect(passthroughOutputFailed('Could not open codec.'), isFalse);
   });
 
+  test("Passthrough is skipped only when the output says it can't take the bitstream (#179)", () {
+    expect(usePassthrough(wanted: true, outputTakes: false), isFalse);
+    expect(usePassthrough(wanted: true, outputTakes: true), isTrue);
+    expect(usePassthrough(wanted: true, outputTakes: null), isTrue);
+    expect(usePassthrough(wanted: false, outputTakes: true), isFalse);
+  });
+
+  test("Plex's codec names map to the bitstream the output is asked about", () {
+    expect(iec61937Codec('ac3'), 'ac3');
+    expect(iec61937Codec('EAC3'), 'eac3');
+    expect(iec61937Codec('dca'), 'dts');
+    expect(iec61937Codec('truehd'), 'truehd');
+    expect(iec61937Codec('aac'), isNull);
+    expect(iec61937Codec(null), isNull);
+  });
+
   test('a failed Passthrough is remembered per output and codec', () {
     expect(bitstreamKey('auto', 'truehd'), bitstreamKey('auto', 'TrueHD'));
     expect(bitstreamKey('auto', 'truehd'), isNot(bitstreamKey('auto', 'ac3')));
