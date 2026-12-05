@@ -12,7 +12,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../app"
 
 # A fixed version in Settings, so a release's version bump doesn't change any picture.
-args=(--dart-define=LIQUIFLUX_SHOWN_VERSION=1.0.0)
+# --no-pub: the three sets run at once, so packages are fetched once below, not by each.
+args=(--no-pub --dart-define=LIQUIFLUX_SHOWN_VERSION=1.0.0)
 [ "${1:-}" = --update ] && args+=(--update-goldens)
 
 # A skipped golden test is green, so a file where every test skipped (goldensHere false) fails.
@@ -30,10 +31,27 @@ golden_test() {
 }
 
 rm -rf test/golden/failures
+flutter pub get
+# The three sets run side by side (each is one test process); each log is printed whole when
+# its set ends, so they don't interleave.
+logs=$(mktemp -d)
+trap 'rm -rf "$logs"' EXIT
+(export CONSOLE_TOUCH=1; unset CONSOLE_TV; golden_test flutter test "${args[@]}" test/golden/touch_golden_test.dart) >"$logs/touch" 2>&1 &
+touch_pid=$!
+(export CONSOLE_TV=1; unset CONSOLE_TOUCH; golden_test flutter test "${args[@]}" test/golden/tv_golden_test.dart) >"$logs/tv" 2>&1 &
+tv_pid=$!
+(unset CONSOLE_TV CONSOLE_TOUCH; golden_test flutter test "${args[@]}" test/golden/desktop_golden_test.dart) >"$logs/desktop" 2>&1 &
+desktop_pid=$!
+
 status=0
-CONSOLE_TOUCH=1 golden_test flutter test "${args[@]}" test/golden/touch_golden_test.dart || status=1
-CONSOLE_TV=1 golden_test flutter test "${args[@]}" test/golden/tv_golden_test.dart || status=1
-(unset CONSOLE_TV CONSOLE_TOUCH; golden_test flutter test "${args[@]}" test/golden/desktop_golden_test.dart) || status=1
+for set in tv desktop touch; do
+  pid_var="${set}_pid"
+  code=0
+  wait "${!pid_var}" || code=$?
+  echo "===== $set goldens (exit $code) ====="
+  cat "$logs/$set"
+  [ "$code" = 0 ] || status=1
+done
 
 if [ "$status" != 0 ]; then
   echo

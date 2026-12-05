@@ -50,31 +50,45 @@ jobs:
     timeout-minutes: 5
     outputs:
       skip: ${{ steps.check.outputs.skip }}
+      goldens: ${{ steps.check.outputs.goldens }}
     steps:
       - id: check
-        if: github.event_name == 'push'
         env:
           TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
           SHA: ${{ github.sha }}
-          WORKFLOW: build.yml
-          URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/actions/runs?event=pull_request&status=success&head_sha=${{ github.sha }}&limit=50
-        # Any error (API missing, no access) means test again, never skip.
+          PR: ${{ github.event.pull_request.number }}
+        # Any error (API missing, no access) means run it, never skip.
         run: |
           node -e '
-            Promise.resolve()
-              .then(() => fetch(process.env.URL, { headers: { Authorization: "token " + process.env.TOKEN } }))
-              .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status))))
-              .then((j) => (j.workflow_runs || []).some((r) =>
-                // Forgejo calls the commit commit_sha (GitHub: head_sha).
-                r.workflow_id === process.env.WORKFLOW && (r.commit_sha || r.head_sha) === process.env.SHA && r.status === "success"))
-              .catch((e) => {
-                console.log("::warning::Could not look for a passed pull request run (" + e.message + "), so testing again.");
-                return false;
-              })
-              .then((skip) => {
-                console.log(skip ? "This commit already passed as a pull request: skipping the jobs." : "No passed pull request run of this commit: running the jobs.");
-                require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "skip=" + skip + "\n");
-              });
+            const env = process.env;
+            const api = env.GITHUB_SERVER_URL + "/api/v1/repos/" + env.GITHUB_REPOSITORY;
+            const get = (path) => fetch(api + path, { headers: { Authorization: "token " + env.TOKEN } })
+              .then((r) => (r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status + " for " + path))));
+            const warn = (what) => (e) => {
+              console.log("::warning::Could not " + what + " (" + e.message + "), so running it anyway.");
+            };
+            // A push whose exact commit already passed as a pull request skips everything.
+            const skip = env.EVENT !== "push" ? Promise.resolve(false) :
+              get("/actions/runs?event=pull_request&status=success&head_sha=" + env.SHA + "&limit=50")
+                .then((j) => (j.workflow_runs || []).some((r) =>
+                  // Forgejo calls the commit commit_sha (GitHub: head_sha).
+                  r.workflow_id === "build.yml" && (r.commit_sha || r.head_sha) === env.SHA && r.status === "success"))
+                .catch((e) => { warn("look for a passed pull request run")(e); return false; });
+            // A pull request draws the goldens only when it changes something a screen is drawn from.
+            const ui = /^(app\/(lib|assets|test)\/|app\/pubspec\.(yaml|lock)$|packages\/|tools\/goldens\.sh$|tools\/ci\/flutter-(retry|image)\/)/;
+            const goldens = env.EVENT !== "pull_request" ? Promise.resolve(true) : (async () => {
+              for (let page = 1; ; page++) {
+                const files = await get("/pulls/" + env.PR + "/files?limit=50&page=" + page);
+                if (!files.length) return false;
+                if (files.some((f) => ui.test(f.filename))) return true;
+              }
+            })().catch((e) => { warn("list the files of the pull request")(e); return true; });
+            Promise.all([skip, goldens]).then(([s, g]) => {
+              console.log(s ? "This commit already passed as a pull request: skipping the jobs." : "Running the jobs.");
+              console.log(g ? "Goldens: drawn." : "Goldens: skipped, nothing a screen is drawn from changed.");
+              require("fs").appendFileSync(env.GITHUB_OUTPUT, "skip=" + s + "\ngoldens=" + g + "\n");
+            });
           '
 
   test:
@@ -134,7 +148,8 @@ jobs:
   # beside the other tests instead of after them.
   goldens:
     needs: already-tested
-    if: needs.already-tested.outputs.skip != 'true'
+    # Only when something a screen is drawn from changed (see already-tested).
+    if: needs.already-tested.outputs.skip != 'true' && needs.already-tested.outputs.goldens != 'false'
     runs-on: docker
     container:
       image: liquiflux-flutter-ci:1
