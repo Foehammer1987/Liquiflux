@@ -102,3 +102,4 @@ try {
   }
 } catch { Stop-With 5 "Upload failed: $($_.Exception.Message)" }
 Write-Host "Signed v$Version. The in-app updater will now install it." -ForegroundColor Green
+exit 0
