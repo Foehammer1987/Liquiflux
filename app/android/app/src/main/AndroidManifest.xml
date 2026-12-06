@@ -5,6 +5,9 @@
          allow installs from Liquiflux once, and to confirm each update. The store build
          (src/store/AndroidManifest.xml) removes this. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Guards AppUpdater.kt's install-status receiver: only apps signed like this one hold it. -->
+    <permission android:name="com.foehammer.liquiflux.permission.UPDATE_STATUS" android:protectionLevel="signature" />
+    <uses-permission android:name="com.foehammer.liquiflux.permission.UPDATE_STATUS" />
     <!-- A TV app: no touchscreen needed, and the leanback (TV) launcher is supported but
          not required, so the same APK also installs on Fire TV and phones. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

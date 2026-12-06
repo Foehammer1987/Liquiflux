@@ -186,6 +186,7 @@ class AppUpdater(private val activity: Activity, private val channel: MethodChan
                 }
             }
             listen()
+            sessionId = id
             val intent = Intent(ACTION).setPackage(activity.packageName)
             // Mutable: the installer adds the status and its confirmation screen to it.
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
@@ -196,11 +197,15 @@ class AppUpdater(private val activity: Activity, private val channel: MethodChan
 
     private var receiver: BroadcastReceiver? = null
 
+    /** The session [commit] started; answers about any other session are ignored. */
+    private var sessionId = -1
+
     /** Android's answers: show its confirmation screen, or tell Dart how it ended. */
     private fun listen() {
         if (receiver != null) return
         val r = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != sessionId) return
                 val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     @Suppress("DEPRECATION")
@@ -225,10 +230,14 @@ class AppUpdater(private val activity: Activity, private val channel: MethodChan
             }
         }
         val filter = IntentFilter(ACTION)
+        // Only senders holding our signature permission get through: the installer's answer
+        // comes back through our own PendingIntent, so it qualifies; other apps don't. Before
+        // Android 13 a dynamic receiver is otherwise open to every app, which could forge a
+        // "confirm" and have us launch an intent of its choosing (#215).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
+            activity.registerReceiver(r, filter, PERMISSION, null, Context.RECEIVER_NOT_EXPORTED)
         } else {
-            activity.registerReceiver(r, filter)
+            activity.registerReceiver(r, filter, PERMISSION, null)
         }
         receiver = r
     }
@@ -244,6 +253,9 @@ class AppUpdater(private val activity: Activity, private val channel: MethodChan
         private const val FORM_TV = "tv"
         private const val FORM_MOBILE = "mobile"
         private const val ACTION = "com.foehammer.liquiflux.UPDATE_STATUS"
+
+        /** Signature permission both manifests declare and hold. */
+        private const val PERMISSION = "com.foehammer.liquiflux.permission.UPDATE_STATUS"
 
         /** Google Play and the Amazon Appstore, which keep their apps up to date themselves. */
         private val STORES = setOf("com.android.vending", "com.amazon.venezia")
