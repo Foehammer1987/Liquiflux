@@ -64,7 +64,7 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
           UpdateStage.upToDate => ('Up to date', Tone.success),
           UpdateStage.available => ('$appName ${info?.version} is available', Tone.info),
           UpdateStage.downloading => ('Downloading ${(_u.progress * 100).round()}%', Tone.info),
-          UpdateStage.installing => (isTv ? 'Opening Android’s installer…' : 'Installing, Liquiflux will restart…', Tone.info),
+          UpdateStage.installing => (isTv ? 'Opening Android’s installer…' : 'Opening the installer…', Tone.info),
           UpdateStage.failed => (_u.error ?? 'Something went wrong.', Tone.danger),
         };
         return ConsolePanel(
@@ -147,6 +147,6 @@ class _UpdatesPanelState extends State<UpdatesPanel> {
     }
     if (formBuild == 'mobile') return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked, then Android asks you to confirm.';
     if (!Updater.installedWithSetup) return 'Asks GitHub about new releases, each time Liquiflux starts. This is the portable copy, so download new ones from GitHub.';
-    return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked before they install, and Liquiflux restarts.';
+    return 'Asks GitHub about new releases, each time Liquiflux starts. Updates are checked, then the installer opens for you to finish.';
   }
 }
