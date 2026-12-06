@@ -42,8 +42,9 @@ function Stop-With([int]$code, [string]$text) {
 $Version = $Version.TrimStart('v')
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { Stop-With 1 "Give a plain version like 1.2.1, not '$Version'." }
 if (-not (Get-Command minisign -ErrorAction SilentlyContinue)) { Stop-With 1 'minisign is not on PATH: winget install -e --id jedisct1.minisign, then open a new terminal.' }
-if (-not (Test-Path $SecretKey) -or -not (Test-Path $PublicKey)) { Stop-With 1 "No key at $SecretKey / $PublicKey (minisign -G -p <pub> -s <key>)." }
+if (-not (Test-Path $SecretKey) -or -not (Test-Path $PublicKey)) { Stop-With 1 "No key at $SecretKey / $PublicKey (minisign -G -E -p <pub> -s <key>; -E for Ed25519, which the app reads)." }
 $token = $env:GITHUB_PROMOTE_TOKEN
+if ((Get-Content $PublicKey -TotalCount 2)[-1] -notmatch '^RW') { Stop-With 1 "$PublicKey isn't an Ed25519 key (its key line should start RW): make it with minisign -G -E." }
 if (-not $token -and -not $DryRun) { Stop-With 1 'GITHUB_PROMOTE_TOKEN is not set (see docs/CI.md, Promoting to GitHub).' }
 
 $headers = @{ 'User-Agent' = 'liquiflux-sign-release'; Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }

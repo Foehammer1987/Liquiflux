@@ -162,8 +162,10 @@ key in `updateKeys` (`app/lib/services/updater.dart`) with the trusted comment `
 until it's there the update card says the release isn't signed yet. If the APK step reruns
 later it rewrites `SHA256SUMS.txt` and removes the old signature: sign again.
 
-The key: made once with `minisign -G -p %USERPROFILE%\.liquiflux\minisign.pub -s
-%USERPROFILE%\.liquiflux\minisign.key` (minisign: `winget install -e --id jedisct1.minisign`).
+The key: made once with `minisign -G -E -p %USERPROFILE%\.liquiflux\minisign.pub -s
+%USERPROFILE%\.liquiflux\minisign.key` (minisign: `winget install -e --id jedisct1.minisign`). `-E` matters:
+minisign 2 otherwise makes a post-quantum SLH-DSA key (its `.pub` line starts `U0`), which the app
+doesn't read; the Ed25519 one starts `RW`.
 The private key and its password stay on that PC with an offline backup, never in CI or a
 repository; the `.pub` file's second line goes in `updateKeys`. To change keys, add the new
 public key as a second entry in a release signed with the old key, then sign with the new one.
