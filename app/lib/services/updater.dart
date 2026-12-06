@@ -344,8 +344,9 @@ class Updater extends ChangeNotifier {
         notifyListeners();
       } else {
         await beforeExit?.call();
-        // Silent, no restart prompt, and /RELAUNCH starts Liquiflux again afterwards.
-        await Process.start(file.path, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/RELAUNCH=1'], mode: ProcessStartMode.detached);
+        // Not silent: the person sees the installer and can cancel it (#216). Its last page
+        // offers to start Liquiflux again.
+        await Process.start(file.path, ['/NORESTART', '/CLOSEAPPLICATIONS'], mode: ProcessStartMode.detached);
         exit(0);
       }
     } on PlatformException catch (e) {

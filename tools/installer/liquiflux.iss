@@ -52,7 +52,8 @@ Name: "{autodesktop}\Liquiflux"; Filename: "{app}\Liquiflux.exe"; Tasks: desktop
 
 [Run]
 Filename: "{app}\Liquiflux.exe"; Description: "{cm:LaunchProgram,Liquiflux}"; Flags: nowait postinstall skipifsilent
-; The in-app updater runs this installer with /SILENT /RELAUNCH=1, and gets Liquiflux back afterwards.
+; /SILENT /RELAUNCH=1 starts Liquiflux again after a silent install. The in-app updater no longer
+; runs it silently (#216), so this is only for scripted installs.
 Filename: "{app}\Liquiflux.exe"; Flags: nowait runasoriginaluser; Check: Relaunch
 
 [Code]
