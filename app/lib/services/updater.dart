@@ -12,10 +12,19 @@ import 'package:path_provider/path_provider.dart';
 
 import '../app_info.dart';
 import '../platform.dart' show formBuild;
+import 'minisign.dart';
 import 'safe_file.dart';
 
 /// Where releases come from. Only this repository's releases are ever downloaded.
 const updateRepo = 'Foehammer1987/Liquiflux';
+
+/// The minisign public keys (the second line of each .pub file) whose signature on a release's
+/// SHA256SUMS.txt the updater trusts. The private key never leaves Foehammer's PC: he signs each
+/// GitHub release with tools/sign-release.ps1 after promoting it. Two slots, so a new key can
+/// ship (signed with the old one) before the old one is retired.
+const updateKeys = <String>[
+  // TODO(#216): Foehammer's public key goes here before this merges.
+];
 
 /// The version the updater compares against: [appVersion], or a lower one a test build was
 /// given with `--dart-define=LIQUIFLUX_PRETEND_VERSION=0.9.0`, to try updating to the latest
@@ -137,13 +146,15 @@ enum UpdateStage { idle, checking, upToDate, available, downloading, installing,
 /// Checks GitHub for a newer Liquiflux, and downloads and installs it.
 ///
 /// Nothing is signed in: the release list is public, so no token is ever sent. A download is
-/// installed only when its sha256 matches both what GitHub recorded for the upload and the
-/// release's SHA256SUMS.txt (whichever of the two exist; at least one must). On Android the
+/// installed only when the release's SHA256SUMS.txt carries a minisign signature by one of
+/// [updateKeys] for exactly this version, and the file's sha256 matches it (and GitHub's own
+/// record of the upload, where there is one). On Android the
 /// package installer also insists the APK carries the same signing key as the installed
 /// app, and the app checks that first itself (AppUpdater.kt).
 class Updater extends ChangeNotifier {
-  Updater({http.Client? client, Future<Directory> Function()? folder, Future<Directory> Function()? downloadFolder, String? os, Abi? abi, MethodChannel? channel})
+  Updater({http.Client? client, Future<Directory> Function()? folder, Future<Directory> Function()? downloadFolder, String? os, Abi? abi, MethodChannel? channel, List<String> keys = updateKeys})
     : _client = client ?? http.Client(),
+      _keys = keys,
       _downloadFolder = downloadFolder,
       _folder = folder ?? appDataDirectory,
       _os = os ?? Platform.operatingSystem,
@@ -156,6 +167,7 @@ class Updater extends ChangeNotifier {
   final String _os;
   final Abi _abi;
   final MethodChannel _channel;
+  final List<String> _keys;
 
   UpdateStage stage = UpdateStage.idle;
   UpdateInfo? available;
@@ -373,22 +385,33 @@ class Updater extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The checksum the file must have: GitHub's record of the upload and SHA256SUMS.txt must
-  /// agree where both exist, and at least one must.
+  /// The checksum the file must have: from the release's SHA256SUMS.txt, which must be signed
+  /// for this version by one of [_keys]; GitHub's record of the upload must agree where it exists.
   Future<String> _expectedSum(UpdateInfo info, UpdateAsset asset) async {
-    String? listed;
-    final sumsUrl = 'https://github.com/$updateRepo/releases/download/v${info.version}/SHA256SUMS.txt';
-    try {
-      final r = await _client.get(Uri.parse(sumsUrl), headers: {'User-Agent': '$appName/$appVersion'}).timeout(const Duration(seconds: 20));
-      if (r.statusCode == 200 && r.bodyBytes.length < 64 << 10) listed = sumFor(utf8.decode(r.bodyBytes, allowMalformed: true), asset.name);
-    } catch (e) {
-      debugPrint('update sums: ${errorText(e)}');
+    final base = 'https://github.com/$updateRepo/releases/download/v${info.version}/SHA256SUMS.txt';
+    final sums = await _small(base);
+    final sig = await _small('$base.minisig');
+    if (sums == null || sig == null) throw const UpdateException('This release isn’t signed yet, so it wasn’t installed. Try again later.');
+    // The comment names the version, so an older signed release can't be passed off as this one.
+    if (minisignVerify(sums, utf8.decode(sig, allowMalformed: true), _keys) != 'liquiflux v${info.version}') {
+      throw const UpdateException('The release’s signature doesn’t check out, so it wasn’t installed.');
     }
+    final listed = sumFor(utf8.decode(sums, allowMalformed: true), asset.name);
+    if (listed == null) throw const UpdateException('The release has no checksum for this file, so it wasn’t installed.');
     final digest = asset.digest;
-    if (digest != null && listed != null && digest != listed) throw const UpdateException('The release’s checksums don’t agree, so it wasn’t installed.');
-    final expected = digest ?? listed;
-    if (expected == null) throw const UpdateException('The release has no checksum for this file, so it wasn’t installed.');
-    return expected;
+    if (digest != null && digest != listed) throw const UpdateException('The release’s checksums don’t agree, so it wasn’t installed.');
+    return listed;
+  }
+
+  /// A small release file's bytes, or null when it isn't there.
+  Future<Uint8List?> _small(String url) async {
+    try {
+      final r = await _client.get(Uri.parse(url), headers: {'User-Agent': '$appName/$appVersion'}).timeout(const Duration(seconds: 20));
+      if (r.statusCode == 200 && r.bodyBytes.length < 64 << 10) return r.bodyBytes;
+    } catch (e) {
+      debugPrint('update $url: ${errorText(e)}');
+    }
+    return null;
   }
 
   Future<File> _download(UpdateAsset asset, String expected) async {

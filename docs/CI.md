@@ -153,6 +153,21 @@ clone of the Forgejo repository (its `origin`). It:
 GitHub's `release.yml` then publishes a release when the app version is new: plain `v1.0.15`,
 never the Forgejo rc tags.
 
+**Then sign it (Foehammer, every release):** once GitHub's release workflow has finished (APKs
+included), run `powershell -ExecutionPolicy Bypass -File tools\sign-release.ps1 X.Y.Z` on the PC
+with the key. It checks that `SHA256SUMS.txt` lists every file of the release with GitHub's own
+checksums, signs it with minisign (it asks for the key's password) and uploads
+`SHA256SUMS.txt.minisig`. The in-app updater installs nothing without that signature, made by a
+key in `updateKeys` (`app/lib/services/updater.dart`) with the trusted comment `liquiflux vX.Y.Z`;
+until it's there the update card says the release isn't signed yet. If the APK step reruns
+later it rewrites `SHA256SUMS.txt` and removes the old signature: sign again.
+
+The key: made once with `minisign -G -p %USERPROFILE%\.liquiflux\minisign.pub -s
+%USERPROFILE%\.liquiflux\minisign.key` (minisign: `winget install -e --id jedisct1.minisign`).
+The private key and its password stay on that PC with an offline backup, never in CI or a
+repository; the `.pub` file's second line goes in `updateKeys`. To change keys, add the new
+public key as a second entry in a release signed with the old key, then sign with the new one.
+
 WinGet: after a GitHub release, Sync fork on Foehammer1987/winget-pkgs, then Actions > WinGet >
 Run workflow with the version.
 
