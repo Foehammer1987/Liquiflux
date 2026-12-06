@@ -23,7 +23,8 @@ const updateRepo = 'Foehammer1987/Liquiflux';
 /// GitHub release with tools/sign-release.ps1 after promoting it. Two slots, so a new key can
 /// ship (signed with the old one) before the old one is retired.
 const updateKeys = <String>[
-  // TODO(#216): Foehammer's public key goes here before this merges.
+  // Ed25519, minisign key id C5118E77D57474E6 (2026-12-06). SLH-DSA replaces it once Dart can verify that (#221).
+  'RWTmdHTVd44RxZ3MwIDCDMcpCn213Bv3c/l8FGEIx+MaWpKxDxkAryod',
 ];
 
 /// The version the updater compares against: [appVersion], or a lower one a test build was
