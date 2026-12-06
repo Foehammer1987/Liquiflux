@@ -156,17 +156,19 @@ never the Forgejo rc tags.
 **Then sign it (Foehammer, every release):** once GitHub's release workflow has finished (APKs
 included), run `powershell -ExecutionPolicy Bypass -File tools\sign-release.ps1 X.Y.Z` on the PC
 with the key. It checks that `SHA256SUMS.txt` lists every file of the release with GitHub's own
-checksums, signs it with minisign (it asks for the key's password) and uploads
-`SHA256SUMS.txt.minisig`. The in-app updater installs nothing without that signature, made by a
+checksums, signs it with both keys (minisign asks for each password) and uploads
+`SHA256SUMS.txt.minisig` (Ed25519) and `SHA256SUMS.txt.minisig2` (post-quantum SLH-DSA). The in-app updater installs nothing without that signature, made by a
 key in `updateKeys` (`app/lib/services/updater.dart`) with the trusted comment `liquiflux vX.Y.Z`;
 until it's there the update card says the release isn't signed yet. If the APK step reruns
-later it rewrites `SHA256SUMS.txt` and removes the old signature: sign again.
+later it rewrites `SHA256SUMS.txt` and removes the old signatures: sign again.
 
-The key: made once with `minisign -G -E -p %USERPROFILE%\.liquiflux\minisign.pub -s
-%USERPROFILE%\.liquiflux\minisign.key` (minisign: `winget install -e --id jedisct1.minisign`). `-E` matters:
-minisign 2 otherwise makes a post-quantum SLH-DSA key (its `.pub` line starts `U0`), which the app
-doesn't read; the Ed25519 one starts `RW`.
-The private key and its password stay on that PC with an offline backup, never in CI or a
+The keys, made once with minisign 2 (`winget install -e --id jedisct1.minisign`):
+`minisign -G -E -p %USERPROFILE%\.liquiflux\minisign.pub -s %USERPROFILE%\.liquiflux\minisign.key`
+(Ed25519, `.pub` line starts `RW`: what the app checks today) and
+`minisign -G -p %USERPROFILE%\.liquiflux\minisign2.pub -s %USERPROFILE%\.liquiflux\minisign2.key`
+(SLH-DSA, starts `U0`). Every release carries both signatures, so once Dart can verify SLH-DSA
+(#221) the app switches to it and the Ed25519 key is dropped (Foehammer's call, 2026-12-06).
+The private keys and their passwords stay on that PC with an offline backup, never in CI or a
 repository; the `.pub` file's second line goes in `updateKeys`. To change keys, add the new
 public key as a second entry in a release signed with the old key, then sign with the new one.
 
