@@ -19,7 +19,10 @@
        name or user name, or anything listed in %LOCALAPPDATA%\Liquiflux\promote-blocklist.txt
        (one word or email per line: other machine names, real email addresses and so on);
     6. pushes that commit to GitHub's main. Never forced, no tags, nothing else.
-  A push to GitHub's main with a new app version makes GitHub publish its release.
+  A push to GitHub's main with a new app version makes GitHub publish its release. Then:
+    7. (new version only) waits for GitHub's release workflow on that commit to finish (APKs
+       included), and signs the release with tools\sign-release.ps1: minisign asks for each key's
+       password, so stay at the terminal. -NoSign skips this; sign later by hand.
 
   Needs: env FORGEJO_URL and FORGEJO_TOKEN (to read the Forgejo checks) and env
   GITHUB_PROMOTE_TOKEN (a fine-grained GitHub token; see docs/CI.md). The tokens are only
@@ -28,10 +31,14 @@
   Exit codes: 0 pushed or nothing to do, 1 setup or git error, 2 not yet (no green commit, a
   new version without its release tag, or too soon since the last promotion), 3 GitHub's main
   isn't an ancestor, 4 the scrub check found something, 5 the push failed, 6 the release tag is
-  wrong (another version, or not on main).
+  wrong (another version, or not on main), 7 pushed but not signed (the workflow failed or took
+  longer than -SignWaitMinutes, or signing stopped: run tools\sign-release.ps1 <version> once fixed).
 
 .PARAMETER DryRun
   Do every check but don't push or log.
+
+.PARAMETER NoSign
+  Push only: don't wait for GitHub's release or sign it.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File tools\promote-to-github.ps1 -DryRun
@@ -44,7 +51,9 @@ param(
   [string]$Branch = 'main',
   [double]$MinHours = 24,
   [int]$Depth = 20,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [switch]$NoSign,
+  [int]$SignWaitMinutes = 120
 )
 
 Set-StrictMode -Version 2.0
@@ -183,7 +192,8 @@ GITHUB_PROMOTE_TOKEN is not set. To make one:
   # v<version> (not an rc) is promoted, exactly that one, since GitHub publishes a release for
   # each new version that reaches its main.
   $candVersion = Get-AppVersion $candidate
-  if ($candVersion.Name -ne $ghVersion.Name) {
+  $newRelease = $candVersion.Name -ne $ghVersion.Name
+  if ($newRelease) {
     $tag = "v$($candVersion.Name)"
     Say "App version changes ($($ghVersion.Name) -> $($candVersion.Name)): looking for the release tag $tag on Forgejo..."
     $tagLines = @(Git ls-remote --tags origin "refs/tags/$tag")
@@ -266,7 +276,8 @@ GITHUB_PROMOTE_TOKEN is not set. To make one:
   Say 'Scrub check: clean.'
 
   # 6. Push.
-  if ($DryRun) { Stop-With 0 "Dry run: would push $($candidate.Substring(0, 8)) (version $version) to GitHub's $Branch." }
+  $then = if ($newRelease -and -not $NoSign) { ", then wait for GitHub's release and sign v$($candVersion.Name)" } else { '' }
+  if ($DryRun) { Stop-With 0 "Dry run: would push $($candidate.Substring(0, 8)) (version $version) to GitHub's $Branch$then." }
   Say "Pushing $($candidate.Substring(0, 8)) to GitHub's $Branch..."
   # The token goes in through the environment; credential.helper= (no helper) keeps git from
   # asking a credential manager or saving anything.
@@ -278,7 +289,31 @@ GITHUB_PROMOTE_TOKEN is not set. To make one:
   }
   New-Item -ItemType Directory -Force $stateDir | Out-Null
   Add-Content -Path $logFile -Encoding UTF8 -Value ("{0}`t{1}`t{2}`tpushed" -f [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'), $candidate, $version)
-  Stop-With 0 "Pushed $($candidate.Substring(0, 8)) (version $version) to GitHub's $Branch."
+  $pushed = "Pushed $($candidate.Substring(0, 8)) (version $version) to GitHub's $Branch."
+  if (-not $newRelease -or $NoSign) { Stop-With 0 $pushed }
+  Say $pushed
+
+  # 7. A new release: wait for GitHub's workflow (it publishes the release, and its last step adds
+  # the APKs and rewrites SHA256SUMS.txt), then sign it, or the in-app updater refuses it.
+  $name = $candVersion.Name
+  $ghHeaders = @{ 'User-Agent' = 'liquiflux-promote'; Accept = 'application/vnd.github+json'; Authorization = "Bearer $ghToken" }
+  $deadline = [DateTime]::UtcNow.AddMinutes($SignWaitMinutes)
+  Say "Waiting for GitHub's release workflow on $($candidate.Substring(0, 8)) (up to $SignWaitMinutes min), then signing v$name..."
+  while ($true) {
+    $run = $null
+    try {
+      $runs = (Invoke-RestMethod -Headers $ghHeaders -Uri "https://api.github.com/repos/$GitHubRepo/actions/runs?head_sha=$candidate&event=push").workflow_runs
+      $run = $runs | Where-Object { $_.path -eq '.github/workflows/release.yml' } | Select-Object -First 1
+    } catch { Say "  GitHub API: $($_.Exception.Message)" }
+    if ($run -and $run.status -eq 'completed') { break }
+    if ([DateTime]::UtcNow -gt $deadline) { Stop-With 7 "GitHub's release workflow hasn't finished after $SignWaitMinutes min. Once it has: tools\sign-release.ps1 $name" }
+    Start-Sleep -Seconds 60
+  }
+  if ($run.conclusion -ne 'success') { Stop-With 7 "GitHub's release workflow ended '$($run.conclusion)' ($($run.html_url)). Fix it, then: tools\sign-release.ps1 $name" }
+  [Console]::Beep()
+  & (Join-Path $PSScriptRoot 'sign-release.ps1') -Version $name -GitHubRepo $GitHubRepo
+  if ($LASTEXITCODE -ne 0) { Stop-With 7 "Pushed, but signing stopped (sign-release.ps1 exit $LASTEXITCODE). Until tools\sign-release.ps1 $name succeeds, the in-app updater refuses v$name." }
+  Stop-With 0 "Pushed and signed v$name."
 } catch {
   Clear-GitEnvConfig
   Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red

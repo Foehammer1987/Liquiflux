@@ -153,9 +153,12 @@ clone of the Forgejo repository (its `origin`). It:
 GitHub's `release.yml` then publishes a release when the app version is new: plain `v1.0.15`,
 never the Forgejo rc tags.
 
-**Then sign it (Foehammer, every release):** once GitHub's release workflow has finished (APKs
-included), run `powershell -ExecutionPolicy Bypass -File tools\sign-release.ps1 X.Y.Z` on the PC
-with the key. It checks that `SHA256SUMS.txt` lists every file of the release with GitHub's own
+**Then sign it (Foehammer, every release):** when a promotion pushes a new version, the script
+waits for GitHub's release workflow on that commit to finish (APKs included, up to
+`-SignWaitMinutes`, default 120) and then runs `tools\sign-release.ps1 X.Y.Z` itself, so stay at
+the terminal for the two key passwords. `-NoSign` skips that; then (or after exit code 7) run
+`powershell -ExecutionPolicy Bypass -File tools\sign-release.ps1 X.Y.Z` on the PC with the key
+by hand. It checks that `SHA256SUMS.txt` lists every file of the release with GitHub's own
 checksums, signs it with both keys (minisign asks for each password) and uploads
 `SHA256SUMS.txt.minisig` (Ed25519) and `SHA256SUMS.txt.minisig2` (post-quantum SLH-DSA). The in-app updater installs nothing without that signature, made by a
 key in `updateKeys` (`app/lib/services/updater.dart`) with the trusted comment `liquiflux vX.Y.Z`;
@@ -193,7 +196,10 @@ Open-Source Licenses page lead nowhere.
 
 `-DryRun` does every check without pushing. Exit codes: 0 pushed or nothing to do, 1 setup
 error, 2 not yet (including a new version without its release tag), 3 histories split, 4 scrub
-check failed, 5 push failed, 6 the release tag is wrong (another version, or not on `main`).
+check failed, 5 push failed, 6 the release tag is wrong (another version, or not on `main`), 7
+pushed but not signed (the release workflow failed or was slow, or signing stopped).
+
+A scheduled run (below) should add `-NoSign`: it can't type the key passwords, so sign by hand.
 
 To run it daily, add a Task Scheduler task running
 `powershell -ExecutionPolicy Bypass -File <clone>\tools\promote-to-github.ps1`.
