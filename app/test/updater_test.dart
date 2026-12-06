@@ -59,6 +59,9 @@ void main() {
     expect(minisignVerify(Uint8List.fromList(data), 'nonsense', [_key.pub]), isNull);
   });
 
+  // Stays red until Foehammer's public key is in updateKeys: without one no update installs.
+  test('a release key is set', () => expect(updateKeys, isNotEmpty));
+
   test('versions compare by number, and only plain x.y.z counts', () {
     expect(isNewer('v1.0.1', '1.0.0'), isTrue);
     expect(isNewer('1.10.0', '1.9.9'), isTrue);
