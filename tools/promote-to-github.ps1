@@ -311,7 +311,7 @@ GITHUB_PROMOTE_TOKEN is not set. To make one:
   }
   if ($run.conclusion -ne 'success') { Stop-With 7 "GitHub's release workflow ended '$($run.conclusion)' ($($run.html_url)). Fix it, then: tools\sign-release.ps1 $name" }
   [Console]::Beep()
-  $why = try { & (Join-Path $PSScriptRoot 'sign-release.ps1') -Version $name -GitHubRepo $GitHubRepo; if ($LASTEXITCODE -ne 0) { "exit $LASTEXITCODE" } } catch { $_.Exception.Message }
+  $why = try { & (Join-Path $PSScriptRoot 'sign-release.ps1') -Version $name -GitHubRepo $GitHubRepo | Out-Host; if ($LASTEXITCODE -ne 0) { "exit $LASTEXITCODE" } } catch { $_.Exception.Message }
   if ($why) { Stop-With 7 "Pushed, but signing stopped (sign-release.ps1: $why). Until tools\sign-release.ps1 $name succeeds, the in-app updater refuses v$name." }
   Stop-With 0 "Pushed and signed v$name."
 } catch {
