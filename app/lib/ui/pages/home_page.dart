@@ -33,6 +33,10 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with RouteAware {
+  /// Continue Watching and the banner as Home last had them, per Plex sign-in: a tab switch rebuilds Home, and
+  /// Continue Watching can take a second or two to answer (#199).
+  static final _last = Expando<({List<PlexItem> onDeck, List<PlexItem> spot, String? spotFrom})>();
+
   final _preview = ValueNotifier<PlexItem?>(null);
   final _scroll = ScrollController();
   Trailers? _trailers;
@@ -159,7 +163,12 @@ class _HomePageState extends State<HomePage> with RouteAware {
         _library = library;
       });
       if (_seerrStarted) unawaited(_loadSeerrRows());
-      await _reroll();
+      // Back on Home with the banner it had: keep it (re-rolling would flash in 'mix'), only Top in Your Library is new.
+      if (_spot.isNotEmpty && _spotFrom == _bannerFrom) {
+        setState(() => _top = pickTop(_pool, avoid: {for (final s in _spot) s.ratingKey}, random: _rng));
+      } else {
+        await _reroll();
+      }
       _pickMoods();
     } catch (e) {
       debugPrint('home: $e');
@@ -171,9 +180,11 @@ class _HomePageState extends State<HomePage> with RouteAware {
   /// Library with it; not when only Continue Watching moved (after every play).
   Future<void> _reroll({bool top = true}) async {
     final plex = AppScope.read(context).plex;
-    if (plex == null || _rerolling) return;
+    final mode = AppScope.read(context).settings.homeBanner;
+    // Not before Continue Watching answers, or a library pick flashes up first (#199); its answer re-rolls.
+    if (plex == null || _rerolling || (mode != 'library' && _onDeck == null)) return;
     final from = _bannerFrom;
-    final picks = pickBanner(AppScope.read(context).settings.homeBanner, _onDeck ?? const [], [..._pool, ...?_recent], count: 7, random: _rng, avoid: {for (final s in _spot) s.ratingKey});
+    final picks = pickBanner(mode, _onDeck ?? const [], [..._pool, ...?_recent], count: 7, random: _rng, avoid: {for (final s in _spot) s.ratingKey});
     if (picks.isEmpty) {
       // The library has been read and there's nothing in it to feature (yet).
       if (_spot.isEmpty && _spotNote == null) setState(() => _spotNote = 'Nothing to show yet. Movies and shows you add to Plex appear here.');
@@ -191,8 +202,13 @@ class _HomePageState extends State<HomePage> with RouteAware {
       _rerolling = false;
       _spotFrom = from;
     });
+    _remember(plex);
     // Continue Watching (or the setting) changed while this one loaded.
     if (_bannerFrom != from) unawaited(_reroll(top: false));
+  }
+
+  void _remember(PlexClient plex) {
+    if (_onDeck != null) _last[plex] = (onDeck: _onDeck!, spot: _spot, spotFrom: _spotFrom);
   }
 
   String get _bannerFrom {
@@ -237,16 +253,22 @@ class _HomePageState extends State<HomePage> with RouteAware {
           _onDeck = r[0];
           _recent = r[1];
         });
+        _remember(plex);
       }
       // The spotlight gave up on an empty library; recently added titles came in since.
       if (mounted && _spot.isEmpty && _spotNote != null && r[1].isNotEmpty) {
         unawaited(_reroll());
-      } else if (mounted && _bannerFrom != _spotFrom && (r[0].isNotEmpty || _pool.isNotEmpty)) {
-        // The Home Banner setting changed, or Continue Watching did and the banner shows it.
+      } else if (mounted && _bannerFrom != _spotFrom && (r[0].isNotEmpty || _library != null)) {
+        // The Home Banner setting changed, Continue Watching did and the banner shows it, or the banner was waiting for it.
         unawaited(_reroll(top: false));
       }
     } catch (e) {
       debugPrint('home rows: $e');
+      // Continue Watching couldn't be read: the banner goes on without it.
+      if (mounted && _onDeck == null) {
+        setState(() => _onDeck = const []);
+        if (_library != null) unawaited(_reroll());
+      }
     }
     unawaited(_loadMostWatched());
   }
@@ -317,6 +339,15 @@ class _HomePageState extends State<HomePage> with RouteAware {
     // Start once Plex (and later Seerr) report in; Home can open before they do.
     if (!_started && app.plexConn == Conn.ok) {
       _started = true;
+      final last = _last[plex];
+      if (last != null) {
+        _onDeck = last.onDeck;
+        // A library banner is picked afresh on each visit.
+        if (app.settings.homeBanner != 'library') {
+          _spot = last.spot;
+          _spotFrom = last.spotFrom;
+        }
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     }
     // Seerr turned off in Settings: its rows go, and come back fresh if it's turned on again.
