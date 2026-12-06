@@ -56,6 +56,15 @@ dependencies:
   # Apple TV platform bits (user defaults for settings), our own tvOS-only plugin.
   liquiflux_tvos:
     path: ../packages/liquiflux_tvos
+  # LG TVs (webOS), built with LG's flutter-webos (see WEBOS.md). LG's hardware player, in
+  # place of mpv (services/webos_player.dart). A webOS-only plugin, pinned by commit: the
+  # Android, Windows, Linux and Tizen builds compile its Dart side and nothing else. The
+  # other LG plugins (storage, folders) are added by tools/build-webos.sh for that build only.
+  video_player_drm:
+    git:
+      url: https://github.com/lg-flutter-webos/plugins.git
+      path: packages/video_player_drm
+      ref: 3a742bb86b04e261044f0864f9b1f71acf0bbad3
 # Our copy of media_kit_video 2.0.1 with the Windows picture handed to Flutter without
 # tearing (see packages/media_kit_video/LIQUIFLUX.md). Android and the rest are unchanged.
 # Our copies of media_kit_libs_*_video (issue #79, see each LIQUIFLUX.md): Windows and Android

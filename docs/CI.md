@@ -53,6 +53,11 @@ The passes to run on real devices before a release (passthrough and others) are 
   something a screen is drawn from: `app/lib`, `app/assets`, `app/test`, the app's pubspec,
   `packages/`, `tools/goldens.sh`, the CI image, `tools/ci/setup-flutter.sh`, the crash retry
   or `build.yml` itself. Run workflow always draws them.
+- `webos.yml`: the LG TV IPK, on pull requests that touch the app and Run workflow (not on main), as an artifact. Skipped until the repository
+  variable `WEBOS_NDK_LICENSE` is `accepted` (LG's NDK comes with LG's SDK licence; see
+  [WEBOS.md](../WEBOS.md)). It runs in the plain `ghcr.io/catthehacker/ubuntu:act-22.04` image and
+  installs LG's NDK, Node 16 with the webOS CLI and flutter-webos itself (about 10 minutes); no secrets.
+  Run workflow takes `diag` (1 = the on-screen diagnostic panel) and `impeller` (0 = Skia; Impeller otherwise).
 - `release.yml`: on a pushed tag `v<version>` (it must match `version:` in `app/pubspec.yaml`).
   Builds the APKs, the Windows zip and installer and the three TPKs, all signed with the real
   keys (it fails rather than ship throwaway-signed files), and publishes them with one

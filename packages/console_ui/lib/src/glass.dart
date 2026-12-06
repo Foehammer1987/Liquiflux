@@ -1,3 +1,4 @@
+import 'dart:ui' as ui show Image, PictureRecorder;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -179,6 +180,10 @@ class AmbientBackdrop extends StatelessWidget {
   const AmbientBackdrop({super.key, this.imageUrl});
   final String? imageUrl;
 
+  /// Set by the app on LG TVs: the art is blurred once into a small copy (see [_BlurredArt])
+  /// rather than live every frame. Off elsewhere, where the live blur is the reference look.
+  static bool blurOnce = false;
+
   @override
   Widget build(BuildContext context) {
     final c = context.c;
@@ -221,12 +226,14 @@ class _ArtWash extends StatelessWidget {
   Widget build(BuildContext context) {
     final fx = context.fx;
     final base = context.c.surface000;
-    // Blurred this much, a 480-wide copy looks the same as the full art and takes a tenth of the memory.
-    final art = ArtImage(url, decodeWidth: 480, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox());
+    final art = ArtImage(url, decodeWidth: _artWashDecode, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => const SizedBox());
     return Stack(
       fit: StackFit.expand,
       children: [
-        DrawProbe.noBlur ? art : ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48, tileMode: TileMode.clamp), child: art),
+        if (AmbientBackdrop.blurOnce && !DrawProbe.noBlur)
+          _BlurredArt(url: url)
+        else
+          DrawProbe.noBlur ? art : ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: _BlurredArt.sigma, sigmaY: _BlurredArt.sigma, tileMode: TileMode.clamp), child: art),
         ColoredBox(color: fx.backdropTint),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -234,6 +241,128 @@ class _ArtWash extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Blurred this much, a 480-wide copy looks the same as the full art and takes a tenth of the memory.
+const _artWashDecode = 480;
+
+/// The window's art, blurred by 48 (edges clamped) and covering the window: blurred once into
+/// a picture a few hundred pixels wide and then drawn as a plain image, smoothly scaled up.
+/// Blurred this much the small copy looks the same, and a live blur of the whole window every
+/// frame was the dearest thing an LG TV drew.
+class _BlurredArt extends StatefulWidget {
+  const _BlurredArt({required this.url});
+  final String url;
+  static const sigma = 48.0;
+
+  @override
+  State<_BlurredArt> createState() => _BlurredArtState();
+}
+
+/// [src] covering a box of [size] (BoxFit.cover, centred), blurred by [sigma] with its edges
+/// clamped, drawn small: at [smallSigma] / [sigma] of [size], where the blur is [smallSigma]
+/// of its own pixels. Drawn back at [size], blurred this much it looks the same as the full blur.
+@visibleForTesting
+ui.Image blurredCover(ui.Image src, Size size, {required double sigma, double smallSigma = 6}) {
+  final k = smallSigma / sigma;
+  final w = (size.width * k).ceil().clamp(1, 4096), h = (size.height * k).ceil().clamp(1, 4096);
+  final rect = Offset.zero & Size(w.toDouble(), h.toDouble());
+  final whole = Offset.zero & Size(src.width.toDouble(), src.height.toDouble());
+  final part = Alignment.center.inscribe(applyBoxFit(BoxFit.cover, whole.size, rect.size).source, whole);
+  final rec = ui.PictureRecorder();
+  Canvas(rec)
+    ..saveLayer(rect, Paint()..imageFilter = ImageFilter.blur(sigmaX: smallSigma, sigmaY: smallSigma, tileMode: TileMode.clamp))
+    ..drawImageRect(src, part, rect, Paint()..filterQuality = FilterQuality.medium)
+    ..restore();
+  final pic = rec.endRecording();
+  final out = pic.toImageSync(w, h);
+  pic.dispose();
+  return out;
+}
+
+class _BlurredArtState extends State<_BlurredArt> {
+  ImageStream? _stream;
+  late final _listener = ImageStreamListener(_got, onError: (_, _) {});
+  ui.Image? _src;
+  ui.Image? _small;
+  Size? _smallFor;
+
+  @override
+  void initState() {
+    super.initState();
+    ArtMemory.releaseAll.addListener(_release);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  /// As [ArtImage]: let go of the picture while all artwork is let go of, and load it again after.
+  void _release() => setState(_resolve);
+
+  @override
+  void didUpdateWidget(_BlurredArt old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) _resolve();
+  }
+
+  void _resolve() {
+    if (ArtMemory.releaseAll.value || DrawProbe.noArt) {
+      _stream?.removeListener(_listener);
+      _stream = null;
+      _drop();
+      return;
+    }
+    final cap = ArtMemory.maxDecodeWidth;
+    final decode = cap != null && cap < _artWashDecode ? cap : _artWashDecode;
+    final stream = ResizeImage(NetworkImage(widget.url), width: decode, policy: ResizeImagePolicy.fit).resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream..addListener(_listener);
+  }
+
+  void _got(ImageInfo info, bool _) {
+    if (!mounted) return info.dispose();
+    setState(() {
+      _drop();
+      _src = info.image;
+    });
+  }
+
+  void _drop() {
+    _src?.dispose();
+    _small?.dispose();
+    _src = _small = null;
+    _smallFor = null;
+  }
+
+  @override
+  void dispose() {
+    ArtMemory.releaseAll.removeListener(_release);
+    _stream?.removeListener(_listener);
+    _drop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final src = _src;
+    if (src == null) return const SizedBox.expand();
+    return LayoutBuilder(
+      builder: (context, box) {
+        final size = box.biggest;
+        if (!size.isFinite || size.isEmpty) return const SizedBox.expand();
+        if (_smallFor != size) {
+          _small?.dispose();
+          _small = blurredCover(src, size, sigma: _BlurredArt.sigma);
+          _smallFor = size;
+        }
+        return RawImage(image: _small, fit: BoxFit.fill, filterQuality: FilterQuality.high);
+      },
     );
   }
 }

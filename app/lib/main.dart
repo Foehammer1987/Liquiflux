@@ -21,6 +21,8 @@ import 'services/safe_file.dart';
 import 'services/settings_store.dart';
 import 'services/trusted_roots.dart';
 import 'services/window_bounds.dart';
+import 'services/webos_diag.dart';
+import 'services/webos_keys.dart';
 import 'state/app_state.dart';
 import 'ui/nav.dart' show rootRoutes, rootStack, showHidden;
 import 'ui/player/player_dock.dart';
@@ -75,13 +77,21 @@ Future<void> _main() async {
     seeThroughWindow = await const MethodChannel('liquiflux/window').invokeMethod<bool>('seeThrough').catchError((Object _) => null) ?? isLowMemoryTv;
   }
   if (isTizen) debugPrint('Samsung TV, Tizen ${Platform.environment['TIZEN_API_VERSION']}, ${deviceRamMb ?? '?'} MB RAM');
+  if (isWebOS) {
+    debugPrint('LG TV (webOS), ${deviceRamMb ?? '?'} MB RAM');
+    HardwareKeyboard.instance.addHandler(webOsBackHandler);
+    unawaited(claimWebOsBack());
+    AmbientBackdrop.blurOnce = true;
+    // Before the app's own observers, so a diagnostic build sees every system Back first.
+    WebOsDiag.watchLifecycle();
+  }
   if (Platform.isAndroid) debugPrint('memory: ${deviceRamMb ?? '?'} MB RAM, ${is32BitAndroid ? '32' : '64'}-bit, low-memory mode ${isLowMemoryTv ? 'on' : 'off'}');
   if (Probe.has('blank')) {
     // The engine alone, for measuring what it costs.
     runApp(const ColoredBox(color: Color(0xFF000000)));
     return;
   }
-  // mpv: there's none on a Samsung TV or an Apple TV, where the system player is used instead.
+  // mpv: there's none on a Samsung TV, an LG TV or an Apple TV, where the system player is used instead.
   if (playerIsMpv) MediaKit.ensureInitialized();
   registerNativeLicenses();
   // Android starts in touch mode, where Flutter hides the focus highlight until the first key
@@ -162,7 +172,7 @@ class ConsoleApp extends StatelessWidget {
           // corner of (see [PlayerDock]).
           // On a phone the design system lays out compactly (see [TouchDensity]).
           final page = FocusTraversalGroup(policy: TvTraversalPolicy(), child: isTv ? TvCanvas(child: child!) : (PlayerDock.enabled ? (isTouch ? TouchDensity(child: PlayerDockHost(child: child!)) : PlayerDockHost(child: child!)) : TouchDensity(child: child!)));
-          return IntroGate(enabled: _intro, child: Platform.isAndroid ? BackKeyGuard(child: page) : page);
+          return WebOsDiagPanel(child: IntroGate(enabled: _intro, child: Platform.isAndroid ? BackKeyGuard(child: page) : page));
         },
         home: const Shell(),
       ),
@@ -173,6 +183,7 @@ class ConsoleApp extends StatelessWidget {
 /// Android TVs report 1920×1080 at a pixel ratio of 2, which leaves a 960-wide logical screen:
 /// too cramped for the desktop layout (an Apple TV's is 1920 wide, which is too sparse). The app is laid out on a 1440-wide canvas instead and scaled
 /// to fill the screen, so it looks the same from the sofa as on a desktop at 1440.
+/// An LG TV, like an Apple TV, reports 1920 logical pixels across, so the canvas is scaled up there.
 class TvCanvas extends StatelessWidget {
   const TvCanvas({super.key, required this.child});
   final Widget child;
@@ -185,6 +196,7 @@ class TvCanvas extends StatelessWidget {
       final scale = box.maxWidth / width;
       final size = Size(width, box.maxHeight / scale);
       final mq = MediaQuery.of(context);
+      WebOsDiag.noteCanvas('box ${box.minWidth.round()}-${box.maxWidth.round()} x ${box.minHeight.round()}-${box.maxHeight.round()}, scale ${scale.toStringAsFixed(3)}, laid out ${size.width.round()}x${size.height.round()}');
       return MediaQuery(
         data: mq.copyWith(
           size: size,

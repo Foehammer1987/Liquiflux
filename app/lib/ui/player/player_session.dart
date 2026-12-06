@@ -27,6 +27,7 @@ import '../../services/playback_prefs.dart';
 import '../../services/probe.dart';
 import '../../services/scrobbler.dart';
 import '../../services/tv_sleep.dart';
+import '../../services/webos_player.dart';
 import 'sleep_timer.dart';
 import 'video_plane.dart';
 
@@ -109,8 +110,8 @@ class PlayerSession extends ChangeNotifier {
   /// Fixed for the session, since mpv's output is set up once. mpv draws no subtitles this
   /// way, so the player page draws text ones and Plex burns in picture-based ones.
   /// On a Samsung TV, Samsung's player always works this way: it draws on the TV's own
-  /// video plane and the app draws the subtitles ([AvPlayPlayer]).
-  late final bool direct = isTizen || isTvOS || (prefs.directVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow) && !_reshape);
+  /// video plane and the app draws the subtitles ([AvPlayPlayer]). LG's does too ([WebOsPlayer]).
+  late final bool direct = usesTvPlayer || isTvOS || (prefs.directVideo(android: Platform.isAndroid, lowMemory: seeThroughWindow) && !_reshape);
 
   /// Widget tests have no libmpv: they stand in a player that plays nothing.
   @visibleForTesting
@@ -123,12 +124,14 @@ class PlayerSession extends ChangeNotifier {
     // Streams may only pull in more over the web, never local files.
     // A low-memory TV gets half the read-ahead: Android kills the app outright when memory runs low.
     final config = PlayerConfiguration(title: appName, bufferSize: (isLowMemoryTv ? 32 : 64) * 1024 * 1024, libass: !direct, protocolWhitelist: streamProtocols);
-    // A Samsung TV and an Apple TV have no mpv: the system's own player stands in behind the
-    // same API (Samsung's AVPlay, AetherEngine on tvOS).
+    // A Samsung TV, an LG TV and an Apple TV have no mpv: the system's own player stands in
+    // behind the same API (Samsung's AVPlay, LG's media pipeline, AetherEngine on tvOS).
     final p = Player(
       configuration: config,
       platformPlayer: testPlayer?.call(config) ?? (isTizen
           ? AvPlayPlayer(configuration: config)
+          : isWebOS
+          ? WebOsPlayer(configuration: config)
           : (isTvOS ? AetherPlayer(configuration: config) : (exo ? ExoPlayer(configuration: config, passthrough: (prefs.passthrough || Probe.has('passthrough')) && !Probe.has('nopassthrough')) : null))),
     );
     // Leaving the app lets it go first, if the page hasn't yet (see LivePlayers).
@@ -237,7 +240,7 @@ class PlayerSession extends ChangeNotifier {
   /// from the last place Plex was told (up to 10 s back) or the resume question.
   static final _exoStoppedAt = <String, Duration>{};
 
-  late final VideoController? video = plane || isTizen || isTvOS || testPlayer != null
+  late final VideoController? video = plane || usesTvPlayer || isTvOS || testPlayer != null
       ? null
       : VideoController(
           player,
@@ -709,7 +712,12 @@ class PlayerSession extends ChangeNotifier {
     } else {
       transcoding = true;
       _session = PlexClient.newSessionId();
-      offset = Duration(seconds: from.inSeconds);
+      // An LG TV asks Plex for the whole title and seeks to the place itself. Asked to start
+      // part-way (offset), Plex's playlist there opens with empty pieces (188 bytes each on
+      // an LG C2) and the TV's player waits on them for ever; from the start it plays, and
+      // the playlist then lists the whole title, so the TV can seek anywhere in it.
+      final wholeTitle = isWebOS;
+      offset = wholeTitle ? Duration.zero : Duration(seconds: from.inSeconds);
       _goodPosition = Duration.zero;
       final q = streamQuality;
       notifyListeners();
@@ -717,7 +725,7 @@ class PlayerSession extends ChangeNotifier {
         item,
         session: _session!,
         playback: _playback,
-        offsetSec: from.inSeconds,
+        offsetSec: wholeTitle ? 0 : from.inSeconds,
         // At Original, a conversion for the sound alone keeps the picture as it is: the
         // bitrate allowed is far above any film's, so Plex copies the video across. Any other
         // conversion asks for no more than the file itself needs (see transcodeBitrateKbps).
@@ -763,7 +771,7 @@ class PlayerSession extends ChangeNotifier {
       }
       await _applyPassthrough();
       if (_disposed) return;
-      await player.open(Media(start, httpHeaders: plex.headers), play: waitFor == null);
+      await player.open(Media(start, httpHeaders: plex.headers, start: wholeTitle ? from : null), play: waitFor == null);
     }
     if (waitFor != null) {
       await waitFor;
@@ -832,7 +840,7 @@ class PlayerSession extends ChangeNotifier {
 
   /// With [direct] output, what the player can't show itself goes through Plex: a
   /// picture-based subtitle (burned in) or a video codec the hardware decoder doesn't take.
-  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
+  bool get needsServer => directNeedsServer(direct: direct, subtitle: subtitle, video: _video, audio: audio, samsung: isTizen, lg: isWebOS, container: media?.container, drawsImages: isTvOS || exo, appleTv: isTvOS) || decodersNeedServer(PlayerDecoders.current, audio: audio, video: _video);
 
   PlexStream? get _video => streams.where((s) => s.isVideo).firstOrNull;
 
@@ -850,7 +858,7 @@ class PlayerSession extends ChangeNotifier {
   bool get soundNeedsServer => !PlayerDecoders.current.playsAudio(audio?.codec);
 
   /// The sound goes through Plex but nothing about the picture does.
-  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, drawsImages: isTvOS || exo, appleTv: isTvOS);
+  bool get _pictureAsIs => soundNeedsServer && PlayerDecoders.current.playsVideo(_video?.codec) && !directNeedsServer(direct: direct, subtitle: subtitle, video: _video, samsung: isTizen, lg: isWebOS, container: media?.container, drawsImages: isTvOS || exo, appleTv: isTvOS);
 
   /// Whether a track [decoders] can't decode sends the title through Plex. On a Mac, iPhone
   /// or iPad, and on Windows and Android, a film with Dolby TrueHD sound played silently
@@ -868,19 +876,36 @@ class PlayerSession extends ChangeNotifier {
   /// 2021 and later sets; VC-1 is gone from 2025 sets, so it still goes through Plex.
   static const samsungExtraCodecs = {'av1'};
 
+  /// Audio LG TVs don't play: TrueHD (and MLP) isn't in LG's AV format list for webOS TV 26.
+  /// DTS is ("some models may not support" it; a TV that doesn't fails the open, and the
+  /// session then asks Plex to convert). Plex converts the sound and sends the picture as it is.
+  static const lgUnplayableAudio = {'truehd', 'mlp'};
+
+  /// LG's list has AV1 up to 4K60 on Ultra HD models, which [hardwareCodecs] (for Android)
+  /// leaves out.
+  static const lgExtraCodecs = {'av1'};
+
+  /// LG's player reads Dolby Vision in MP4 and MPEG-TS only. In a Matroska file it plays the
+  /// HDR10 picture underneath, and a file with nothing underneath (profile 5) shows with a
+  /// pink and green tint, so Plex repackages those (the picture is copied, not converted).
+  static bool lgNeedsRemux(PlexStream? video, String? container) =>
+      (video?.dolbyVisionOnly ?? false) && const {'mkv', 'matroska', 'webm'}.contains(container?.toLowerCase());
+
   /// [drawsImages]: the player draws picture-based subtitles itself (AetherEngine on an
   /// Apple TV), so they don't need Plex to burn them in, which would also cost a 4K HDR
   /// title its HDR.
   @visibleForTesting
-  static bool directNeedsServer({required bool direct, PlexStream? subtitle, PlexStream? video, PlexStream? audio, bool samsung = false, bool drawsImages = false, bool appleTv = false}) {
+  static bool directNeedsServer({required bool direct, PlexStream? subtitle, PlexStream? video, PlexStream? audio, bool samsung = false, bool lg = false, String? container, bool drawsImages = false, bool appleTv = false}) {
     if (!direct) return false;
     if ((subtitle?.isImageSubtitle ?? false) && !drawsImages) return true;
     if (samsung && samsungUnplayableAudio.contains(audio?.codec?.toLowerCase())) return true;
     // Samsung TVs have no Dolby Vision. Profiles 7 and 8 play as their HDR10 base layer;
     // 5 has none, so Plex redraws it.
     if (samsung && video?.doviProfile == 5) return true;
+    if (lg && lgUnplayableAudio.contains(audio?.codec?.toLowerCase())) return true;
+    if (lg && lgNeedsRemux(video, container)) return true;
     final codec = video?.codec?.toLowerCase();
-    if (codec == null || hardwareCodecs.contains(codec) || (samsung && samsungExtraCodecs.contains(codec))) return false;
+    if (codec == null || hardwareCodecs.contains(codec) || (samsung && samsungExtraCodecs.contains(codec)) || (lg && lgExtraCodecs.contains(codec))) return false;
     if (appleTv) return !appleTvPlays(codec, height: video?.height);
     return true;
   }
@@ -1096,12 +1121,12 @@ class PlayerSession extends ChangeNotifier {
   }
 
   /// Sets this player's speed only.
-  /// Samsung's player can turn a speed down; then the speed stays as it was, so the badge
+  /// Samsung's and LG's players can turn a speed down; then the speed stays as it was, so the badge
   /// and the Speed chips show what is really playing.
   Future<void> setRateDirect(double r) async {
     rate = r;
     await player.setRate(r);
-    if (isTizen && player.state.rate != r) {
+    if (usesTvPlayer && player.state.rate != r) {
       rate = player.state.rate;
       flash('This TV can’t play at ${r == r.roundToDouble() ? r.toInt() : r}× speed');
     }
@@ -2060,7 +2085,7 @@ extension on PlayerSession {
       // Only a transcode burns them in: on direct play the player draws them or Plex was asked.
       ('Subtitles', sub == null ? 'Off' : [sub.label, if (transcoding) 'burned in by the server'].join(' · ')),
       if (rate != 1) ('Speed', '$rate×'),
-      ('Player', isTizen ? 'Samsung TV player' : (player.platform is ExoPlayer ? 'Android Player' : 'System player')),
+      ('Player', isTizen ? 'Samsung TV player' : isWebOS ? 'LG TV player' : (player.platform is ExoPlayer ? 'Android Player' : 'System player')),
     ];
   }
 

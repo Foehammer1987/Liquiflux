@@ -15,10 +15,10 @@ const androidLibmpvSource = 'https://github.com/foehammer1987/libmpv-android-vid
 const windowsLibmpvSource = 'https://github.com/foehammer1987/libmpv-win32-video-cmake';
 
 /// The native libraries in this build, for the Open-Source Licenses page. Flutter lists the
-/// Dart packages and its own engine itself; these are the player's. None on a Samsung TV,
-/// which plays through Samsung's own player; AetherEngine and its libraries on an Apple TV.
+/// Dart packages and its own engine itself; these are the player's. None on a Samsung or LG TV,
+/// which plays through the TV's own player; AetherEngine and its libraries on an Apple TV.
 List<NativeLicense> nativeLicenses({bool? apple, bool? tizen, bool? tvos, bool? android, bool? windows}) {
-  if (tizen ?? isTizen) return const [];
+  if ((tizen ?? isTizen) || isWebOS) return const [];
   if (tvos ?? isTvOS) return appleTvLicenses;
   // The Mac and iPhone builds carry media_kit's libmpv frameworks: FFmpeg there is
   // configured with --enable-version3 (for mbedTLS), so it is LGPL 3.

@@ -404,12 +404,16 @@ class AppState extends ChangeNotifier {
   }
 
   /// What Plex is told the app runs on (its dashboard shows it, and it picks the server's
-  /// stream profile). Tizen comes first: Dart sees a Samsung TV as Linux.
+  /// stream profile). Tizen and webOS come first: Dart sees a Samsung or LG TV as Linux.
+  /// An LG TV says Android on purpose: asked to convert a stream, Plex answers HTTP 400 to
+  /// 'webOS' and 'Linux' and takes the same request from 'Android' (tested from an LG C2).
   /// CONSOLE_PLEX_PLATFORM overrides it in a dev build, to see how a server treats another name.
   String get _platform => Platform.environment['CONSOLE_PLEX_PLATFORM'] ?? _osName;
 
   String get _osName => isTizen
       ? 'Tizen'
+      : isWebOS
+      ? 'Android'
       : Platform.isWindows
       ? 'Windows'
       : Platform.isAndroid
@@ -657,7 +661,7 @@ class AppState extends ChangeNotifier {
     final oldPlex = plex, oldSeerr = seerr;
     final keepPlex =
         s.plexReady && oldPlex != null && oldPlex.baseUrl == s.plexUrl.replaceAll(RegExp(r'/+$'), '') && oldPlex.token == s.plexToken && oldPlex.clientId == s.clientId && oldPlex.expectMachineId == s.plexMachineId;
-    plex = keepPlex ? oldPlex : (s.plexReady ? PlexClient(baseUrl: s.plexUrl, token: s.plexToken, clientId: s.clientId, product: appName, platform: _platform, expectMachineId: s.plexMachineId) : null);
+    plex = keepPlex ? oldPlex : (s.plexReady ? PlexClient(baseUrl: s.plexUrl, token: s.plexToken, clientId: s.clientId, product: appName, platform: _platform, deviceName: isWebOS ? 'LGLiquiflux' : null, expectMachineId: s.plexMachineId) : null);
     // Seerr checks a Plex sign-in with plex.tv, which only knows the account token (a shared
     // user's server token is one only that server knows).
     final apiKey = s.seerrApiKey.isNotEmpty ? s.seerrApiKey : null, seerrPlex = s.seerrApiKey.isEmpty ? s.plexTvToken : null;

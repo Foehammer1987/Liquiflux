@@ -1,0 +1,25 @@
+{
+    "id": "com.foehammer.liquiflux",
+    "version": "1.1.5",
+    "vendor": "Foehammer",
+    "type": "native",
+    "main": "liquiflux",
+    "title": "LGLiquiflux",
+    "icon": "icon.png",
+    "largeIcon": "largeIcon.png",
+    "iconColor": "#0b0b0f",
+    "bgColor": "#000000",
+    "handlesRelaunch": true,
+    "visible": true,
+    "defaultWindowType": "card",
+    "trustLevel": "default",
+    "locationHint": "none",
+    "noSplashOnLaunch": true,
+    "spinnerOnLaunch": false,
+    "transparent": true,
+    "uiRevision": 2,
+    "resolution": "1920x1080",
+    "requiredACG": [
+        "securitykey.operation"
+    ]
+}

@@ -13,9 +13,9 @@ bool tizenEnvironment(Map<String, String> env) => env.containsKey('TIZEN_API_VER
 /// Whether the player is mpv (media_kit's libmpv), with its own settings: audio sync and
 /// filters, output choice, ASS restyling, deinterlacing, hardware decoding, mpv options.
 /// Not on a Samsung TV, which plays through Samsung's AVPlay (services/avplay_player.dart),
-/// nor on an Apple TV, whose system player will take the same place. Ask this, not isTizen,
+/// nor on an Apple TV or an LG TV, whose system players take the same place. Ask this, not isTizen,
 /// for anything that's really about what the player can do.
-final bool playerIsMpv = !isTizen && !isTvOS;
+final bool playerIsMpv = !isTizen && !isTvOS && !isWebOS;
 
 /// Apple TV (tvOS, built with the flutter-tvos engine). There Dart's Platform.isIOS is true
 /// too and there's no Platform.isTvOS, so it is told apart by the operating system's name.
@@ -53,13 +53,24 @@ bool touchBuild({required bool android, required bool ios, required String? flav
 /// line (600 dp).
 const compactWidth = 600.0;
 
+/// An LG TV (webOS 26 Re:New and later, built with LG's flutter-webos). Dart sees webOS as
+/// Linux too, and nothing in the TV's environment is documented to tell it apart, so the
+/// build says so itself (`--dart-define=LIQUIFLUX_WEBOS=true`, set by tools/build-webos.sh).
+/// The build differs there: LG's player instead of mpv, no self-updater. See WEBOS.md.
+const bool isWebOS = bool.fromEnvironment('LIQUIFLUX_WEBOS');
+
+/// A TV whose own hardware player stands in for mpv (Samsung's AVPlay, LG's media
+/// pipeline): the picture is on the TV's video plane behind the app, the app draws text
+/// subtitles, and everything that is an mpv setting is hidden.
+final bool usesTvPlayer = isTizen || isWebOS;
+
 /// A desktop window (Windows, Linux, macOS): window_manager, the mouse, a title bar.
-final bool isDesktop = (Platform.isWindows || Platform.isLinux || Platform.isMacOS) && !isTizen && !isTouch;
+final bool isDesktop = (Platform.isWindows || Platform.isLinux || Platform.isMacOS) && !isTizen && !isWebOS && !isTouch;
 
 /// The 10-foot TV layout and remote-control behaviour: every Android TV build (Shield, Google
-/// TV, Fire TV), every Samsung TV, an Apple TV, or a desktop dev build started with CONSOLE_TV=1 to try it
+/// TV, Fire TV), every Samsung and LG TV, an Apple TV, or a desktop dev build started with CONSOLE_TV=1 to try it
 /// out with the arrow keys, Enter and Esc. Not the Android phone/tablet build ([isTouch]).
-final bool isTv = (Platform.isAndroid || isTizen || isTvOS || Platform.environment['CONSOLE_TV'] == '1') && !isTouch;
+final bool isTv = (Platform.isAndroid || isTizen || isTvOS || isWebOS || Platform.environment['CONSOLE_TV'] == '1') && !isTouch;
 
 /// The Android TV build (Shield, Google TV, Fire TV): the Android features only a TV has,
 /// such as the accessibility sleep service, refresh-rate and resolution switching, leaving
@@ -103,8 +114,9 @@ bool forceLowMemory = false;
 /// video plays. A cloud Fire TV on Fire OS 14 (64-bit, not counted before 1.0.4) grew from
 /// 450 MB browsing to 798 MB playing a 1080p film.
 /// Every Samsung TV counts too: Samsung warns that TVs run short of graphics memory quickly
-/// and close apps in the background when memory runs low.
-final bool isLowMemoryTv = (Platform.isAndroid && (forceLowMemory || is32BitAndroid || lowMemoryRam(deviceRamMb))) || isTizen;
+/// and close apps in the background when memory runs low. LG TVs count as well: Flutter
+/// apps there are 32-bit, on TVs with 2 to 4 GB shared with everything else.
+final bool isLowMemoryTv = (Platform.isAndroid && (forceLowMemory || is32BitAndroid || lowMemoryRam(deviceRamMb))) || isTizen || isWebOS;
 
 /// Android: the app's window is see-through, so the picture can go on the VideoPlane behind it.
 /// MainActivity decides when the window is made (a low-memory TV, or Android Player chosen) and
@@ -118,5 +130,5 @@ bool lowMemoryRam(int? ramMb) => ramMb != null && ramMb < lowMemoryRamMb;
 final bool homeTrailersSupported = !isLowMemoryTv;
 
 /// Whether trailers can play at all: they need mpv (and its YouTube support), which Samsung
-/// TVs and Apple TVs don't have.
+/// TVs, LG TVs and Apple TVs don't have.
 final bool trailersSupported = playerIsMpv;

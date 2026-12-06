@@ -711,7 +711,7 @@ class _SettingsPageState extends State<SettingsPage> {
               Platform.isAndroid
                   ? "This device's Android Keystore couldn't be used to keep sign-ins in, so $appName only remembers them until it closes (they are never saved in plain text). "
                         'Restarting the device and signing in again usually fixes it.'
-                  : isTizen
+                  : usesTvPlayer
                   ? "This TV's secure storage couldn't be used to keep sign-ins in, so $appName only remembers them until it closes (they are never saved in plain text). "
                         'Turning the TV off and on and signing in again usually fixes it.'
                   : Platform.isLinux
@@ -1386,7 +1386,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   List<Widget> _video(AppState app, PlaybackPrefs p) => [
-    ConsolePanel(
+    // LG's player has no picture options at all (the TV's Aspect Ratio setting is the fit).
+    if (!isWebOS) ConsolePanel(
       title: 'Video',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1582,7 +1583,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   buildDefaultDragHandles: false,
-                  onReorderItem: move,
+                  // onReorder rather than onReorderItem: the LG TV build's Flutter (3.38) has only this one.
+                  // ignore: deprecated_member_use
+                  onReorder: (from, to) => move(from, to > from ? to - 1 : to),
                   children: [for (var i = 0; i < libs.length; i++) lib(i)],
                 ),
             ],

@@ -13,6 +13,7 @@ import '../../main.dart' show customTitleBar;
 import '../../platform.dart';
 import '../../services/aether_player.dart';
 import '../../services/avplay_player.dart';
+import '../../services/webos_player.dart';
 import '../../services/network_watch.dart';
 import '../../services/pip.dart';
 import '../../services/screen_off.dart';
@@ -175,7 +176,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       FocusManager.instance.addListener(_keepFocus);
     }
     if (PlayerDock.enabled) PlayerDock.instance.addListener(_dockChanged);
-    if (isTizen) NetworkWatch.instance.online.addListener(_networkChanged);
+    if (usesTvPlayer) NetworkWatch.instance.online.addListener(_networkChanged);
     if (isTouch) _touchStart();
     _live.add(this);
     _poke();
@@ -884,7 +885,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     final r = (_s.rate + by).clamp(0.5, 2.0);
     await _s.setRate(r);
     // A speed Samsung's player turned down says so itself (see setRateDirect).
-    if (!mounted || (isTizen && _s.room == null && _s.rate != r)) return;
+    if (!mounted || (usesTvPlayer && _s.room == null && _s.rate != r)) return;
     _s.flash(r == 1 ? 'Normal Speed' : '${_trim(r)}× Speed');
   }
 
@@ -950,6 +951,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
         null => switch (_s.player.platform) {
           // Samsung's player: a hole in the app over the TV's video plane.
           final AvPlayPlayer av => AvPlayView(player: av),
+          // LG's player: the same, over the webOS video plane.
+          final WebOsPlayer lg => WebOsVideoView(player: lg),
           // AetherEngine on an Apple TV: its picture is a view behind the app.
           AetherPlayer() => const AetherView(),
           _ => const SizedBox.expand(),
@@ -1370,7 +1373,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
         child: Scaffold(
           // With the video plane, the picture and its black bars are behind the app. Black
           // while the pages behind are drawn again for 4K (see GpuMemory), so they don't show.
-          backgroundColor: (_s.plane || isTizen || isTvOS) && !ArtMemory.releaseAll.value ? Colors.transparent : Colors.black,
+          backgroundColor: (_s.plane || usesTvPlayer || isTvOS) && !ArtMemory.releaseAll.value ? Colors.transparent : Colors.black,
           body: Focus(
             focusNode: _focus,
             autofocus: true,

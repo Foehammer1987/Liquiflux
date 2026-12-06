@@ -1,0 +1,78 @@
+# Builds Liquiflux for LG TVs (webOS 26 Re:New and later) on pull requests that touch the app,
+# and by hand (Run workflow); not on main, which takes pull requests by fast-forward. One IPK
+# (see WEBOS.md and tools/build-webos.sh), uploaded as the run's artifact, never released: LG TVs get Liquiflux from LG's store through Seller
+# Lounge, or from this IPK in Developer Mode. An IPK isn't signed by its developer, so there
+# are no signing secrets.
+#
+# The job is skipped until the repository variable WEBOS_NDK_LICENSE is 'accepted'
+# (Settings > Actions > Variables). LG's webOS NDK, the cross-compiler this build needs,
+# comes with LG's SDK License Agreement, and tools/ci/webos-build.sh answers its installer's
+# question for you. Read the agreement first: WEBOS.md says where.
+#
+# Runs on the self-hosted runner (label `docker`) in the plain Ubuntu 22.04 runner image.
+# tools/ci/webos-build.sh installs LG's NDK, Node 16 with the webOS CLI and flutter-webos
+# under $HOME, about 10 minutes on a fresh container. flutter-webos, the NDK (by SHA-256) and
+# the CLI are pinned below. LG pins its SDK to Flutter 3.38.10; when FLUTTER_WEBOS_COMMIT moves
+# to a Flutter the app's own pubspec resolves on, see WEBOS.md ("When LG updates Flutter").
+
+name: webos
+
+on:
+  pull_request:
+    paths:
+      - app/**
+      - packages/**
+      - tools/build-webos.sh
+      - tools/webos/**
+      - tools/ci/webos-build.sh
+      - .forgejo/workflows/webos.yml
+  workflow_dispatch:
+    inputs:
+      diag:
+        description: "Test build with the on-screen diagnostic panel (1 = yes)"
+        required: false
+        default: ""
+      impeller:
+        description: "Renderer: Impeller unless this is 0 (LG's default, Skia)"
+        required: false
+        default: ""
+
+# As in build.yml: a newer push stops the older run. A Skia and an Impeller build of one branch run side by side.
+concurrency:
+  group: webos-${{ github.head_ref || github.ref }}${{ inputs.impeller }}
+  cancel-in-progress: true
+
+env:
+  # flutter-webos at "update webos-artifacts version to 2" (2026-09-29): Flutter 3.38.10.
+  FLUTTER_WEBOS_COMMIT: 950398131830e9bd5dc91e588c3db8f5c42322be
+  WEBOS_NDK_URL: https://github.com/lg-flutter-webos/ndk/releases/download/11.2.0/webos-ndk-flutter-starfish-x86_64-ca9v1-11.2.0.sh
+  WEBOS_NDK_SHA256: 3c93af87505a8771d5662cc4a15b596d46791e3c7d8a0cb9113fa8e846e15a42
+  NODE_VERSION: "16.20.2"
+  # Not 3.2.4: its ares-package calls rimraf 6 the old way and dies ("rimraf is not a function").
+  # 3.2.5 and later fix that but need Node 20.
+  ARES_CLI_VERSION: "3.2.3"
+
+jobs:
+  ipk:
+    if: ${{ vars.WEBOS_NDK_LICENSE == 'accepted' }}
+    runs-on: docker
+    container:
+      image: ghcr.io/catthehacker/ubuntu:act-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the IPK
+        env:
+          WEBOS_NDK_LICENSE: ${{ vars.WEBOS_NDK_LICENSE }}
+          WEBOS_DIAG: ${{ inputs.diag }}
+          WEBOS_IMPELLER: ${{ inputs.impeller }}
+          WEBOS_BUILD_TAG: ${{ github.run_number }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl unzip xz-utils cmake pkg-config file git ninja-build clang python3
+          bash tools/ci/webos-build.sh
+      - uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: liquiflux-webos
+          path: dist/*.ipk
+          if-no-files-found: error

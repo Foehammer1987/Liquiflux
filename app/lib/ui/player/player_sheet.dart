@@ -114,7 +114,7 @@ class PlayerSheet extends StatelessWidget {
       else
         for (final a in s.mpvAudio)
           _Choice(label: a.title ?? a.language ?? 'Track ${a.id}', detail: a.codec, on: s.player.state.track.audio.id == a.id, tint: _tint, onTap: () => s.player.setAudioTrack(a)),
-      // Only mpv has audio delay, sound filters and an output choice (not Samsung's player).
+      // Only mpv has audio delay, sound filters and an output choice (not a TV's own player).
       if (playerIsMpv) ...[
       _Heading('Sync', color: accent),
       _Stepper(
@@ -182,7 +182,7 @@ class PlayerSheet extends StatelessWidget {
         ),
       if (s.onlineNote != null) _Note(s.onlineNote!),
       if (results != null && results.isNotEmpty)
-        _Note(isTizen ? 'Found by your Plex server. Names closest to your file’s line up best.' : 'Found by your Plex server. Names closest to your file’s line up best; Subtitle Delay fixes the rest.'),
+        _Note(usesTvPlayer ? 'Found by your Plex server. Names closest to your file’s line up best.' : 'Found by your Plex server. Names closest to your file’s line up best; Subtitle Delay fixes the rest.'),
     ];
   }
 
@@ -301,7 +301,8 @@ class PlayerSheet extends StatelessWidget {
           ),
       ],
       _Heading('Picture', color: accent),
-      _Labelled('Aspect', _Chips<String>(options: const [('fit', 'Fit'), ('fill', 'Fill'), ('stretch', 'Stretch')], value: s.aspect, tint: _tint, onChanged: s.setAspect)),
+      // LG's player has no picture fit of its own: the TV's Aspect Ratio setting does that.
+      if (!isWebOS) _Labelled('Aspect', _Chips<String>(options: const [('fit', 'Fit'), ('fill', 'Fill'), ('stretch', 'Stretch')], value: s.aspect, tint: _tint, onChanged: s.setAspect)),
       if (playerIsMpv) _SwitchRow(label: 'Deinterlace', help: 'For old TV recordings with combing on motion.', value: s.deinterlace, tint: _tint, onChanged: s.setDeinterlace),
     ];
   }

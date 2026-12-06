@@ -104,7 +104,7 @@ class _ShellState extends State<Shell> {
     });
     if (isTv) FocusManager.instance.addListener(_focusMoved);
     playerHandoff.addListener(_fromPlayer);
-    if (isTizen) {
+    if (usesTvPlayer) {
       NetworkWatch.instance.online.addListener(_networkChanged);
       NetworkWatch.instance.start();
     }
@@ -678,12 +678,12 @@ class _ShellState extends State<Shell> {
   /// Back from the top of Home leaves the app on Android, like any TV app. On an Apple TV,
   /// Menu there goes to the Home screen, as in every Apple TV app (tvOS keeps the app
   /// suspended where it was; there's no exit() on tvOS). A Samsung TV asks first (Samsung's
-  /// Return key policy): only Yes closes the app.
+  /// Return key policy): only Yes closes the app. An LG TV asks too.
   void _back() {
     if (PlayerDock.enabled && PlayerDock.instance.back()) return;
     if (_backPressed()) return;
     if (Platform.isAndroid || isTvOS) unawaited(_leaveApp());
-    if (isTizen) unawaited(_askToLeave());
+    if (isTizen || isWebOS) unawaited(_askToLeave());
   }
 
   bool _leaving = false;

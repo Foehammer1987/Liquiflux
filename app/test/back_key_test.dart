@@ -62,4 +62,34 @@ void main() {
     expect(await down(LogicalKeyboardKey.keyQ), isFalse);
     expect(await up(LogicalKeyboardKey.keyQ), isFalse);
   });
+
+  group('an LG remote’s Back with no Flutter key', () {
+    // As Flutter mints them on Linux: logical on the GTK plane from the keysym, physical on the
+    // web plane from the xkb code.
+    KeyEvent key({required int logical, required int physical, bool down = true}) => down
+        ? KeyDownEvent(logicalKey: LogicalKeyboardKey(logical), physicalKey: PhysicalKeyboardKey(physical), timeStamp: Duration.zero)
+        : KeyUpEvent(logicalKey: LogicalKeyboardKey(logical), physicalKey: PhysicalKeyboardKey(physical), timeStamp: Duration.zero);
+    const gtk = 0x1500000000, web = 0x1700000000;
+
+    test('is told apart by its keysym or its xkb code, never by a character', () {
+      expect(isWebOsBackKey(key(logical: gtk | 0x1008FF26, physical: web | 9)), isTrue);
+      expect(isWebOsBackKey(key(logical: gtk, physical: web | 420)), isTrue);
+      expect(isWebOsBackKey(key(logical: gtk | 461, physical: web | 1)), isTrue);
+      // U+019C on the character plane, and an ordinary key.
+      expect(isWebOsBackKey(key(logical: 412, physical: PhysicalKeyboardKey.keyQ.usbHidUsage)), isFalse);
+      expect(isWebOsBackKey(key(logical: LogicalKeyboardKey.keyQ.keyId, physical: PhysicalKeyboardKey.keyQ.usbHidUsage)), isFalse);
+    });
+
+    testWidgets('becomes a system Back on key-up', (tester) async {
+      var backs = 0;
+      await tester.pumpWidget(MaterialApp(home: PopScope(canPop: false, onPopInvokedWithResult: (_, _) => backs++, child: const SizedBox())));
+      expect(webOsBackHandler(key(logical: gtk, physical: web | 420)), isTrue);
+      await tester.pump();
+      expect(backs, 0);
+      expect(webOsBackHandler(key(logical: gtk, physical: web | 420, down: false)), isTrue);
+      await tester.pumpAndSettle();
+      expect(backs, 1);
+      expect(webOsBackHandler(key(logical: LogicalKeyboardKey.keyQ.keyId, physical: PhysicalKeyboardKey.keyQ.usbHidUsage, down: false)), isFalse);
+    });
+  });
 }

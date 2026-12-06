@@ -66,7 +66,9 @@ class _ArtImageState extends State<ArtImage> {
   @override
   Widget build(BuildContext context) {
     // The navigator turns tickers off on a page while another page covers it.
-    final covered = !TickerMode.valuesOf(context).enabled;
+    // TickerMode.of rather than valuesOf: the LG TV build's Flutter (3.38) has only this one.
+    // ignore: deprecated_member_use
+    final covered = !TickerMode.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([ArtMemory.releaseCovered, ArtMemory.releaseAll]),
       builder: (context, _) {

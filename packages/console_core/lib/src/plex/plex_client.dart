@@ -8,7 +8,7 @@ import 'plex_models.dart';
 
 /// Talks to one Plex Media Server.
 class PlexClient {
-  PlexClient({required String baseUrl, required this.token, required this.clientId, JsonHttp? http, this.product = 'Console', this.platform = 'Windows', String? profileName, this.expectMachineId = ''})
+  PlexClient({required String baseUrl, required this.token, required this.clientId, JsonHttp? http, this.product = 'Console', this.platform = 'Windows', String? profileName, this.deviceName, this.expectMachineId = ''})
     : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), ''),
       profileName = profileName ?? profileNameFor(platform),
       _http = http ?? JsonHttp();
@@ -30,6 +30,9 @@ class PlexClient {
   /// request ([hlsProfileExtra]), converts on any server. Windows, Android and iOS keep the
   /// server's own profiles, which work.
   static String? profileNameFor(String platform) => const {'macOS', 'Linux'}.contains(platform) ? 'Generic' : null;
+
+  /// The name Plex's dashboard shows for this device, where the platform alone doesn't say.
+  final String? deviceName;
   final JsonHttp _http;
 
   /// The server the token belongs to. When set, nothing carrying the token goes out until
@@ -68,6 +71,7 @@ class PlexClient {
     'X-Plex-Platform': platform,
     'X-Plex-Device': platform,
     'X-Plex-Client-Profile-Name': ?profileName,
+    'X-Plex-Device-Name': ?deviceName,
     'X-Plex-Version': '0.1.0',
   };
 

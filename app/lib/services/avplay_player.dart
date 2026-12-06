@@ -375,8 +375,7 @@ class AvPlayPlayer extends mk.PlatformPlayer {
 /// The address AVPlay is given. AVPlay sends no request headers but Cookie and User-Agent, so
 /// the Plex ones the app would have sent ([headers]: the token, client id, product) go in the
 /// address instead, which Plex reads the same way. Only `X-Plex-*` headers are moved, and one
-/// already in the address is left as it is.
-@visibleForTesting
+/// already in the address is left as it is. LG's player ([WebOsPlayer]) needs the same.
 String avPlayUrl(String url, Map<String, String> headers) {
   final u = Uri.tryParse(url);
   if (u == null || headers.isEmpty) return url;
