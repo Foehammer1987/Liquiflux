@@ -191,43 +191,46 @@ class _CollectionPageState extends State<CollectionPage> {
                             _Heading('Faces of the Saga', 'Who keeps coming back'),
                             SizedBox(
                               height: 168,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                padding: EdgeInsets.symmetric(horizontal: ConsoleDensity.inset(context)),
-                                itemCount: _faces!.length,
-                                separatorBuilder: (_, _) => const SizedBox(width: Space.space5),
-                                itemBuilder: (context, i) {
-                                  final (:credit, :films) = _faces![i];
-                                  return SizedBox(
-                                    width: 112,
-                                    child: Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        CreditAvatar(
-                                          credit: credit,
-                                          size: 104,
-                                          onTap: () => ShellNav.of(context).push(PersonDest(name: credit.name, tmdbId: credit.tmdbId, photoUrl: credit.photoUrl)),
-                                        ),
-                                        Positioned(
-                                          right: 2,
-                                          top: 74,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                            decoration: BoxDecoration(
-                                              color: Color.alphaBlend(tint.withValues(alpha: 0.35), const Color(0xEE0B0C10)),
-                                              borderRadius: BorderRadius.circular(Radii.radiusFull),
-                                              border: Border.all(color: tint.withValues(alpha: 0.8)),
-                                            ),
-                                            child: Text(
-                                              '$films films',
-                                              style: ConsoleText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                              child: ScrollArrows(
+                                builder: (context, controller) => ListView.separated(
+                                  controller: controller,
+                                  scrollDirection: Axis.horizontal,
+                                  padding: EdgeInsets.symmetric(horizontal: ConsoleDensity.inset(context)),
+                                  itemCount: _faces!.length,
+                                  separatorBuilder: (_, _) => const SizedBox(width: Space.space5),
+                                  itemBuilder: (context, i) {
+                                    final (:credit, :films) = _faces![i];
+                                    return SizedBox(
+                                      width: 112,
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          CreditAvatar(
+                                            credit: credit,
+                                            size: 104,
+                                            onTap: () => ShellNav.of(context).push(PersonDest(name: credit.name, tmdbId: credit.tmdbId, photoUrl: credit.photoUrl)),
+                                          ),
+                                          Positioned(
+                                            right: 2,
+                                            top: 74,
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: Color.alphaBlend(tint.withValues(alpha: 0.35), const Color(0xEE0B0C10)),
+                                                borderRadius: BorderRadius.circular(Radii.radiusFull),
+                                                border: Border.all(color: tint.withValues(alpha: 0.8)),
+                                              ),
+                                              child: Text(
+                                                '$films films',
+                                                style: ConsoleText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ],
@@ -618,30 +621,33 @@ class _Timeline extends StatelessWidget {
       urls: [for (final p in parts) SeriesArt.poster(p, plex)],
       child: SizedBox(
         height: 440,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          padding: EdgeInsets.symmetric(horizontal: ConsoleDensity.inset(context)),
-          itemCount: parts.length,
-          itemBuilder: (context, i) {
-            final p = parts[i];
-            final gap = i == 0 || p.year == null || parts[i - 1].year == null ? null : p.year! - parts[i - 1].year!;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (i > 0) _Gap(years: gap, tint: tint),
-                _Chapter(
-                  part: p,
-                  number: i + 1,
-                  franchise: franchise,
-                  poster: SeriesArt.poster(p, plex),
-                  onHover: (on) => focus.value = on ? SeriesArt.backdrop(p, plex) : (focus.value == SeriesArt.backdrop(p, plex) ? null : focus.value),
-                  onTap: () => onOpen(p),
-                  requested: p.tmdb != null && requested.contains(p.tmdb!.id),
-                  onRequested: onRequested,
-                ),
-              ],
-            );
-          },
+        child: ScrollArrows(
+          builder: (context, controller) => ListView.builder(
+            controller: controller,
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: ConsoleDensity.inset(context)),
+            itemCount: parts.length,
+            itemBuilder: (context, i) {
+              final p = parts[i];
+              final gap = i == 0 || p.year == null || parts[i - 1].year == null ? null : p.year! - parts[i - 1].year!;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (i > 0) _Gap(years: gap, tint: tint),
+                  _Chapter(
+                    part: p,
+                    number: i + 1,
+                    franchise: franchise,
+                    poster: SeriesArt.poster(p, plex),
+                    onHover: (on) => focus.value = on ? SeriesArt.backdrop(p, plex) : (focus.value == SeriesArt.backdrop(p, plex) ? null : focus.value),
+                    onTap: () => onOpen(p),
+                    requested: p.tmdb != null && requested.contains(p.tmdb!.id),
+                    onRequested: onRequested,
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
