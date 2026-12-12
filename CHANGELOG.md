@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.1
+
+### Bugs fixed
+- **The Home banner flashed a library title** when coming back to Home with the banner set to Continue Watching. It now waits for Continue Watching to load (#199).
+- **Picking another season jumped the page to the top.** The episodes you were looking at now stay up until the new season's arrive (#198).
+
+### New
+- **Signed updates:** in-app updates only install releases signed with the Liquiflux release key, so a tampered GitHub release can't be installed through the updater.
+- **Safer Android updates** on Android 12L and older: other apps can no longer send Liquiflux a fake installer answer while an update installs.
+- **Windows updates show the installer** instead of running it silently, so you can see what is being installed and cancel it.
+- **The desktop app opens where you left it** (Windows, Mac, Linux), maximized too; if that screen is gone, it opens centred at the default size (#196).
+- **Scroll arrows on a film series' page:** the Saga and Faces of the Saga rows get the same arrows as the Home rows (#212).
+- **A first LG TV build** (webOS 26 Re:New and later) with LG's own player, built from source with `tools/build-webos.sh`. Nothing changes on the other platforms.
+
+- Version 1.2.1+142.
+
 ## 1.2.0
 
 Liquiflux 1.2.0 rolls up 1.1.29 through 1.1.61, the first release since 1.1.28. Each version's full notes follow below.
