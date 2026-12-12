@@ -4,7 +4,7 @@
 #   tools/release-version.sh 1.2.0
 #
 # Sets `version:` in app/pubspec.yaml to 1.2.0 with the build number plus one, and appVersion in
-# app/lib/app_info.dart (the Tizen and Windows builds read pubspec), then moves the notes in
+# app/lib/app_info.dart and app/tizen/tizen-manifest.xml (the Windows build reads pubspec), then moves the notes in
 # changelog.d/ into a new "## 1.2.0" section at the top of CHANGELOG.md and removes them.
 # Commit the result as "Version 1.2.0+<build>", then tag v1.2.0-rc1 to test and v1.2.0 to release.
 set -euo pipefail
@@ -21,8 +21,10 @@ build=$((build + 1))
 # Only the version itself is replaced, so a CRLF checkout keeps its line endings.
 sed -i "s/^version:[[:space:]]*[^[:space:]]*/version: $v+$build/" app/pubspec.yaml
 sed -i "s/^const appVersion = '[^']*';/const appVersion = '$v';/" app/lib/app_info.dart
-grep -q "^version: $v+$build" app/pubspec.yaml && grep -q "^const appVersion = '$v';" app/lib/app_info.dart ||
-  { echo "Couldn't set the version in app/pubspec.yaml or app/lib/app_info.dart." >&2; exit 1; }
+sed -i "s/^\(<manifest package=\"[^\"]*\" version=\"\)[^\"]*\"/\1$v\"/" app/tizen/tizen-manifest.xml
+grep -q "^version: $v+$build" app/pubspec.yaml && grep -q "^const appVersion = '$v';" app/lib/app_info.dart &&
+  grep -q "^<manifest package=\"[^\"]*\" version=\"$v\"" app/tizen/tizen-manifest.xml ||
+  { echo "Couldn't set the version in app/pubspec.yaml, app/lib/app_info.dart or app/tizen/tizen-manifest.xml." >&2; exit 1; }
 
 notes=()
 for f in changelog.d/*.md; do
